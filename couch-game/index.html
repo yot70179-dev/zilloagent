@@ -141,6 +141,8 @@
   #shopTools { display: flex; gap: 6px; padding: 0 12px 4px; }
   #shopTools button { flex: 1; border: 0; border-radius: 12px; padding: 9px; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
   #dailyBtn { background: linear-gradient(180deg, #ffd84a, #ff9a2a); color: #3a1c00; }
+  #autoBtn { background: rgba(255,255,255,.12); color: #fff; }
+  #autoBtn.on { background: linear-gradient(180deg, #67e0a3, #1aa36a); color: #073a22; }
   #dailyBtn:disabled { background: #4a3a2a; color: #9a8a7a; cursor: default; }
   #resetBtn { background: rgba(255,90,74,.25); color: #ff9a8a; }
   #confirmWrap { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(10,6,4,.7); padding: 16px; }
@@ -233,6 +235,7 @@
     </div>
     <div id="shopTools">
       <button id="dailyBtn">🎁 מתנה יומית</button>
+      <button id="autoBtn">🤖 אוטו</button>
       <button id="resetBtn">🔄 איפוס נקודות</button>
     </div>
     <div id="tabs"></div>
@@ -277,7 +280,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 
-const VERSION = '1.6';
+const VERSION = '1.7';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -871,7 +874,22 @@ $('dailyBtn').addEventListener('click', claimDaily);
 $('resetBtn').addEventListener('click', () => { $('confirmWrap').hidden = false; });
 $('confirmNo').addEventListener('click', () => { $('confirmWrap').hidden = true; });
 $('confirmYes').addEventListener('click', () => { $('confirmWrap').hidden = true; resetProgress(); });
-function openShop() { $('shop').hidden = false; refreshDaily(); renderShop(); }
+let autoScratch = false;
+try { autoScratch = localStorage.getItem('girbutzAuto') === '1'; } catch {}
+function refreshAuto() { const b = $('autoBtn'); b.className = autoScratch ? 'on' : ''; b.textContent = autoScratch ? '🤖 אוטו: פעיל' : '🤖 אוטו'; }
+$('autoBtn').addEventListener('click', () => {
+  autoScratch = !autoScratch;
+  try { localStorage.setItem('girbutzAuto', autoScratch ? '1' : '0'); } catch {}
+  refreshAuto();
+  if (autoScratch) { talk('הרובוט מגרבץ בשבילך! 🤖', 2000); $('hint').hidden = true; }
+});
+// the auto-scratch robot: gentle idle scratching in the lounge modes
+setInterval(() => {
+  if (autoScratch && ready && !run.active && !sneak.active && !fight.active) scratch(innerWidth / 2, innerHeight * 0.55, true);
+}, 480);
+// keep open players from losing anything when a new version is published
+try { window.claude?.hot?.snapshot?.(() => { save(); if (typeof saveAccountNow === 'function') saveAccountNow(); return {}; }); } catch {}
+function openShop() { $('shop').hidden = false; refreshDaily(); refreshAuto(); renderShop(); }
 function closeShop() { $('shop').hidden = true; }
 $('shopBtn').addEventListener('click', openShop);
 $('shopClose').addEventListener('click', closeShop);
