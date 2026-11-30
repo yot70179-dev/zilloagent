@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>מלך הגירבוץ</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1410; color: #fff;
+    font-family: system-ui, "Segoe UI", Arial, sans-serif; user-select: none; touch-action: manipulation; }
+  canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+  #hud { position: fixed; top: 0; left: 0; right: 0; padding: 14px 16px; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+  #score { font-size: clamp(44px, 12vw, 84px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  #score.pop { animation: pop .18s ease-out; }
+  @keyframes pop { 50% { transform: scale(1.18); } }
+  #rank { font-size: clamp(16px, 4.5vw, 24px); font-weight: 700; color: #ffd84a; }
+  .bar { width: min(420px, 82vw); height: 16px; border-radius: 10px; background: rgba(0,0,0,.45);
+    border: 2px solid rgba(255,255,255,.55); overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; border-radius: 8px; transition: width .12s linear; }
+  #levelFill { background: linear-gradient(90deg, #ffd84a, #ff8a2a); }
+  #chillFill { background: linear-gradient(90deg, #4ad0ff, #57e389); }
+  .lbl { font-size: 13px; font-weight: 600; opacity: .95; }
+  #bubble { position: fixed; top: 31%; left: 50%; transform: translateX(-50%) scale(0); transform-origin: 50% 100%;
+    background: #fff; color: #222; font-weight: 800; font-size: clamp(16px, 4.6vw, 24px);
+    padding: 10px 18px; border-radius: 22px; pointer-events: none; white-space: nowrap;
+    transition: transform .2s cubic-bezier(.3,1.6,.5,1); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  #bubble.show { transform: translateX(-50%) scale(1); }
+  #bubble::after { content: ""; position: absolute; bottom: -12px; left: 50%; margin-left: -10px;
+    border: 10px solid transparent; border-top-color: #fff; border-bottom: 0; }
+  #hint { position: fixed; bottom: 22px; left: 0; right: 0; text-align: center; pointer-events: none;
+    font-size: clamp(15px, 4.2vw, 20px); font-weight: 700; text-shadow: 0 2px 6px rgba(0,0,0,.8);
+    animation: blink 1.4s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .45; } }
+  #best { position: fixed; bottom: 6px; left: 10px; font-size: 12px; opacity: .8; pointer-events: none; direction: rtl; }
+  #mute { position: fixed; top: 10px; left: 10px; width: 42px; height: 42px; border-radius: 50%; border: 0;
+    background: rgba(0,0,0,.45); color: #fff; font-size: 20px; cursor: pointer; }
+  .float { position: fixed; pointer-events: none; font-weight: 900; font-size: 26px; color: #ffd84a;
+    text-shadow: 0 2px 4px rgba(0,0,0,.8); animation: floatUp .8s ease-out forwards; }
+  @keyframes floatUp { to { transform: translateY(-90px) scale(1.3); opacity: 0; } }
+  #banner { position: fixed; top: 42%; left: 0; right: 0; text-align: center; pointer-events: none;
+    font-size: clamp(30px, 9vw, 64px); font-weight: 900; color: #ffd84a; opacity: 0;
+    text-shadow: 0 4px 0 #b3400a, 0 8px 18px rgba(0,0,0,.7); }
+  #banner.show { animation: banner 1.6s ease-out; }
+  @keyframes banner { 0% { opacity: 0; transform: scale(.3) rotate(-8deg); } 20% { opacity: 1; transform: scale(1.1) rotate(2deg); }
+    75% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.2); } }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #1b1410; font-size: 22px; font-weight: 700; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="score">0</div>
+  <div id="rank"></div>
+  <div class="lbl">עד הרמה הבאה</div>
+  <div class="bar"><i id="levelFill"></i></div>
+  <div class="lbl">מד נחת</div>
+  <div class="bar"><i id="chillFill"></i></div>
+</div>
+<div id="bubble"></div>
+<div id="banner"></div>
+<div id="hint">לחצו / הקישו על רווח כדי לגרבץ</div>
+<div id="best"></div>
+<button id="mute" aria-label="השתקה">🔊</button>
+<div id="loading">טוען את הסלון…</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+
+const PER_LEVEL = 50;
+const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ'];
+const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
+const IDLE_LINES = ['נו… מגרד לי!', 'הלו? יש שם מישהו?', 'למה הפסקת?'];
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('c');
+
+// ---------- state ----------
+let score = 0, chill = 0, scratchT = 0, lastScratch = performance.now(), idleSaid = false, muted = false;
+let best = 0;
+try { best = +localStorage.getItem('girbutzBest') || 0; } catch {}
+
+// ---------- three ----------
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b1410);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
+
+scene.add(new THREE.HemisphereLight(0xfff1dc, 0x4a3524, 1.1));
+const sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
+sun.position.set(-2.5, 4.5, 4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -1, near: 0.5, far: 12 });
+sun.shadow.bias = -0.0005;
+sun.shadow.normalBias = 0.02;
+scene.add(sun);
+const lamp = new THREE.PointLight(0xffb060, 3, 4);
+lamp.position.set(1.9, 1.2, -0.3);
+scene.add(lamp);
+
+const nodes = {};
+let ready = false;
+new GLTFLoader().load('./assets/scene.glb', (gltf) => {
+  gltf.scene.traverse((o) => {
+    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    nodes[o.name] = o;
+  });
+  for (const n of ['Wall', 'Floor']) if (nodes[n]) nodes[n].castShadow = false;
+  scene.add(gltf.scene);
+  ready = true;
+  $('loading').remove();
+}, undefined, (e) => { $('loading').textContent = 'שגיאה בטעינת הסצנה'; console.error(e); });
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  // keep the whole couch in frame on narrow (portrait) screens
+  const dist = Math.max(4.6, 2.5 / Math.tan(THREE.MathUtils.degToRad(20)) / camera.aspect * 0.52);
+  camera.userData.dist = dist;
+  camera.userData.lookY = camera.aspect > 1 ? 1.4 : 1.0;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+// ---------- confetti ----------
+const CONF = 160;
+const confGeo = new THREE.PlaneGeometry(0.05, 0.08);
+const confMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+const confetti = new THREE.InstancedMesh(confGeo, confMat, CONF);
+confetti.frustumCulled = false;
+confetti.visible = false;
+scene.add(confetti);
+const confP = Array.from({ length: CONF }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: 0, s: 0 }));
+const dummy = new THREE.Object3D();
+const col = new THREE.Color();
+let confLife = 0;
+function burst() {
+  confLife = 3;
+  confetti.visible = true;
+  confP.forEach((c, i) => {
+    c.p.set((Math.random() - 0.5) * 0.6, 1.6, 0.3);
+    c.v.set((Math.random() - 0.5) * 4, 2 + Math.random() * 3.5, (Math.random() - 0.5) * 2 + 0.6);
+    c.r = Math.random() * 6; c.s = (Math.random() - 0.5) * 14;
+    confetti.setColorAt(i, col.setHSL(Math.random(), 0.9, 0.55));
+  });
+  confetti.instanceColor.needsUpdate = true;
+}
+
+// ---------- audio ----------
+let ac;
+function audio() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
+  if (ac && ac.state === 'suspended') ac.resume();
+  return muted ? null : ac;
+}
+function scratchSound() {
+  const a = audio(); if (!a) return;
+  const len = 0.09, buf = a.createBuffer(1, a.sampleRate * len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) * (i % 180 < 110 ? 1 : 0.15);
+  const src = a.createBufferSource(); src.buffer = buf;
+  const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800 + Math.random() * 1400; f.Q.value = 1.2;
+  const g = a.createGain(); g.gain.value = 0.35;
+  src.connect(f).connect(g).connect(a.destination); src.start();
+}
+function fanfare() {
+  const a = audio(); if (!a) return;
+  [392, 523, 659, 784].forEach((hz, i) => {
+    const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + i * 0.11;
+    o.type = 'triangle'; o.frequency.value = hz;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.4);
+  });
+}
+
+// ---------- UI ----------
+let bubbleTimer;
+function say(text, ms = 1800) {
+  const b = $('bubble'); b.textContent = text; b.classList.add('show');
+  clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => b.classList.remove('show'), ms);
+}
+function rankName() { return RANKS[Math.min(RANKS.length - 1, Math.floor(score / PER_LEVEL))]; }
+function updateHud() {
+  $('score').textContent = score;
+  $('rank').textContent = `רמה ${Math.floor(score / PER_LEVEL) + 1} · ${rankName()}`;
+  $('levelFill').style.width = `${(score % PER_LEVEL) / PER_LEVEL * 100}%`;
+  $('best').textContent = `שיא: ${Math.max(best, score)}`;
+}
+function floatText(x, y, txt) {
+  const el = document.createElement('div');
+  el.className = 'float'; el.textContent = txt;
+  el.style.left = `${x - 14}px`; el.style.top = `${y - 30}px`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 800);
+}
+
+function scratch(x = innerWidth / 2, y = innerHeight * 0.6) {
+  if (!ready) return;
+  score++;
+  scratchT = 0.32;
+  chill = Math.min(1, chill + 0.07);
+  lastScratch = performance.now(); idleSaid = false;
+  $('hint').style.display = 'none';
+  const s = $('score'); s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop');
+  floatText(x + (Math.random() - 0.5) * 40, y, '+1');
+  scratchSound();
+  if (navigator.vibrate) navigator.vibrate(8);
+  if (score % PER_LEVEL === 0) {
+    const bn = $('banner'); bn.textContent = `${score} גירבוצים! ${rankName()}`;
+    bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
+    burst(); fanfare(); say('אהההההה… 😌', 2400);
+  } else if (score % 17 === 0) {
+    say(LINES[Math.floor(Math.random() * LINES.length)]);
+  }
+  if (score > best) { try { localStorage.setItem('girbutzBest', score); } catch {} }
+  updateHud();
+}
+
+canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); scratch(e.clientX, e.clientY); });
+addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); scratch(); }
+});
+$('mute').addEventListener('click', (e) => { muted = !muted; e.currentTarget.textContent = muted ? '🔇' : '🔊'; e.currentTarget.blur(); });
+updateHud();
+
+// ---------- loop ----------
+const clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+
+  chill = Math.max(0, chill - dt * 0.12);
+  $('chillFill').style.width = `${chill * 100}%`;
+  if (ready && !idleSaid && score > 0 && performance.now() - lastScratch > 6000) {
+    idleSaid = true; say(IDLE_LINES[Math.floor(Math.random() * IDLE_LINES.length)], 2500);
+  }
+
+  if (ready) {
+    scratchT = Math.max(0, scratchT - dt);
+    const k = Math.min(1, scratchT / 0.12);           // scratch intensity 0..1
+    const w = Math.sin(t * 42) * k;
+    nodes.ArmRShoulder.rotation.x = w * 0.07;
+    nodes.ArmRElbow.rotation.y = w * 0.10;
+    nodes.HandR.rotation.x = Math.sin(t * 42 + 1) * k * 0.35;
+
+    const breathe = 1 + Math.sin(t * 1.6) * 0.018;
+    nodes.Belly.scale.set(breathe, breathe, 1 + (breathe - 1) * 2.5);
+    // the happier he is, the further the head tips back
+    const head = nodes.HeadJoint;
+    head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, -chill * 0.3 + Math.sin(t * 0.8) * 0.03, 0.08);
+    head.rotation.z = Math.sin(t * 0.55) * 0.05 + w * 0.015;
+    nodes.Can.rotation.z = Math.sin(t * 0.7) * 0.06;
+    lamp.intensity = 3 + Math.sin(t * 9) * 0.06;
+  }
+
+  if (confLife > 0) {
+    confLife -= dt;
+    confP.forEach((c, i) => {
+      c.v.y -= 6 * dt; c.v.multiplyScalar(1 - dt * 0.9);
+      c.p.addScaledVector(c.v, dt); c.r += c.s * dt;
+      dummy.position.copy(c.p); dummy.rotation.set(c.r, c.r * 0.7, c.r * 1.3); dummy.updateMatrix();
+      confetti.setMatrixAt(i, dummy.matrix);
+    });
+    confetti.instanceMatrix.needsUpdate = true;
+    if (confLife <= 0) confetti.visible = false;
+  }
+
+  const d = camera.userData.dist;
+  camera.position.set(Math.sin(t * 0.25) * 0.18, 1.5 + Math.sin(t * 0.4) * 0.03, d);
+  camera.lookAt(0, camera.userData.lookY, 0);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>
