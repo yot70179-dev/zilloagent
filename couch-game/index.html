@@ -99,6 +99,7 @@
   .lbRow .rk { font-weight: 900; color: #ffd84a; min-width: 2.2em; font-variant-numeric: tabular-nums; }
   .lbRow .nm { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lbRow .sc { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .lbRow .seen { font-size: 11px; opacity: .6; margin-inline-start: 6px; white-space: nowrap; }
   .lbRow .rm { border: 0; background: rgba(255,90,74,.25); color: #ff9a8a; border-radius: 8px; padding: 4px 8px; font: inherit; font-weight: 800; cursor: pointer; }
   .addRow { display: flex; gap: 6px; }
   .addRow input { flex: 1; }
@@ -276,7 +277,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 
-const VERSION = '1.5';
+const VERSION = '1.6';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -1434,9 +1435,9 @@ async function initOnline() {
   }
   subscribeScores();
   if (ROOM) ROOM.onPeers(onPeers, () => {});
-  registerPlayer();
-  subscribePlayersAndRaffle();
   loadAccount();
+  heartbeat();
+  if (USER && !myName) needName();
 }
 
 function subscribeScores() {
@@ -1451,7 +1452,7 @@ function subscribeScores() {
 function submitScore() {
   if (!DB || !myId || !myName || state.best <= lastSubmitted) return;
   lastSubmitted = state.best;
-  try { DB.doc('scores/' + myId).set({ name: myName, best: state.best, ts: Date.now() }); } catch {}
+  try { DB.doc('scores/' + myId).set({ name: myName, best: state.best, lastSeen: Date.now(), ts: Date.now() }); } catch {}
 }
 function submitScoreSoon() {
   if (!DB || !myId || !myName) return;
@@ -1474,9 +1475,8 @@ async function doLogin() {
   $('login').hidden = true;
   if (DB && myId) { try { await DB.doc('data/users/' + myId + '/profile').set({ name: myName }); } catch {} }
   lastSubmitted = -1; submitScore();
-  registerPlayer();
-  subscribePlayersAndRaffle();
   loadAccount();
+  lastSeenAt = 0; heartbeat();
   const f = afterLogin; afterLogin = null; if (f) f();
 }
 $('loginGo').addEventListener('click', doLogin);
@@ -1485,11 +1485,19 @@ $('loginName').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLog
 // ---- social overlay (leaderboard + friends) ----
 function friendsList() { try { return JSON.parse(localStorage.getItem('girbutzFriends') || '[]'); } catch { return []; } }
 function saveFriends(a) { try { localStorage.setItem('girbutzFriends', JSON.stringify(a)); } catch {} if (DB && myId) { try { DB.doc('data/users/' + myId + '/profile').update({ friends: a }); } catch {} } }
-function row(rank, name, best, me, onRemove) {
+function relTime(ts) {
+  if (!ts) return '';
+  const m = Math.floor((Date.now() - ts) / 60000);
+  if (m < 1) return 'עכשיו'; if (m < 60) return `לפני ${m} ד׳`;
+  const h = Math.floor(m / 60); if (h < 24) return `לפני ${h} ש׳`;
+  return `לפני ${Math.floor(h / 24)} י׳`;
+}
+function row(rank, name, best, me, onRemove, lastSeen) {
   const el = document.createElement('div'); el.className = 'lbRow' + (me ? ' me' : '');
   el.innerHTML = `<div class="rk"></div><div class="nm"></div><div class="sc"></div>`;
   el.children[0].textContent = rank ? '#' + rank : '';
   el.children[1].textContent = name; el.children[2].textContent = (best ?? 0).toLocaleString('en-US');
+  if (lastSeen) { const sp = document.createElement('span'); sp.className = 'seen'; sp.textContent = relTime(lastSeen); el.children[1].appendChild(sp); }
   if (onRemove) { const b = document.createElement('button'); b.className = 'rm'; b.textContent = '✕'; b.onclick = onRemove; el.appendChild(b); }
   return el;
 }
@@ -1501,7 +1509,13 @@ function renderSocial() {
   if (!DB) { const m = document.createElement('div'); m.className = 'muted'; m.textContent = 'טבלת השיאים עובדת כשפותחים את המשחק דרך הקישור המשותף (באתר של Claude).'; list.appendChild(m); return; }
   if (socTab === 'world') {
     if (!scoresSnap.length) { const m = document.createElement('div'); m.className = 'muted'; m.textContent = 'עדיין אין שיאים — תהיה הראשון!'; list.appendChild(m); return; }
-    scoresSnap.forEach((r, i) => list.appendChild(row(i + 1, r.name || 'מישהו', r.best, r.id === myId)));
+    if (new Date().getHours() >= RAFFLE_HOUR && raffleWinner) {
+      const rw = document.createElement('div'); rw.className = 'muted';
+      rw.textContent = `💎 זוכה ההגרלה היום: ${raffleWinner.name || 'מישהו'}`;
+      rw.style.color = '#9adcff'; rw.style.fontWeight = '800';
+      list.appendChild(rw);
+    }
+    scoresSnap.forEach((r, i) => list.appendChild(row(i + 1, r.name || 'מישהו', r.best, r.id === myId, null, r.lastSeen)));
   } else {
     const fr = friendsList();
     if (!fr.length) { const m = document.createElement('div'); m.className = 'muted'; m.textContent = 'הוסיפו חברים לפי השם שלהם כדי לראות את השיאים שלהם.'; list.appendChild(m); }
@@ -1620,8 +1634,8 @@ async function commentate(kind) {
 }
 Object.assign(window.game, { commentate });
 
-// ---------- per-account save + daily raffle (registered users) ----------
-let playersSnap = [], accountLoaded = false, saveAcctTimer = 0, raffleToday = null, raffleGranted = false, raffleSub = false;
+// ---------- per-account save + daily raffle (all inside the public scores list) ----------
+let accountLoaded = false, saveAcctTimer = 0, raffleGranted = false, raffleWinner = null, lastSeenAt = 0;
 const RAFFLE_HOUR = 14, RAFFLE_SKIN = 'diamond';
 function localDateKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function hashStr(x) { let h = 2166136261; for (let i = 0; i < x.length; i++) { h ^= x.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -1651,37 +1665,36 @@ function saveAccountNow() {
   try { DB.doc('data/users/' + myId + '/save').set({ score: state.score, coins: state.coins, best: state.best, owned: state.owned, equip: state.equip, stats: state.stats, claimed: state.claimed, ts: Date.now() }); } catch {}
 }
 function saveAccountSoon() { if (!DB || !myId || !myName) return; clearTimeout(saveAcctTimer); saveAcctTimer = setTimeout(saveAccountNow, 2500); }
-function registerPlayer() { if (!DB || !myId || !myName) return; try { DB.doc('players/' + myId).set({ name: myName, ts: Date.now() }); } catch {} }
-function subscribePlayersAndRaffle() {
-  if (!DB || raffleSub) return; raffleSub = true;
-  try { DB.collection('players').limit(500).onSnapshot((q) => { playersSnap = q.docs.map((d) => ({ id: d.id, ...(d.data() || {}) })); }, () => {}); } catch {}
-  try { DB.doc('raffle/' + localDateKey()).onSnapshot((snp) => { raffleToday = snp.exists ? snp.data() : null; onRaffle(); }, () => {}); } catch {}
+// keep this player's leaderboard entry fresh so everyone (and the owner) sees
+// who is registered and when they last played — all within the existing list.
+function heartbeat() {
+  if (!DB || !myId || !myName || Date.now() - lastSeenAt < 40000) return;
+  lastSeenAt = Date.now();
+  try { DB.doc('scores/' + myId).set({ name: myName, best: state.best, lastSeen: Date.now() }); } catch {}
 }
-function computeWinner() { if (!playersSnap.length) return null; const srt = [...playersSnap].sort((a, b) => (a.id < b.id ? -1 : 1)); return srt[hashStr('raffle' + localDateKey()) % srt.length]; }
-async function maybeDrawRaffle() {
-  if (!DB || !myId || raffleToday || new Date().getHours() < RAFFLE_HOUR) return;
-  const w = computeWinner(); if (!w) return;
-  const ref = DB.doc('raffle/' + localDateKey());
-  try {
-    const lease = await ref.acquire({ holder: myId, ttlMs: 15000 });
-    if (!lease.acquired) return;
-    const cur = await ref.get();
-    if (!cur.exists) await ref.set({ winnerId: w.id, winnerName: w.name || 'מישהו', n: playersSnap.length, ts: Date.now() });
-  } catch {}
+// daily raffle: deterministic pick from the public leaderboard + date, so every
+// client agrees on the winner with no extra shared data; only the winner unlocks.
+function computeWinner() {
+  const pool = scoresSnap.filter((r) => r.id).sort((a, b) => (a.id < b.id ? -1 : 1));
+  return pool.length ? pool[hashStr('raffle-' + localDateKey()) % pool.length] : null;
 }
-function onRaffle() {
-  if (!raffleToday) return;
-  if (raffleToday.winnerId === myId && !raffleGranted && !state.owned.undies.includes(RAFFLE_SKIN)) {
+function checkRaffle() {
+  if (new Date().getHours() < RAFFLE_HOUR) return;
+  const w = computeWinner(); raffleWinner = w;
+  if (w && w.id === myId && !raffleGranted && !state.owned.undies.includes(RAFFLE_SKIN)) {
     raffleGranted = true;
     state.owned.undies.push(RAFFLE_SKIN); state.equip.undies = RAFFLE_SKIN;
-    applyEquip(true); save(); saveAccountNow(); updateHud();
+    applyEquip(true); save(); saveAccountNow(); updateHud(); if (!$('shop').hidden) renderShop();
     const bn = $('banner'); bn.textContent = '💎 זכית בהגרלה היומית! סקין יהלום!';
     bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
     tones([659, 880, 1046, 1319]); burst(); talk('זכית בהגרלה! קיבלת את סקין היהלום הבלעדי!', 3200);
   }
 }
-setInterval(() => { if (DB && myId) maybeDrawRaffle(); }, 30000);
-Object.assign(window.game, { loadAccount, raffle: () => raffleToday, players: () => playersSnap, maybeDrawRaffle });
+function leaveSave() { saveAccountNow(); heartbeat(); }
+addEventListener('pagehide', leaveSave);
+document.addEventListener('visibilitychange', () => { if (document.hidden) leaveSave(); });
+setInterval(() => { if (DB && myId) { checkRaffle(); heartbeat(); } }, 30000);
+Object.assign(window.game, { loadAccount, raffleWinner: () => raffleWinner, checkRaffle });
 $('togetherBtn').addEventListener('click', () => (shared.active ? stopTogether() : startTogether()));
 Object.assign(window.game, { shared, startTogether, stopTogether, openSocial });
 
