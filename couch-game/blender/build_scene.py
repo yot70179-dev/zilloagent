@@ -585,6 +585,12 @@ CHARS = {
                              hair_style="none", robot=True, socks=False),
     "ninja": build_character("ninja", (0.8, 0.58, 0.44), (0.1, 0.1, 0.12), (0.05, 0.05, 0.05),
                              hair_style="none", ninja=True),
+    "ari": build_character("ari", (0.78, 0.56, 0.42), (0.1, 0.1, 0.12), (0.05, 0.04, 0.03),
+                           hair_style="curly", shades=True, chain=True),
+    "eli": build_character("eli", (0.74, 0.52, 0.4), (0.2, 0.4, 0.7), (0.06, 0.05, 0.04),
+                           belly=0.85, hair_style="buzz", beard=True, pecs=True, chain=True),
+    "yotam": build_character("yotam", (0.82, 0.6, 0.46), (0.95, 0.85, 0.2), (0.1, 0.08, 0.06),
+                             belly=0.9, hair_style="buzz", shades=True, chain=True, crown=True, pecs=True),
 }
 
 

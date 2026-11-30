@@ -137,6 +137,13 @@
   #shopCoins { font-weight: 800; color: #ffd84a; font-variant-numeric: tabular-nums; }
   #shopClose { border: 0; background: rgba(255,255,255,.12); color: #fff; width: 38px; height: 38px; border-radius: 50%;
     font-size: 18px; cursor: pointer; }
+  #shopTools { display: flex; gap: 6px; padding: 0 12px 4px; }
+  #shopTools button { flex: 1; border: 0; border-radius: 12px; padding: 9px; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
+  #dailyBtn { background: linear-gradient(180deg, #ffd84a, #ff9a2a); color: #3a1c00; }
+  #dailyBtn:disabled { background: #4a3a2a; color: #9a8a7a; cursor: default; }
+  #resetBtn { background: rgba(255,90,74,.25); color: #ff9a8a; }
+  #confirmWrap { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(10,6,4,.7); padding: 16px; }
+  #confirmWrap[hidden] { display: none; }
   #tabs { display: flex; gap: 6px; padding: 6px 12px; overflow-x: auto; flex: none; }
   #tabs button { flex: none; border: 0; border-radius: 14px; padding: 8px 13px; font: inherit; font-weight: 700; font-size: 15px;
     background: rgba(255,255,255,.1); color: #fff; cursor: pointer; }
@@ -223,6 +230,10 @@
       <span id="shopCoins"></span>
       <button id="shopClose" aria-label="סגירה">✕</button>
     </div>
+    <div id="shopTools">
+      <button id="dailyBtn">🎁 מתנה יומית</button>
+      <button id="resetBtn">🔄 איפוס נקודות</button>
+    </div>
     <div id="tabs"></div>
     <div id="items"></div>
   </div>
@@ -250,12 +261,21 @@
     <button id="socClose" class="ghost">סגירה</button>
   </div>
 </div>
+<div id="confirmWrap" hidden>
+  <div class="card" role="dialog" aria-label="איפוס">
+    <h2>🔄 איפוס נקודות?</h2>
+    <p>כל המטבעות, הניקוד והסקינים שקנית יימחקו. השם שלך יישאר. אין חזרה!</p>
+    <button id="confirmYes" class="primary" style="background:#ff5a4a;color:#fff">כן, אפס הכל</button>
+    <button id="confirmNo" class="ghost">ביטול</button>
+  </div>
+</div>
 <div id="loading">טוען את הסלון…</div>
 
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
+const VERSION = '1.3';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -279,13 +299,20 @@ const CATALOG = {
     { id: 'clown', name: 'ליצן', ico: '🤡', price: 800, desc: 'אף אדום ושיער צבעוני' },
     { id: 'robot', name: 'רובוט', ico: '🤖', price: 1000, desc: 'מתכת ואנטנה', bonus: 1 },
     { id: 'ninja', name: 'נינג׳ה', ico: '🥷', price: 1300, desc: 'מסכה שחורה', bonus: 2 },
+    { id: 'ari', name: 'ארי לסרי', ico: '😎', price: 1800, desc: 'סקין נדיר', bonus: 1 },
+    { id: 'eli', name: 'אלי שור', ico: '💪', price: 2200, desc: 'סקין נדיר מאוד', bonus: 2 },
+    { id: 'yotam', name: 'יותם רז 👑', ico: '🌟', price: 4000, desc: 'הסקין הכי נדיר במשחק!', bonus: 3 },
   ] },
   undies: { title: 'תחתונים', items: [
     { id: 'hero', name: 'גיבור־על', ico: '🦸', price: 0, desc: 'כחול־אדום עם סמל', main: 0x0d38bf, band: 0xd10d0f },
     { id: 'kitty', name: 'חתלתולה', ico: '🐱', price: 100, desc: 'ורוד עם חתולה ופפיון', main: 0xff8fb8, band: 0xffffff },
     { id: 'dots', name: 'נקודות', ico: '🔴', price: 200, desc: 'לבן עם נקודות אדומות', main: 0xf4f4f4, band: 0xd10d0f },
     { id: 'shawarma', name: 'שווארמה', ico: '🌯', price: 400, desc: 'פיתה שווארמה על החזית', main: 0xe8c88a, band: 0x7a4a1e },
-    { id: 'gold', name: 'זהב טהור', ico: '🥇', price: 600, desc: 'למי שהגיע רחוק', main: 0xffb833, band: 0xfff2b0, metal: 0.35 },
+    { id: 'gold', name: 'זהב טהור', ico: '🥇', price: 800, desc: 'למי שהגיע רחוק', main: 0xffb833, band: 0xfff2b0, metal: 0.35 },
+    { id: 'camo', name: 'תחתוני צבא', ico: '🪖', price: 300, desc: 'הסוואה', main: 0x5a6b3a, band: 0x3a4426 },
+    { id: 'flag', name: 'כחול־לבן', ico: '🔵', price: 450, desc: 'דגל', main: 0x1a4ad0, band: 0xf4f4f4 },
+    { id: 'galaxy', name: 'גלקסי', ico: '🌌', price: 900, desc: 'מהחלל', main: 0x2a1a5a, band: 0x8a3aff },
+    { id: 'neon', name: 'ניאון', ico: '💚', price: 1100, desc: 'זוהר בחושך', main: 0x10ff6a, band: 0x00c070, metal: 0.2 },
   ] },
   stick: { title: 'מקלות גירבוץ', items: [
     { id: 'none', name: 'ביד', ico: '✋', price: 0, desc: 'כמו פעם' },
@@ -311,6 +338,9 @@ const CATALOG = {
     { id: 'green', name: 'גופייה ירוקה', ico: '🟢', price: 150, desc: 'ירוק דשא', color: 0x228b44 },
     { id: 'pink', name: 'גופייה ורודה', ico: '🩷', price: 200, desc: 'ורוד בוטה', color: 0xff6fae },
     { id: 'gold', name: 'גופיית זהב', ico: '🟡', price: 500, desc: 'לאלופים', color: 0xffc83a },
+    { id: 'purple', name: 'גופייה סגולה', ico: '🟣', price: 250, desc: 'מלכותי', color: 0x8a3aff },
+    { id: 'orange', name: 'גופייה כתומה', ico: '🟠', price: 250, desc: 'בוהק', color: 0xff7a1a },
+    { id: 'cyan', name: 'גופיית טורקיז', ico: '🩵', price: 300, desc: 'קריר', color: 0x18c0d0 },
   ] },
   couch: { title: 'ספות', items: [
     { id: 'brown', name: 'ספה חומה', ico: '🟫', price: 0, desc: 'הישנה והטובה' },
@@ -616,7 +646,7 @@ function updateHud() {
   $('toCoins').textContent = PER_LEVEL - (state.score % PER_LEVEL);
   $('coinsN').textContent = state.coins;
   $('shopCoins').textContent = `🪙 ${state.coins}`;
-  $('best').textContent = `שיא: ${state.best}`;
+  $('best').textContent = `שיא: ${state.best} · גרסה ${VERSION}`;
 }
 function floatText(x, y, txt) {
   const el = document.createElement('div');
@@ -783,7 +813,37 @@ function buy(cat, it) {
   tones([660, 880, 1320], 'square', 0.07);
   equip(cat, it.id);
 }
-function openShop() { $('shop').hidden = false; renderShop(); }
+function todayStr() { return new Date().toISOString().slice(0, 10); }
+function refreshDaily() {
+  let last = ''; try { last = localStorage.getItem('girbutzDaily') || ''; } catch {}
+  const can = last !== todayStr();
+  $('dailyBtn').disabled = !can;
+  $('dailyBtn').textContent = can ? '🎁 מתנה יומית' : '🎁 חזור מחר';
+}
+function claimDaily() {
+  let last = ''; try { last = localStorage.getItem('girbutzDaily') || ''; } catch {}
+  if (last === todayStr()) return;
+  const reward = 50 + Math.floor(Math.random() * 5) * 50;      // 50..250
+  state.coins += reward;
+  try { localStorage.setItem('girbutzDaily', todayStr()); } catch {}
+  const bn = $('banner'); bn.textContent = `🎁 מתנה יומית: +${reward} 🪙`;
+  bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
+  tones([523, 659, 784, 1046]); burst();
+  save(); updateHud(); refreshDaily(); renderShop();
+}
+function resetProgress() {
+  state.score = 0; state.coins = 0; state.best = 0;
+  state.stats = { scratch: 0, meters: 0, runs: 0, bought: 0, sneakBest: 0, fightKos: 0 };
+  state.claimed = {};
+  for (const cat in CATALOG) { state.owned[cat] = [CATALOG[cat].items[0].id]; state.equip[cat] = CATALOG[cat].items[0].id; }
+  lastSubmitted = -1;
+  save(); applyEquip(true); updateHud(); renderShop();
+}
+$('dailyBtn').addEventListener('click', claimDaily);
+$('resetBtn').addEventListener('click', () => { $('confirmWrap').hidden = false; });
+$('confirmNo').addEventListener('click', () => { $('confirmWrap').hidden = true; });
+$('confirmYes').addEventListener('click', () => { $('confirmWrap').hidden = true; resetProgress(); });
+function openShop() { $('shop').hidden = false; refreshDaily(); renderShop(); }
 function closeShop() { $('shop').hidden = true; }
 $('shopBtn').addEventListener('click', openShop);
 $('shopClose').addEventListener('click', closeShop);
@@ -993,7 +1053,7 @@ function updateRun(dt, t, wob) {
 $('modeBtn').addEventListener('click', () => (run.active ? stopRun() : startRun()));
 $('runAgain').addEventListener('click', startRun);
 $('runHome').addEventListener('click', stopRun);
-window.game = { state, equip, scratch, applyEquip, updateHud, openShop, closeShop, run, startRun, stopRun, runMove, runJump, runSlide };   // handy for testing
+window.game = { state, equip, scratch, applyEquip, updateHud, openShop, closeShop, run, startRun, stopRun, runMove, runJump, runSlide, CATALOG };   // handy for testing
 
 
 // ---------- sneak mode: scratch only when nobody is looking ----------
