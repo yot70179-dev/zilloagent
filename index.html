@@ -62,6 +62,40 @@
     background: linear-gradient(180deg, #ff8a5c, #e02a2a); color: #fff; font: inherit; font-weight: 900;
     font-size: 19px; padding: 12px 18px; box-shadow: 0 5px 0 #8a1717, 0 8px 16px rgba(0,0,0,.4); }
   #fightBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #8a1717; }
+  #lifeBtn { position: fixed; bottom: calc(240px + env(safe-area-inset-bottom, 0px)); left: 14px; border: 0; border-radius: 18px; cursor: pointer;
+    background: linear-gradient(180deg, #ff8ab0, #e02a6a); color: #fff; font: inherit; font-weight: 900;
+    font-size: 19px; padding: 12px 18px; box-shadow: 0 5px 0 #8a1744, 0 8px 16px rgba(0,0,0,.4); }
+  #lifeBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #8a1744; }
+  #life { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column;
+    background: linear-gradient(180deg, rgba(34,16,34,.97), rgba(16,8,20,.99));
+    padding: calc(12px + env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-left,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-right,0px)); gap: 10px; }
+  #life[hidden] { display: none; }
+  #lifeHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #lifeHead h2 { margin: 0; font-size: clamp(17px, 4.6vw, 24px); }
+  #lifeStrikes { font-size: 18px; letter-spacing: 2px; }
+  #lifeWeek { height: 10px; border-radius: 6px; background: rgba(255,255,255,.18); overflow: hidden; }
+  #lifeWeek > i { display: block; height: 100%; background: linear-gradient(90deg, #ffd84a, #57e389); width: 0; }
+  #lifeMeters { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  @media (min-width: 620px) { #lifeMeters { grid-template-columns: repeat(3, 1fr); } }
+  .meter { background: rgba(255,255,255,.08); border-radius: 14px; padding: 9px 11px; cursor: pointer; border: 2px solid transparent; user-select: none; }
+  .meter.low { animation: mlow .5s steps(2) infinite; border-color: #ff5a4a; }
+  @keyframes mlow { 50% { background: rgba(255,90,74,.25); } }
+  .meter .mt { display: flex; justify-content: space-between; font-weight: 800; font-size: 14px; margin-bottom: 5px; }
+  .meter .mb { height: 12px; border-radius: 7px; background: rgba(0,0,0,.35); overflow: hidden; }
+  .meter .mb > i { display: block; height: 100%; border-radius: 7px; transition: width .1s linear; }
+  #lifeArena { flex: 1; position: relative; overflow: hidden; }
+  #lifeTasks { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
+  .task { position: relative; background: #3a2436; border: 2px solid #ff8ab0; border-radius: 14px; padding: 8px 10px 10px; width: calc(50% - 4px); cursor: pointer; }
+  @media (min-width: 620px) { .task { width: calc(33.33% - 6px); } }
+  .task .tl { font-weight: 800; font-size: 14px; margin-bottom: 6px; }
+  .task .tring { height: 6px; border-radius: 4px; background: rgba(255,255,255,.2); overflow: hidden; }
+  .task .tring > i { display: block; height: 100%; background: #ff5a7a; width: 100%; }
+  #lifeEnergyWrap { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; }
+  #lifeEnergy { flex: 1; height: 16px; border-radius: 9px; background: rgba(0,0,0,.35); overflow: hidden; border: 2px solid rgba(255,255,255,.4); }
+  #lifeEnergy > i { display: block; height: 100%; background: linear-gradient(90deg, #4ad0ff, #57e389); width: 100%; }
+  #lifeHint { text-align: center; font-size: 13px; opacity: .85; }
+  #lifeOver { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(10,6,12,.82); }
+  #lifeOver[hidden] { display: none; }
   #fightInfo { font-size: clamp(15px, 4.4vw, 22px); font-weight: 800; letter-spacing: 1px; }
   #nameChip { position: fixed; top: calc(60px + env(safe-area-inset-top, 0px)); right: 10px; max-width: 46vw;
     font-size: 14px; font-weight: 800; color: #ffd84a; text-shadow: 0 2px 5px rgba(0,0,0,.7); pointer-events: none;
@@ -197,6 +231,7 @@
 <button id="modeBtn">🚓 בריחה</button>
 <button id="sneakBtn">😳 בסתר</button>
 <button id="fightBtn">🥊 מכות</button>
+<button id="lifeBtn">💕 זוגיות</button>
 <button id="togetherBtn">👫 ביחד</button>
 <button id="socialBtn">🏆 שיאים</button>
 <div id="runOver" hidden>
@@ -271,6 +306,26 @@
     <button id="confirmNo" class="ghost">ביטול</button>
   </div>
 </div>
+<div id="life" hidden>
+  <div id="lifeHead">
+    <h2 id="lifeTitle">💕 זוגיות וחיים</h2>
+    <span id="lifeStrikes"></span>
+  </div>
+  <div id="lifeWeek"><i></i></div>
+  <div id="lifeMeters"></div>
+  <div id="lifeArena"><div id="lifeTasks"></div>
+    <div id="lifeOver" hidden>
+      <div class="card" role="dialog" aria-label="סיום">
+        <h2 id="lifeOverTitle"></h2>
+        <p id="lifeOverText"></p>
+        <button id="lifeNext" class="primary"></button>
+        <button id="lifeQuit" class="ghost">חזרה לסלון</button>
+      </div>
+    </div>
+  </div>
+  <div id="lifeEnergyWrap">⚡ <div id="lifeEnergy"><i></i></div></div>
+  <div id="lifeHint">הקש על מד כדי לטפל בו · טפל במשימות לפני שהזמן נגמר · אל תיתן לאף מד להתרוקן</div>
+</div>
 <div id="loading">טוען את הסלון…</div>
 
 <script type="module">
@@ -283,7 +338,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '1.8';
+const VERSION = '1.9';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -713,7 +768,7 @@ function floatText(x, y, txt) {
 function pop(el) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
 
 function scratch(x, y, auto = false) {
-  if (!ready) return;
+  if (!ready || life.active) return;
   if (sneak.active && !auto) { sneakScratch(x, y); return; }
   if (fight.active && !auto) { fightPunch(x, y); return; }
   const gain = auto ? 1 : ((run.active ? 1 : findItem('pose', state.equip.pose).mult || 1)
@@ -1023,7 +1078,7 @@ function showRunInfo() {
 function startRun() {
   if (!ready) return;
   closeShop();
-  if (sneak.active) stopSneak(); if (fight.active) stopFight(); if (shared.active) stopTogether();
+  if (sneak.active) stopSneak(); if (fight.active) stopFight(); if (shared.active) stopTogether(); if (life.active) stopLife();
   Object.assign(run, { active: true, over: false, lane: 0, x: 0, y: 0, vy: 0, slideT: 0, speed: 9, dist: 0, stage: 1,
     phase: 0, copNear: 0, copZ: 8, copX: 0, next: -30, coins: 0, scratches0: state.score, stumble: 0 });
   clearObjs();
@@ -1182,7 +1237,7 @@ function sneakInfo() { $('sneakInfo').textContent = `🥷 חדר ${sneak.stage} 
 
 function startSneak() {
   if (!ready) return;
-  closeShop(); if (run.active) stopRun(); if (shared.active) stopTogether();
+  closeShop(); if (run.active) stopRun(); if (shared.active) stopTogether(); if (life.active) stopLife();
   Object.assign(sneak, { active: true, over: false, stage: 1, room: 0, phase: 'safe', timer: sneakDur().safe, prog: 0, coins: 0, cleared: 0 });
   sneakWorld.visible = true;
   showSneakRoom(); spawnNPCs(); applyEquip(true);
@@ -1314,7 +1369,7 @@ function spawnWave() {
 }
 function startFight() {
   if (!ready) return;
-  closeShop(); if (run.active) stopRun(); if (sneak.active) stopSneak(); if (shared.active) stopTogether();
+  closeShop(); if (run.active) stopRun(); if (sneak.active) stopSneak(); if (shared.active) stopTogether(); if (life.active) stopLife();
   Object.assign(fight, { active: true, over: false, wave: 1, hp: 5, kos: 0, coins: 0, room: 0, punchT: 0, hurtT: 0, shake: 0, faceYaw: 0, flashT: 0, px: 0, pz: 0, moving: 0, moveYaw: 0 });
   fkeys.clear();
   fight.enemies.length = 0;
@@ -1625,7 +1680,7 @@ function sharedPresence() {
 }
 function startTogether() {
   needName(() => {
-    if (run.active) stopRun(); if (sneak.active) stopSneak(); if (fight.active) stopFight();
+    if (run.active) stopRun(); if (sneak.active) stopSneak(); if (fight.active) stopFight(); if (life.active) stopLife();
     shared.active = true; sharedWorld.visible = true;
     $('togetherBtn').textContent = '🚪 יציאה'; $('onlineChip').hidden = false;
     applyEquip(true);
@@ -1749,6 +1804,149 @@ Object.assign(window.game, { loadAccount, raffleWinner: () => raffleWinner, chec
 $('togetherBtn').addEventListener('click', () => (shared.active ? stopTogether() : startTogether()));
 Object.assign(window.game, { shared, startTogether, stopTogether, openSocial });
 
+
+// ---------- Life & Love Balance mode ----------
+const LIFE_METERS = {
+  rel:  { name: 'זוגיות', icon: '❤️', color: '#ff5a7a' },
+  fun:  { name: 'כיף', icon: '🎉', color: '#ffd84a' },
+  home: { name: 'בית', icon: '🏠', color: '#8ad0ff' },
+  work: { name: 'עבודה', icon: '💼', color: '#9a8aff' },
+  money:{ name: 'כסף', icon: '💰', color: '#57e389' },
+  baby: { name: 'תינוק', icon: '👶', color: '#ff9a5c' },
+};
+const LIFE_LEVELS = [
+  { name: 'דייטים', meters: ['rel', 'fun'], week: 55, drain: 3.0, taskEvery: 4.5 },
+  { name: 'עוברים לגור יחד', meters: ['rel', 'fun', 'home', 'work'], week: 60, drain: 3.4, taskEvery: 4.0 },
+  { name: 'חתונה', meters: ['rel', 'fun', 'home', 'work', 'money'], week: 65, drain: 3.8, taskEvery: 3.4 },
+  { name: 'תינוק ראשון', meters: ['rel', 'fun', 'home', 'work', 'money', 'baby'], week: 70, drain: 4.2, taskEvery: 3.0 },
+  { name: 'שני ילדים + קריירה', meters: ['rel', 'fun', 'home', 'work', 'money', 'baby'], week: 80, drain: 5.0, taskEvery: 2.3 },
+];
+const LIFE_TASKLABELS = {
+  rel: ['בן/בת הזוג רוצה דייט', 'מריבה קטנה', 'ערב רומנטי?', 'שכחת יום נישואים!'],
+  fun: ['משעמם לך', 'בא לך לצאת', 'צריך הפוגה', 'חברים קוראים לבירה'],
+  home: ['הכלים נערמים', 'צריך לנקות', 'כביסה!', 'הברז דולף'],
+  work: ['הבוס רוצה דוח', 'פגישה דחופה', 'דדליין!', 'מייל בוער'],
+  money: ['הגיע חשבון', 'שכר דירה', 'קנייה גדולה', 'הארנק ריק'],
+  baby: ['התינוק בוכה', 'צריך להחליף', 'בקבוק!', 'התינוק לא ישן'],
+};
+const life = { active: false, over: false, level: 0, vals: {}, order: [], energy: 100, week: 0, weekLen: 60, strikes: 0, drain: 3, taskEvery: 4, nextTask: 0, tasks: [], minRel: 100, els: {}, loveGain: 0 };
+function lifeCfg(lv) {
+  if (lv < LIFE_LEVELS.length) return LIFE_LEVELS[lv];
+  const b = LIFE_LEVELS[LIFE_LEVELS.length - 1];
+  return { name: 'החיים ממשיכים · גל ' + (lv - LIFE_LEVELS.length + 2), meters: b.meters, week: 80, drain: b.drain + (lv - 4) * 0.6, taskEvery: Math.max(1.4, b.taskEvery - (lv - 4) * 0.15) };
+}
+function buildLifeUI() {
+  const grid = $('lifeMeters'); grid.replaceChildren();
+  life.els = {};
+  for (const id of life.order) {
+    const m = LIFE_METERS[id];
+    const el = document.createElement('div'); el.className = 'meter';
+    el.innerHTML = `<div class="mt"><span>${m.icon} ${m.name}</span><span class="mv"></span></div><div class="mb"><i></i></div>`;
+    el.querySelector('.mb > i').style.background = m.color;
+    el.onclick = () => actMeter(id);
+    grid.appendChild(el);
+    life.els[id] = el;
+  }
+}
+function startLife(lv = 0) {
+  closeShop(); if (run.active) stopRun(); if (sneak.active) stopSneak(); if (fight.active) stopFight(); if (shared.active) stopTogether();
+  const cfg = lifeCfg(lv);
+  Object.assign(life, { active: true, over: false, level: lv, order: cfg.meters.slice(), energy: 100, week: 0, weekLen: cfg.week, strikes: 0, drain: cfg.drain, taskEvery: cfg.taskEvery, nextTask: 2, tasks: [], minRel: 100, loveGain: 0 });
+  life.vals = {}; for (const id of life.order) life.vals[id] = 75;
+  $('lifeTasks').replaceChildren();
+  buildLifeUI();
+  $('lifeTitle').textContent = `💕 שלב ${lv + 1}: ${cfg.name}`;
+  $('lifeOver').hidden = true; $('life').hidden = false;
+  for (const b of ['shopBtn', 'modeBtn', 'sneakBtn', 'fightBtn', 'togetherBtn', 'socialBtn', 'lifeBtn']) $(b).hidden = true;
+  $('lifeBtn').hidden = false; $('lifeBtn').textContent = '🛋️ לסלון';
+  talk('תתחיל לנהל את החיים! 💕', 2000);
+}
+function stopLife() {
+  life.active = false; $('life').hidden = true;
+  for (const b of ['shopBtn', 'modeBtn', 'sneakBtn', 'fightBtn', 'togetherBtn', 'socialBtn', 'lifeBtn']) $(b).hidden = false;
+  $('lifeBtn').textContent = '💕 זוגיות';
+}
+function actMeter(id) {
+  if (life.over) return;
+  if (life.energy < 16) { tones([180, 140], 'sawtooth', 0.08); return; }
+  life.energy -= 16; life.vals[id] = Math.min(100, life.vals[id] + 30);
+  tones([520 + Math.random() * 120], 'sine', 0.05);
+  if (id === 'rel') life.loveGain += 1;
+}
+function spawnTask() {
+  const id = life.order[Math.floor(Math.random() * life.order.length)];
+  const labels = LIFE_TASKLABELS[id];
+  const el = document.createElement('div'); el.className = 'task'; el.style.borderColor = LIFE_METERS[id].color;
+  el.innerHTML = `<div class="tl">${LIFE_METERS[id].icon} ${labels[Math.floor(Math.random() * labels.length)]}</div><div class="tring"><i></i></div>`;
+  const task = { m: id, t: 6, max: 6, node: el, ring: el.querySelector('.tring > i') };
+  el.onclick = () => actTask(task);
+  $('lifeTasks').appendChild(el);
+  life.tasks.push(task);
+}
+function actTask(task) {
+  if (life.over || task.done) return;
+  if (life.energy < 12) { tones([180, 140], 'sawtooth', 0.08); return; }
+  life.energy -= 12; life.vals[task.m] = Math.min(100, life.vals[task.m] + 48);
+  state.coins += 3; if (task.m === 'rel') life.loveGain += 2;
+  tones([659, 880], 'sine', 0.05); task.done = true; task.node.remove();
+  life.tasks = life.tasks.filter((x) => x !== task);
+  updateHud();
+}
+function lifeStrike(id) {
+  life.vals[id] = 25; life.strikes++;
+  tones([200, 130, 90], 'sawtooth', 0.1); if (navigator.vibrate) navigator.vibrate(50);
+  const msgs = { rel: 'בן/בת הזוג כועס!', fun: 'אתה שרוף!', home: 'הבית הרוס!', work: 'הבוס זועם!', money: 'נגמר הכסף!', baby: 'התינוק בהיסטריה!' };
+  talk(msgs[id] || 'אוי לא!', 1800);
+  if (life.strikes >= 3) lifeEnd(false);
+}
+function lifeEnd(won) {
+  life.over = true;
+  const lovBonus = life.minRel >= 50 ? 150 : 0;
+  const reward = won ? 120 + life.level * 60 + lovBonus : 0;
+  if (won) { state.coins += reward; state.stats.loveLevel = (state.stats.loveLevel || 0) + Math.round(life.loveGain / 5); }
+  save(); updateHud();
+  $('lifeOverTitle').textContent = won ? '💖 שרדת את השבוע!' : '💔 נגמר...';
+  $('lifeOverText').textContent = won
+    ? `סיימת את "${lifeCfg(life.level).name}"! +${reward} 🪙${lovBonus ? ' (בונוס זוגיות!)' : ''}`
+    : `הצטברו 3 משברים ב"${lifeCfg(life.level).name}". החיים קשים!`;
+  $('lifeNext').textContent = won ? 'השלב הבא ➡️' : 'נסה שוב 🔁';
+  $('lifeOver').hidden = false;
+  if (won) { burst(); tones([523, 659, 784, 1046]); } 
+}
+function updateLife(dt) {
+  if (life.over) return;
+  life.energy = Math.min(100, life.energy + 15 * dt);
+  for (const id of life.order) {
+    const f = id === 'baby' ? 1.7 : (id === 'rel' ? 0.9 : 1);
+    life.vals[id] -= life.drain * f * dt;
+    if (id === 'rel') life.minRel = Math.min(life.minRel, life.vals[id]);
+    if (life.vals[id] <= 0) lifeStrike(id);
+  }
+  life.week += dt;
+  if (life.week >= life.weekLen) { lifeEnd(true); return; }
+  life.nextTask -= dt;
+  if (life.nextTask <= 0 && life.tasks.length < 6) { spawnTask(); life.nextTask = life.taskEvery * (0.7 + Math.random() * 0.6); }
+  for (let i = life.tasks.length - 1; i >= 0; i--) {
+    const tk = life.tasks[i]; tk.t -= dt;
+    tk.ring.style.width = Math.max(0, tk.t / tk.max * 100) + '%';
+    if (tk.t <= 0) { tk.node.remove(); life.tasks.splice(i, 1); life.vals[tk.m] = Math.max(0, life.vals[tk.m] - 22); }
+  }
+  // paint
+  for (const id of life.order) {
+    const v = Math.max(0, life.vals[id]), el = life.els[id];
+    el.querySelector('.mb > i').style.width = v + '%';
+    el.querySelector('.mv').textContent = Math.round(v) + '%';
+    el.classList.toggle('low', v < 25);
+  }
+  $('lifeWeek').firstElementChild.style.width = (life.week / life.weekLen * 100) + '%';
+  $('lifeEnergy').firstElementChild.style.width = life.energy + '%';
+  $('lifeStrikes').textContent = '💔'.repeat(life.strikes) + '🤍'.repeat(Math.max(0, 3 - life.strikes));
+}
+$('lifeBtn').addEventListener('click', () => (life.active ? stopLife() : startLife(0)));
+$('lifeNext').addEventListener('click', () => { const won = $('lifeOverTitle').textContent.includes('שרדת'); startLife(won ? life.level + 1 : life.level); });
+$('lifeQuit').addEventListener('click', stopLife);
+Object.assign(window.game, { life, startLife, stopLife });
+
 // ---------- eyes: blink + glance ----------
 const eyeState = { blink: 0, nextBlink: 2, look: new THREE.Vector2(), lookT: new THREE.Vector2(), nextLook: 1.5 };
 function eyeNode(part) { return nodes[`${char}_${part}`]; }
@@ -1819,6 +2017,7 @@ function frame() {
   }
 
   if (ready) updateEyes(dt, t);
+  if (life.active) updateLife(dt);
 
   if (confLife > 0) {
     confLife -= dt;
