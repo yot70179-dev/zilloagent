@@ -1,13 +1,21 @@
 """Builds the whole couch-game scene in Blender and exports it as GLB.
 
 Run with Blender's Python (bpy module or `blender -b -P build_scene.py`).
-Blender coords: Z up, the man faces -Y (towards the game camera).
-Nodes animated by the game: ArmRShoulder, ArmRElbow, HandR, HeadJoint, Belly, Can.
+Blender coords: Z up, characters face -Y (towards the game camera).
+
+What the game reads from the GLB (all names are prefixed so they stay unique):
+  <char>_Root / _Torso / _Belly / _Head / _Can and the limb segments
+  <char>_{Thigh,Shin,UpperArm,Forearm}{R,L}; <char>_Emblem_<underwear>
+  Room (living room) / Classroom (school table set, table top at z=0)
+  Couch_<id>, TV_<id> (+ TV_<id>_Screen)
+  PoseData.extras.poses: per-pose transforms for the torso and limb segments,
+  already converted to glTF (Y-up) coordinates.
 """
+import json
 import math
 import os
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_GLB = os.path.join(HERE, "..", "assets", "scene.glb")
@@ -31,6 +39,11 @@ def mat(name, rgb, rough=0.7, metal=0.0, emit=None):
     return m
 
 
+def attach(obj, parent):
+    obj.parent = parent
+    obj.matrix_parent_inverse = parent.matrix_world.inverted()
+
+
 def finish(obj, name, material, parent=None, smooth=True):
     obj.name = name
     obj.data.materials.append(material)
@@ -42,14 +55,8 @@ def finish(obj, name, material, parent=None, smooth=True):
     return obj
 
 
-def attach(obj, parent):
-    bpy.context.view_layer.update()
-    obj.parent = parent
-    obj.matrix_parent_inverse = parent.matrix_world.inverted()
-
-
 def sphere(name, loc, scale, material, parent=None, rot=(0, 0, 0)):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=28, ring_count=16, location=loc, rotation=rot)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, location=loc, rotation=rot)
     o = bpy.context.object
     o.scale = scale if isinstance(scale, (tuple, list)) else (scale,) * 3
     return finish(o, name, material, parent)
@@ -63,20 +70,33 @@ def box(name, loc, size, material, parent=None, bevel=0.03, rot=(0, 0, 0)):
     if bevel:
         mod = o.modifiers.new("bevel", "BEVEL")
         mod.width = bevel
-        mod.segments = 3
+        mod.segments = 2
     return finish(o, name, material, parent, smooth=bool(bevel))
 
 
-def cyl(name, loc, radius, depth, material, parent=None, rot=(0, 0, 0), verts=28):
+def cyl(name, loc, radius, depth, material, parent=None, rot=(0, 0, 0), verts=18):
     bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=radius, depth=depth, location=loc, rotation=rot)
     return finish(bpy.context.object, name, material, parent)
+
+
+def cone(name, loc, r1, r2, depth, material, parent=None, rot=(0, 0, 0)):
+    bpy.ops.mesh.primitive_cone_add(vertices=18, radius1=r1, radius2=r2, depth=depth, location=loc, rotation=rot)
+    return finish(bpy.context.object, name, material, parent)
+
+
+def torus(name, loc, major, minor, material, parent=None, rot=(0, 0, 0), scale=(1, 1, 1)):
+    bpy.ops.mesh.primitive_torus_add(major_radius=major, minor_radius=minor, location=loc, rotation=rot,
+                                     major_segments=28, minor_segments=8)
+    o = finish(bpy.context.object, name, material, parent)
+    o.scale = scale
+    return o
 
 
 def limb(name, p0, p1, radius, material, parent=None):
     """Capsule between two points."""
     p0, p1 = Vector(p0), Vector(p1)
     d = p1 - p0
-    bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=radius, depth=d.length, location=(p0 + p1) / 2)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=radius, depth=d.length, location=(p0 + p1) / 2)
     o = bpy.context.object
     o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
     finish(o, name, material, parent)
@@ -85,172 +105,499 @@ def limb(name, p0, p1, radius, material, parent=None):
     return o
 
 
-def empty(name, loc, parent=None):
+def empty(name, loc=(0, 0, 0), parent=None):
     e = bpy.data.objects.new(name, None)
     e.location = loc
     scene.collection.objects.link(e)
+    bpy.context.view_layer.update()
     if parent:
         attach(e, parent)
     return e
 
 
-# ---------- materials ----------
-SKIN = mat("Skin", (0.80, 0.56, 0.42), 0.6)
-SHIRT = mat("TankTop", (0.93, 0.93, 0.90), 0.9)
-BRIEF_BLUE = mat("BriefsBlue", (0.05, 0.22, 0.75), 0.8)
-BRIEF_RED = mat("BriefsRed", (0.82, 0.05, 0.06), 0.8)
-BRIEF_YEL = mat("BriefsYellow", (1.0, 0.80, 0.05), 0.6)
-HAIR = mat("Hair", (0.12, 0.08, 0.06), 0.9)
+# ---------- shared materials ----------
+BRIEF_MAIN = mat("BriefsMain", (0.05, 0.22, 0.75), 0.8)   # recoloured by the game
+BRIEF_BAND = mat("BriefsBand", (0.82, 0.05, 0.06), 0.8)   # recoloured by the game
+RED = mat("Red", (0.82, 0.05, 0.06), 0.7)
+YELLOW = mat("Yellow", (1.0, 0.80, 0.05), 0.6)
+PINK = mat("Pink", (1.0, 0.45, 0.65), 0.8)
 WHITE = mat("White", (0.97, 0.97, 0.97), 0.4)
 BLACK = mat("Black", (0.03, 0.03, 0.03), 0.4)
 SOCK = mat("Sock", (0.9, 0.9, 0.88), 0.95)
-COUCH = mat("Couch", (0.45, 0.22, 0.14), 0.9)
-CUSHION = mat("Cushion", (0.55, 0.28, 0.17), 0.95)
-PILLOW = mat("Pillow", (0.85, 0.65, 0.2), 0.95)
-FLOOR = mat("Floor", (0.52, 0.36, 0.22), 0.6)
-WALL = mat("Wall", (0.80, 0.85, 0.80), 0.95)
-RUG = mat("Rug", (0.55, 0.12, 0.15), 1.0)
+GOLD = mat("Gold", (1.0, 0.72, 0.2), 0.3, 0.3)
 WOOD = mat("Wood", (0.30, 0.18, 0.09), 0.5)
 METAL = mat("Metal", (0.75, 0.75, 0.78), 0.3, 1.0)
 CAN = mat("Can", (0.1, 0.6, 0.25), 0.3, 0.6)
+MOUTH = mat("Mouth", (0.35, 0.08, 0.08), 0.6)
+PILLOW = mat("Pillow", (0.85, 0.65, 0.2), 0.95)
+SCREEN = mat("Screen", (0.1, 0.3, 0.15), 0.3, emit=(0.1, 0.4, 0.2))
+
+# ---------- room ----------
+FLOOR = mat("Floor", (0.52, 0.36, 0.22), 0.6)
+WALL = mat("Wall", (0.80, 0.85, 0.80), 0.95)
+RUG = mat("Rug", (0.55, 0.12, 0.15), 1.0)
 LAMP = mat("LampShade", (1.0, 0.9, 0.6), 0.8, emit=(1.0, 0.75, 0.35))
 SKY = mat("WindowSky", (0.5, 0.75, 1.0), 0.5, emit=(0.45, 0.7, 1.0))
 PIZZA_BOX = mat("PizzaBox", (0.75, 0.6, 0.4), 0.9)
 CHIP = mat("Chips", (0.95, 0.75, 0.25), 0.8)
 BOWL = mat("Bowl", (0.2, 0.45, 0.8), 0.4)
-MOUTH = mat("Mouth", (0.35, 0.08, 0.08), 0.6)
 
-# ---------- room ----------
-room = empty("Room", (0, 0, 0))
+room = empty("Room")
 box("Floor", (0, -3, -0.05), (14, 12, 0.1), FLOOR, room, bevel=0)
 box("Wall", (0, 1.05, 3.4), (14, 0.1, 7), WALL, room, bevel=0)
 box("Skirting", (0, 0.98, 0.07), (14, 0.05, 0.14), WHITE, room, bevel=0)
 cyl("Rug", (0, -0.9, 0.01), 1.7, 0.02, RUG, room, verts=48)
 cyl("RugInner", (0, -0.9, 0.015), 1.35, 0.02, PILLOW, room, verts=48)
 cyl("RugCore", (0, -0.9, 0.02), 1.2, 0.02, RUG, room, verts=48)
-# window
 box("WindowFrame", (-1.75, 0.99, 1.95), (1.2, 0.08, 1.0), WHITE, room, bevel=0.01)
 box("WindowGlass", (-1.75, 0.96, 1.95), (1.05, 0.04, 0.85), SKY, room, bevel=0)
 box("WindowBarV", (-1.75, 0.94, 1.95), (0.05, 0.04, 0.85), WHITE, room, bevel=0)
 box("WindowBarH", (-1.75, 0.94, 1.95), (1.05, 0.04, 0.05), WHITE, room, bevel=0)
-# picture
 box("PictureFrame", (1.5, 0.99, 2.0), (0.8, 0.05, 0.6), WOOD, room, bevel=0.01)
 box("Picture", (1.5, 0.96, 2.0), (0.68, 0.02, 0.48), PILLOW, room, bevel=0)
-sphere("PictureSun", (1.65, 0.95, 2.08), (0.09, 0.01, 0.09), BRIEF_RED, room)
-# side table + lamp
+sphere("PictureSun", (1.65, 0.95, 2.08), (0.09, 0.01, 0.09), RED, room)
 box("SideTableTop", (1.85, 0.3, 0.55), (0.6, 0.6, 0.06), WOOD, room, bevel=0.015)
 for i, (sx, sy) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):
-    cyl(f"SideTableLeg{i}", (1.85 + sx * 0.24, 0.3 + sy * 0.24, 0.27), 0.025, 0.54, WOOD, room, verts=12)
+    cyl(f"SideTableLeg{i}", (1.85 + sx * 0.24, 0.3 + sy * 0.24, 0.27), 0.025, 0.54, WOOD, room, verts=10)
 cyl("LampBase", (1.9, 0.4, 0.6), 0.1, 0.04, METAL, room)
-cyl("LampPole", (1.9, 0.4, 0.85), 0.015, 0.5, METAL, room, verts=12)
-bpy.ops.mesh.primitive_cone_add(vertices=28, radius1=0.24, radius2=0.13, depth=0.3, location=(1.9, 0.4, 1.2))
-finish(bpy.context.object, "LampShade", LAMP, room)
-# chips bowl on the side table
+cyl("LampPole", (1.9, 0.4, 0.85), 0.015, 0.5, METAL, room, verts=10)
+cone("LampShade", (1.9, 0.4, 1.2), 0.24, 0.13, 0.3, LAMP, room)
 sphere("ChipsBowl", (1.72, 0.15, 0.64), (0.15, 0.15, 0.07), BOWL, room)
 for i in range(9):
     a = i * 2.4
     sphere(f"Chip{i}", (1.72 + math.cos(a) * 0.07, 0.15 + math.sin(a) * 0.07, 0.70 + (i % 3) * 0.012),
            (0.045, 0.035, 0.008), CHIP, room, rot=(a, a * 0.5, a))
-# pizza box on the floor
 box("PizzaBox", (-1.55, -0.75, 0.03), (0.55, 0.55, 0.06), PIZZA_BOX, room, bevel=0.008, rot=(0, 0, 0.4))
-cyl("PizzaLogo", (-1.55, -0.75, 0.062), 0.15, 0.005, BRIEF_RED, room)
+cyl("PizzaLogo", (-1.55, -0.75, 0.062), 0.15, 0.005, RED, room)
 
-# ---------- couch ----------
-couch = empty("Couch", (0, 0, 0))
-box("CouchBase", (0, 0.1, 0.22), (2.3, 0.95, 0.36), COUCH, couch, bevel=0.05)
-box("CouchBack", (0, 0.55, 0.72), (2.3, 0.28, 1.0), COUCH, couch, bevel=0.08)
-box("CouchArmL", (1.25, 0.1, 0.42), (0.28, 1.0, 0.76), COUCH, couch, bevel=0.08)
-box("CouchArmR", (-1.25, 0.1, 0.42), (0.28, 1.0, 0.76), COUCH, couch, bevel=0.08)
-for i, x in enumerate((-0.74, 0, 0.74)):
-    box(f"SeatCushion{i}", (x, 0.02, 0.44), (0.72, 0.8, 0.14), CUSHION, couch, bevel=0.05)
-    box(f"BackCushion{i}", (x, 0.38, 0.86), (0.72, 0.16, 0.62), CUSHION, couch, bevel=0.06, rot=(-0.12, 0, 0))
-box("Pillow", (-0.85, 0.1, 0.68), (0.42, 0.14, 0.42), PILLOW, couch, bevel=0.06, rot=(-0.35, 0.2, 0.3))
-for i, (sx, sy) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):
-    cyl(f"CouchFoot{i}", (sx * 1.2, 0.1 + sy * 0.38, 0.03), 0.045, 0.06, WOOD, couch, verts=12)
-# TV remote on the couch
-box("Remote", (-0.5, -0.15, 0.53), (0.06, 0.2, 0.025), BLACK, couch, bevel=0.008, rot=(0, 0, 0.5))
-sphere("RemoteBtn", (-0.48, -0.1, 0.545), 0.012, BRIEF_RED, couch)
 
-# ---------- the man ----------
-man = empty("Man", (0, 0, 0))
+# ---------- classroom: the couch stands on a big school table whose top is at z=0 ----------
+import random
+random.seed(7)
+F = -0.78                                                # classroom floor height
+C_FLOOR = mat("Terrazzo", (0.78, 0.76, 0.72), 0.7)
+C_SPECK = mat("TerrazzoSpeck", (0.25, 0.22, 0.2), 0.7)
+C_WALL = mat("ClassWallMat", (0.93, 0.93, 0.9), 0.95)
+C_BLUE = mat("ClassStripe", (0.04, 0.18, 0.62), 0.6)
+C_CURTAIN = mat("Curtain", (0.62, 0.63, 0.66), 0.95)
+C_CHAIR = mat("ChairGrey", (0.36, 0.39, 0.44), 0.6)
+C_TABLE = mat("TableWhite", (0.95, 0.95, 0.93), 0.5)
+C_FRAME = mat("WindowDark", (0.2, 0.13, 0.1), 0.6)
+C_BOARD = mat("Board", (0.1, 0.3, 0.2), 0.9)
+C_BALL = mat("Basketball", (0.85, 0.36, 0.08), 0.75)
 
-# legs: spread wide, socks on
-for side, sx in (("R", -1), ("L", 1)):
-    hip = (sx * 0.14, -0.04, 0.62)
-    knee = (sx * 0.42, -0.56, 0.64)
-    ankle = (sx * 0.50, -0.66, 0.12)
-    limb(f"Thigh{side}", hip, knee, 0.105, SKIN, man)
-    limb(f"Shin{side}", knee, ankle, 0.075, SKIN, man)
-    limb(f"SockLeg{side}", (ankle[0], ankle[1], 0.26), ankle, 0.08, SOCK, man)
-    sphere(f"Foot{side}", (sx * 0.53, -0.76, 0.065), (0.085, 0.15, 0.065), SOCK, man, rot=(0, 0, sx * 0.35))
+cls = empty("Classroom")
+box("ClassFloor", (0, -3, F - 0.05), (14, 12, 0.1), C_FLOOR, cls, bevel=0)
+for i in range(90):
+    x, y = random.uniform(-5, 5), random.uniform(-6, 0.9)
+    cyl(f"Speck{i}", (x, y, F + 0.002), random.uniform(0.015, 0.04), 0.004,
+        C_SPECK if i % 3 else C_WALL, cls, verts=6)
+box("ClassWall", (0, 1.05, 3.4), (14, 0.1, 9), C_WALL, cls, bevel=0)
+box("ClassStripe", (0, 0.99, F + 1.05), (14, 0.03, 0.15), C_BLUE, cls, bevel=0)
+box("BoardFrame", (0, 0.99, 2.25), (3.1, 0.05, 1.15), WOOD, cls, bevel=0.01)
+box("BoardGreen", (0, 0.96, 2.25), (2.95, 0.02, 1.0), C_BOARD, cls, bevel=0)
+box("BoardChalk", (0.9, 0.9, 1.7), (0.5, 0.08, 0.03), WOOD, cls, bevel=0.005)
+for i, x in enumerate((-3.2, 3.2)):
+    box(f"ClassWindowFrame{i}", (x, 0.99, 1.75), (1.9, 0.08, 1.5), C_FRAME, cls, bevel=0.01)
+    box(f"ClassWindowGlass{i}", (x, 0.96, 1.75), (1.75, 0.04, 1.35), SKY, cls, bevel=0)
+    for j in range(6):                                    # pleated grey curtain over the inner half
+        cx = x - math.copysign(0.95, x) + math.copysign(j * 0.15, x)
+        cyl(f"Curtain{i}_{j}", (cx, 0.9, 1.72), 0.085, 1.75, C_CURTAIN, cls, verts=10)
+    cyl(f"CurtainRod{i}", (x, 0.9, 2.62), 0.015, 2.1, BLACK, cls, rot=(0, math.pi / 2, 0), verts=8)
 
-# superhero briefs (underwear only - nothing else is modelled)
-sphere("Briefs", (0, 0.0, 0.63), (0.27, 0.22, 0.17), BRIEF_BLUE, man)
-sphere("BriefsFront", (0, -0.13, 0.60), (0.13, 0.11, 0.11), BRIEF_BLUE, man)
-bpy.ops.mesh.primitive_torus_add(major_radius=0.235, minor_radius=0.03, location=(0, 0.0, 0.735),
-                                 major_segments=40, minor_segments=10)
-band = finish(bpy.context.object, "Waistband", BRIEF_RED, man)
-band.scale = (1.08, 0.92, 1.0)
-# generic hero emblem: yellow diamond with a red star-ish core
-box("Emblem", (0, -0.238, 0.615), (0.085, 0.012, 0.085), BRIEF_YEL, man, bevel=0.004, rot=(0, math.pi / 4, 0))
-box("EmblemCore", (0, -0.246, 0.615), (0.04, 0.008, 0.04), BRIEF_RED, man, bevel=0.002, rot=(0, math.pi / 4, 0))
 
-# torso: belly breathes
-belly = empty("Belly", (0, 0.04, 0.9), man)
-sphere("BellyMesh", (0, 0.0, 0.93), (0.30, 0.28, 0.24), SHIRT, belly)
-sphere("BellySkin", (0, -0.03, 0.83), (0.27, 0.24, 0.13), SKIN, belly)
-sphere("BellyButton", (0, -0.262, 0.80), 0.014, MOUTH, belly)
-sphere("Chest", (0, 0.13, 1.14), (0.28, 0.2, 0.2), SHIRT, man)
-limb("StrapR", (-0.13, 0.03, 1.2), (-0.15, 0.16, 1.31), 0.035, SHIRT, man)
-limb("StrapL", (0.13, 0.03, 1.2), (0.15, 0.16, 1.31), 0.035, SHIRT, man)
-sphere("Shoulders", (0, 0.17, 1.22), (0.31, 0.15, 0.12), SKIN, man)
-cyl("Neck", (0, 0.17, 1.34), 0.07, 0.14, SKIN, man)
+def school_table(name, loc, w, d, parent):
+    x, y = loc
+    box(name + "Top", (x, y, -0.03), (w, d, 0.06), C_TABLE, parent, bevel=0.012)
+    for sx in (-1, 1):
+        lx = x + sx * (w / 2 - 0.2)
+        cyl(f"{name}Leg{sx}", (lx, y, F / 2 - 0.03), 0.025, -F - 0.06, BLACK, parent, verts=10)
+        box(f"{name}Foot{sx}", (lx, y, F + 0.02), (0.05, d * 0.85, 0.04), BLACK, parent, bevel=0.008)
+    box(name + "Rail", (x, y, -0.1), (w - 0.4, 0.04, 0.04), BLACK, parent, bevel=0.008)
 
-# head
-head = empty("HeadJoint", (0, 0.17, 1.36), man)
-hc = Vector((0, 0.14, 1.52))
-sphere("Head", hc, (0.165, 0.17, 0.18), SKIN, head)
-sphere("Jaw", hc + Vector((0, -0.03, -0.09)), (0.14, 0.13, 0.1), SKIN, head)
+
+def chair(name, loc, rz, parent, upside=False):
+    e = empty(name)
+    box(name + "Seat", (0, 0, 0.45), (0.44, 0.44, 0.05), C_CHAIR, e, bevel=0.02)
+    box(name + "Back", (0, 0.22, 0.78), (0.44, 0.04, 0.36), C_CHAIR, e, bevel=0.02, rot=(-0.12, 0, 0))
+    box(name + "Grip", (0, 0.2, 0.9), (0.14, 0.05, 0.04), BLACK, e, bevel=0.01, rot=(-0.12, 0, 0))
+    for i, (sx, sy) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):
+        top = 0.62 if sy > 0 else 0.44
+        cyl(f"{name}Leg{i}", (sx * 0.19, sy * 0.19, top / 2), 0.013, top, BLACK, e, verts=8)
+    bpy.context.view_layer.update()
+    e.location = loc
+    e.rotation_euler = (math.pi if upside else 0, 0, rz)
+    bpy.context.view_layer.update()
+    attach(e, parent)
+
+
+school_table("BigTable", (0, -0.33), 3.6, 2.4, cls)
+for i, (x, y) in enumerate(((-3.6, -0.5), (3.6, -0.5))):
+    school_table(f"Desk{i}", (x, y), 1.3, 0.7, cls)
+    chair(f"DeskChair{i}", (x, y, 0.47), 0.3 if i else -0.3, cls, upside=True)
+chair("ChairA", (-2.35, -0.9, F), -math.pi / 2 + 0.2, cls)
+chair("ChairB", (2.35, -0.9, F), math.pi / 2 - 0.15, cls)
+chair("ChairC", (-2.3, 0.35, F), -math.pi / 2 - 0.1, cls)
+chair("ChairD", (2.3, 0.35, F), math.pi / 2 + 0.25, cls)
+# the basketball on the table
+sphere("Basketball", (0.95, -1.2, 0.125), 0.125, C_BALL, cls)
+torus("BallSeam0", (0.95, -1.2, 0.125), 0.1255, 0.004, BLACK, cls)
+torus("BallSeam1", (0.95, -1.2, 0.125), 0.1255, 0.004, BLACK, cls, rot=(math.pi / 2, 0, 0.5))
+torus("BallSeam2", (0.95, -1.2, 0.125), 0.1255, 0.004, BLACK, cls, rot=(math.pi / 2, 0, 0.5 + math.pi / 2))
+
+
+# ---------- couches (same seat geometry so every pose fits every couch) ----------
+def build_couch(cid, base, cushion, pillow, feet, style=None):
+    root = empty(f"Couch_{cid}")
+    n = lambda s: f"Couch_{cid}_{s}"
+    box(n("Base"), (0, 0.1, 0.22), (2.3, 0.95, 0.36), base, root, bevel=0.05)
+    back_h = 1.25 if style == "royal" else 1.0
+    box(n("Back"), (0, 0.55, 0.22 + back_h / 2), (2.3, 0.28, back_h), base, root, bevel=0.08)
+    box(n("ArmL"), (1.25, 0.1, 0.42), (0.28, 1.0, 0.76), base, root, bevel=0.08)
+    box(n("ArmR"), (-1.25, 0.1, 0.42), (0.28, 1.0, 0.76), base, root, bevel=0.08)
+    for i, x in enumerate((-0.74, 0, 0.74)):
+        box(n(f"Seat{i}"), (x, 0.02, 0.44), (0.72, 0.8, 0.14), cushion, root, bevel=0.05)
+        box(n(f"BackCushion{i}"), (x, 0.38, 0.86), (0.72, 0.16, 0.62), cushion, root, bevel=0.06, rot=(-0.12, 0, 0))
+    box(n("Pillow"), (0.98, 0.16, 0.7), (0.4, 0.14, 0.4), pillow, root, bevel=0.06, rot=(-0.3, -0.2, -0.25))
+    for i, (sx, sy) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):
+        cyl(n(f"Foot{i}"), (sx * 1.2, 0.1 + sy * 0.38, 0.03), 0.045, 0.06, feet, root, verts=10)
+    if style == "royal":
+        for i, x in enumerate((-1.0, -0.5, 0, 0.5, 1.0)):
+            sphere(n(f"Orb{i}"), (x, 0.55, 1.5 + (0.08 if i == 2 else 0)), 0.07 if i != 2 else 0.1, feet, root)
+        for sx in (-1, 1):
+            sphere(n(f"ArmOrb{sx}"), (sx * 1.25, -0.36, 0.82), 0.07, feet, root)
+        box(n("Trim"), (0, -0.375, 0.22), (2.32, 0.03, 0.06), feet, root, bevel=0.01)
+    if style == "gamer":
+        for sx in (-1, 1):
+            box(n(f"StripeArm{sx}"), (sx * 1.25, -0.4, 0.42), (0.06, 0.03, 0.7), feet, root, bevel=0.01)
+            box(n(f"StripeBack{sx}"), (sx * 0.37, 0.4, 1.2), (0.04, 0.03, 0.3), feet, root, bevel=0.01)
+        box(n("StripeBase"), (0, -0.38, 0.1), (2.2, 0.03, 0.04), feet, root, bevel=0.01)
+    if style == "pink":
+        for i, x in enumerate((-0.74, 0, 0.74)):
+            sphere(n(f"Button{i}"), (x, 0.29, 0.9), 0.035, feet, root)
+    return root
+
+
+build_couch("brown", mat("CouchBrown", (0.45, 0.22, 0.14), 0.9), mat("CushionBrown", (0.55, 0.28, 0.17), 0.95),
+            PILLOW, WOOD)
+build_couch("pink", mat("CouchPink", (0.95, 0.45, 0.65), 1.0), mat("CushionPink", (1.0, 0.72, 0.82), 1.0),
+            WHITE, WHITE, "pink")
+build_couch("gamer", mat("CouchGamer", (0.05, 0.05, 0.06), 0.5), mat("CushionGamer", (0.12, 0.12, 0.14), 0.6),
+            mat("GamerPillow", (0.1, 0.9, 0.3), 0.6), mat("Neon", (0.1, 1.0, 0.3), 0.4, emit=(0.1, 1.0, 0.3)), "gamer")
+build_couch("royal", mat("CouchRoyal", (0.35, 0.08, 0.5), 0.6), mat("CushionRoyal", (0.55, 0.12, 0.2), 0.7),
+            GOLD, GOLD, "royal")
+
+# ---------- TVs (built at the origin facing -Y; the game places them) ----------
+PLASTIC = mat("TVPlastic", (0.06, 0.06, 0.07), 0.4)
+
+
+def screen(name, loc, w, h, parent):
+    bpy.ops.mesh.primitive_plane_add(size=1, location=loc, rotation=(math.pi / 2, 0, 0))
+    o = bpy.context.object
+    o.scale = (w, h, 1)
+    return finish(o, name, SCREEN, parent, smooth=False)
+
+
+tv = empty("TV_old")
+box("TV_old_Stand", (0, 0, 0.2), (0.7, 0.45, 0.4), WOOD, tv, bevel=0.02)
+box("TV_old_Body", (0, 0, 0.68), (0.78, 0.5, 0.56), mat("TVWood", (0.42, 0.26, 0.13), 0.5), tv, bevel=0.05)
+box("TV_old_Bezel", (-0.07, -0.245, 0.68), (0.56, 0.03, 0.46), PLASTIC, tv, bevel=0.03)
+screen("TV_old_Screen", (-0.07, -0.263, 0.68), 0.48, 0.38, tv)
+for i in range(2):
+    cyl(f"TV_old_Knob{i}", (0.3, -0.255, 0.78 - i * 0.14), 0.035, 0.03, METAL, tv, rot=(math.pi / 2, 0, 0), verts=12)
+limb("TV_old_AntL", (0, 0, 0.96), (-0.25, 0, 1.4), 0.008, METAL, tv)
+limb("TV_old_AntR", (0, 0, 0.96), (0.25, 0, 1.4), 0.008, METAL, tv)
+
+tv = empty("TV_plasma")
+box("TV_plasma_Console", (0, 0, 0.16), (1.7, 0.4, 0.32), mat("Console", (0.9, 0.9, 0.88), 0.4), tv, bevel=0.02)
+box("TV_plasma_Foot", (0, 0, 0.34), (0.5, 0.22, 0.03), PLASTIC, tv, bevel=0.01)
+box("TV_plasma_Neck", (0, 0.02, 0.42), (0.1, 0.05, 0.16), PLASTIC, tv, bevel=0.01)
+box("TV_plasma_Body", (0, 0, 0.95), (1.6, 0.05, 0.92), PLASTIC, tv, bevel=0.015)
+screen("TV_plasma_Screen", (0, -0.028, 0.95), 1.52, 0.84, tv)
 for sx in (-1, 1):
-    sphere(f"Ear{sx}", hc + Vector((sx * 0.165, 0.02, -0.01)), (0.03, 0.04, 0.05), SKIN, head)
-    sphere(f"Eye{sx}", hc + Vector((sx * 0.06, -0.145, 0.03)), (0.036, 0.022, 0.036), WHITE, head)
-    sphere(f"Pupil{sx}", hc + Vector((sx * 0.06, -0.165, 0.022)), 0.014, BLACK, head)
-    # heavy, half-closed eyelids
-    sphere(f"Lid{sx}", hc + Vector((sx * 0.06, -0.146, 0.046)), (0.04, 0.026, 0.026), SKIN, head)
-    box(f"Brow{sx}", hc + Vector((sx * 0.062, -0.158, 0.085)), (0.075, 0.02, 0.02), HAIR, head,
-        bevel=0.006, rot=(0, sx * 0.15, 0))
-    # side hair (balding)
-    sphere(f"HairSide{sx}", hc + Vector((sx * 0.13, 0.05, 0.03)), (0.06, 0.12, 0.1), HAIR, head)
-    box(f"Mustache{sx}", hc + Vector((sx * 0.04, -0.168, -0.062)), (0.085, 0.03, 0.03), HAIR, head,
-        bevel=0.012, rot=(0, sx * 0.3, 0))
-sphere("HairBack", hc + Vector((0, 0.1, 0.0)), (0.15, 0.1, 0.13), HAIR, head)
-sphere("Nose", hc + Vector((0, -0.18, -0.02)), (0.035, 0.04, 0.04), SKIN, head)
-sphere("Mouth", hc + Vector((0, -0.145, -0.105)), (0.04, 0.02, 0.014), MOUTH, head)
-sphere("Chin", hc + Vector((0, -0.11, -0.15)), (0.07, 0.06, 0.05), SKIN, head)
+    box(f"TV_plasma_Speaker{sx}", (sx * 0.7, -0.05, 0.16), (0.14, 0.14, 0.24), PLASTIC, tv, bevel=0.02)
 
-# right arm (screen-left): the scratching arm, with joints for the game to animate
-S, E, W = (-0.31, 0.12, 1.2), (-0.44, -0.14, 0.93), (-0.13, -0.27, 0.73)
-sh = empty("ArmRShoulder", S, man)
-limb("UpperArmR", S, E, 0.068, SKIN, sh)
-el = empty("ArmRElbow", E, sh)
-limb("ForearmR", E, W, 0.056, SKIN, el)
-hand = empty("HandR", W, el)
-sphere("HandRPalm", (-0.07, -0.285, 0.69), (0.07, 0.05, 0.06), SKIN, hand)
-for i in range(4):
-    limb(f"FingerR{i}", (-0.075 + i * 0.03, -0.30, 0.67), (-0.065 + i * 0.03, -0.295, 0.615), 0.014, SKIN, hand)
+# ---------- characters ----------
+P0 = Vector((0, 0, 0.63))                 # torso pivot (pelvis) in the base pose
+HIP = {"R": Vector((-0.14, -0.04, 0.62)), "L": Vector((0.14, -0.04, 0.62))}
+SHOULDER = {"R": Vector((-0.31, 0.12, 1.2)), "L": Vector((0.31, 0.12, 1.2))}
+L_UPPER, L_FORE, L_THIGH, L_SHIN = 0.397, 0.39, 0.59, 0.535
+HEAD_C = Vector((0, 0.14, 1.52))
 
-# left arm: resting on the knee holding a can
-S2, E2, W2 = (0.31, 0.12, 1.2), (0.5, -0.1, 0.95), (0.47, -0.4, 0.8)
-limb("UpperArmL", S2, E2, 0.068, SKIN, man)
-limb("ForearmL", E2, W2, 0.056, SKIN, man)
-sphere("HandL", (0.47, -0.44, 0.79), (0.06, 0.06, 0.065), SKIN, man)
-can = empty("Can", (0.47, -0.46, 0.8), man)
-cyl("CanBody", (0.47, -0.47, 0.84), 0.04, 0.15, CAN, can)
-cyl("CanTop", (0.47, -0.47, 0.917), 0.036, 0.006, METAL, can)
+
+def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="balding", mustache=False,
+                    beard=False, glasses=False, chain=False, alien=False, socks=True, pecs=False):
+    n = lambda s: f"{cid}_{s}"
+    SKIN = mat(n("Skin"), skin, 0.6)
+    SHIRT = mat(n("Shirt"), shirt, 0.9) if shirt else SKIN
+    HAIR = mat(n("Hair"), hair, 0.9)
+    root = empty(n("Root"))
+
+    # --- limb segments: built along +Z from the origin, posed afterwards ---
+    segs = {}
+    for side, sx in (("R", -1), ("L", 1)):
+        s = empty(n(f"Thigh{side}"), parent=root)
+        limb(n(f"Thigh{side}M"), (0, 0, 0), (0, 0, L_THIGH), 0.105, SKIN, s)
+        segs[f"Thigh{side}"] = s
+
+        s = empty(n(f"Shin{side}"), parent=root)
+        limb(n(f"Shin{side}M"), (0, 0, 0), (0, 0, L_SHIN), 0.075, SKIN, s)
+        foot_mat = SOCK if socks else SKIN
+        if socks:
+            limb(n(f"Sock{side}"), (0, 0, L_SHIN - 0.15), (0, 0, L_SHIN), 0.081, SOCK, s)
+        sphere(n(f"Foot{side}"), (0, 0.07, L_SHIN + 0.02), (0.085, 0.15, 0.065), foot_mat, s)
+        segs[f"Shin{side}"] = s
+
+        s = empty(n(f"UpperArm{side}"), parent=root)
+        limb(n(f"UpperArm{side}M"), (0, 0, 0), (0, 0, L_UPPER), 0.068 * arm, SKIN, s)
+        segs[f"UpperArm{side}"] = s
+
+        s = empty(n(f"Forearm{side}"), parent=root)
+        limb(n(f"Forearm{side}M"), (0, 0, 0), (0, 0, L_FORE), 0.056 * arm, SKIN, s)
+        sphere(n(f"Palm{side}"), (0, 0, L_FORE + 0.045), (0.062, 0.045, 0.065), SKIN, s)
+        for i in range(4):
+            x = -0.04 + i * 0.027
+            limb(n(f"Finger{side}{i}"), (x, -0.005, L_FORE + 0.08), (x, -0.03, L_FORE + 0.135), 0.014, SKIN, s)
+        segs[f"Forearm{side}"] = s
+
+    can = empty(n("Can"), parent=segs["ForearmL"])
+    cyl(n("CanBody"), (0, 0.02, L_FORE + 0.075), 0.04, 0.15, CAN, can, rot=(math.pi / 2, 0, 0))
+    cyl(n("CanTop"), (0, 0.097, L_FORE + 0.075), 0.036, 0.006, METAL, can, rot=(math.pi / 2, 0, 0))
+
+    # --- torso (pelvis, belly, chest, head): built in the base pose around P0 ---
+    torso = empty(n("Torso"), P0, root)
+    sphere(n("Briefs"), (0, 0.0, 0.63), (0.27, 0.22, 0.17), BRIEF_MAIN, torso)
+    sphere(n("BriefsFront"), (0, -0.13, 0.60), (0.13, 0.11, 0.11), BRIEF_MAIN, torso)
+    torus(n("Waistband"), (0, 0.0, 0.735), 0.235, 0.03, BRIEF_BAND, torso, scale=(1.08, 0.92, 1.0))
+
+    # underwear emblems: the game shows the one that matches the equipped pair
+    e = empty(n("Emblem_hero"), parent=torso)
+    box(n("HeroDiamond"), (0, -0.238, 0.615), (0.085, 0.012, 0.085), YELLOW, e, bevel=0.004, rot=(0, math.pi / 4, 0))
+    box(n("HeroCore"), (0, -0.246, 0.615), (0.04, 0.008, 0.04), RED, e, bevel=0.002, rot=(0, math.pi / 4, 0))
+    e = empty(n("Emblem_kitty"), parent=torso)
+    sphere(n("KittyFace"), (0, -0.236, 0.615), (0.06, 0.016, 0.048), WHITE, e)
+    for sx in (-1, 1):
+        cone(n(f"KittyEar{sx}"), (sx * 0.042, -0.236, 0.658), 0.02, 0.0, 0.035, WHITE, e, rot=(0, sx * 0.4, 0))
+        sphere(n(f"KittyEye{sx}"), (sx * 0.024, -0.252, 0.618), (0.006, 0.004, 0.008), BLACK, e)
+    sphere(n("KittyNose"), (0, -0.253, 0.606), (0.007, 0.004, 0.005), YELLOW, e)
+    for sx in (-1, 1):
+        sphere(n(f"KittyBow{sx}"), (0.045 + sx * 0.014, -0.25, 0.655), (0.014, 0.008, 0.012), RED, e)
+    e = empty(n("Emblem_dots"), parent=torso)
+    for i, (x, z) in enumerate(((0, 0.615), (-0.07, 0.65), (0.07, 0.65), (-0.045, 0.575), (0.045, 0.575),
+                                (-0.15, 0.68), (0.15, 0.68))):
+        y = -0.238 + abs(x) * 0.35
+        sphere(n(f"Dot{i}"), (x, y, z), (0.018, 0.008, 0.018), RED, e)
+
+    belly_n = empty(n("Belly"), (0, 0.04, 0.9), torso)
+    sphere(n("BellyMesh"), (0, 0.0, 0.93), (0.30 * belly, 0.28 * belly, 0.24), SHIRT, belly_n)
+    sphere(n("BellySkin"), (0, -0.03 * belly, 0.83), (0.27 * belly, 0.24 * belly, 0.13), SKIN, belly_n)
+    sphere(n("BellyButton"), (0, -0.262 * belly, 0.80), 0.014, MOUTH, belly_n)
+    sphere(n("Chest"), (0, 0.13, 1.14), (0.28, 0.2, 0.2), SHIRT, torso)
+    if pecs:
+        for sx in (-1, 1):
+            sphere(n(f"Pec{sx}"), (sx * 0.12, -0.02, 1.15), (0.13, 0.08, 0.1), SKIN, torso)
+            sphere(n(f"Ab{sx}a"), (sx * 0.06, -0.2, 0.98), (0.055, 0.03, 0.045), SKIN, belly_n)
+            sphere(n(f"Ab{sx}b"), (sx * 0.06, -0.205, 0.88), (0.055, 0.03, 0.045), SKIN, belly_n)
+    if shirt:
+        limb(n("StrapR"), (-0.13, 0.03, 1.2), (-0.15, 0.16, 1.31), 0.035, SHIRT, torso)
+        limb(n("StrapL"), (0.13, 0.03, 1.2), (0.15, 0.16, 1.31), 0.035, SHIRT, torso)
+    sphere(n("Shoulders"), (0, 0.17, 1.22), (0.31, 0.15, 0.12), SKIN, torso)
+    cyl(n("Neck"), (0, 0.17, 1.34), 0.07, 0.14, SKIN, torso)
+    if chain:
+        torus(n("Chain"), (0, 0.11, 1.3), 0.105, 0.012, GOLD, torso, rot=(0.45, 0, 0))
+        sphere(n("ChainPendant"), (0, -0.01, 1.235), (0.025, 0.012, 0.03), GOLD, torso)
+
+    head = empty(n("Head"), (0, 0.17, 1.36), torso)
+    hc = HEAD_C
+    sphere(n("HeadMesh"), hc, (0.165, 0.17, 0.18), SKIN, head)
+    sphere(n("Jaw"), hc + Vector((0, -0.03, -0.09)), (0.14, 0.13, 0.1), SKIN, head)
+    sphere(n("Chin"), hc + Vector((0, -0.11, -0.15)), (0.07, 0.06, 0.05), SKIN, head)
+    sphere(n("Mouth"), hc + Vector((0, -0.145, -0.105)), (0.04, 0.02, 0.014), MOUTH, head)
+    for sx in (-1, 1):
+        sphere(n(f"Ear{sx}"), hc + Vector((sx * 0.165, 0.02, -0.01)), (0.03, 0.04, 0.05), SKIN, head)
+        if alien:
+            sphere(n(f"Eye{sx}"), hc + Vector((sx * 0.07, -0.14, 0.04)), (0.05, 0.03, 0.065), BLACK, head,
+                   rot=(0, sx * -0.35, 0))
+            limb(n(f"Antenna{sx}"), hc + Vector((sx * 0.07, 0, 0.16)), hc + Vector((sx * 0.13, -0.02, 0.33)),
+                 0.012, SKIN, head)
+            sphere(n(f"AntennaTip{sx}"), hc + Vector((sx * 0.13, -0.02, 0.34)), 0.03, YELLOW, head)
+            continue
+        sphere(n(f"Eye{sx}"), hc + Vector((sx * 0.06, -0.145, 0.03)), (0.036, 0.022, 0.036), WHITE, head)
+        sphere(n(f"Pupil{sx}"), hc + Vector((sx * 0.06, -0.165, 0.022)), 0.014, BLACK, head)
+        sphere(n(f"Lid{sx}"), hc + Vector((sx * 0.06, -0.146, 0.046)), (0.04, 0.026, 0.026), SKIN, head)
+        box(n(f"Brow{sx}"), hc + Vector((sx * 0.062, -0.158, 0.085)), (0.075, 0.02, 0.02), HAIR, head,
+            bevel=0.006, rot=(0, sx * 0.15, 0))
+        if mustache:
+            box(n(f"Mustache{sx}"), hc + Vector((sx * 0.04, -0.168, -0.062)), (0.085, 0.03, 0.03), HAIR, head,
+                bevel=0.012, rot=(0, sx * 0.3, 0))
+        if glasses:
+            torus(n(f"Glass{sx}"), hc + Vector((sx * 0.06, -0.175, 0.03)), 0.042, 0.006, BLACK, head,
+                  rot=(math.pi / 2, 0, 0))
+            limb(n(f"GlassArm{sx}"), hc + Vector((sx * 0.1, -0.17, 0.03)), hc + Vector((sx * 0.168, 0.0, 0.03)),
+                 0.005, BLACK, head)
+        if hair_style == "balding":
+            sphere(n(f"HairSide{sx}"), hc + Vector((sx * 0.13, 0.05, 0.03)), (0.06, 0.12, 0.1), HAIR, head)
+    if glasses:
+        limb(n("GlassBridge"), hc + Vector((-0.02, -0.178, 0.035)), hc + Vector((0.02, -0.178, 0.035)), 0.005, BLACK, head)
+    if not alien:
+        sphere(n("Nose"), hc + Vector((0, -0.18, -0.02)), (0.035, 0.04, 0.04), SKIN, head)
+    if hair_style == "balding":
+        sphere(n("HairBack"), hc + Vector((0, 0.1, 0.0)), (0.15, 0.1, 0.13), HAIR, head)
+    elif hair_style == "buzz":
+        sphere(n("HairCap"), hc + Vector((0, 0.035, 0.045)), (0.17, 0.165, 0.16), HAIR, head)
+    elif hair_style == "curly":
+        sphere(n("HairCap"), hc + Vector((0, 0.04, 0.05)), (0.172, 0.165, 0.16), HAIR, head)
+        k = 0
+        for ring, (rad, z, cnt) in enumerate(((0.0, 0.2, 1), (0.1, 0.17, 7), (0.16, 0.09, 10), (0.165, -0.01, 7))):
+            for j in range(cnt):
+                a = j / cnt * math.tau + ring * 0.4
+                if ring == 3:                      # lowest ring only round the back of the head
+                    a = math.pi * (0.1 + 0.8 * j / (cnt - 1))
+                y = math.sin(a) * rad + 0.03
+                if y < -0.1:
+                    y = -0.1                       # keep curls off the face
+                sphere(n(f"Curl{k}"), hc + Vector((math.cos(a) * rad, y, z)), 0.058, HAIR, head)
+                k += 1
+    if beard:
+        BEARD = mat(n("Beard"), tuple(c * 0.9 + s * 0.1 for c, s in zip(hair, skin)), 0.95)
+        sphere(n("BeardJaw"), hc + Vector((0, -0.035, -0.105)), (0.148, 0.135, 0.095), BEARD, head)
+        sphere(n("BeardChin"), hc + Vector((0, -0.115, -0.16)), (0.075, 0.06, 0.05), BEARD, head)
+        sphere(n("MouthB"), hc + Vector((0, -0.158, -0.105)), (0.04, 0.02, 0.014), MOUTH, head)
+        for sx in (-1, 1):
+            box(n(f"BeardStache{sx}"), hc + Vector((sx * 0.035, -0.172, -0.068)), (0.075, 0.025, 0.024), HAIR, head,
+                bevel=0.01, rot=(0, sx * 0.25, 0))
+    return {"root": root, "torso": torso, "segs": segs}
+
+
+CHARS = {
+    "oren": build_character("oren", (0.72, 0.5, 0.36), (0.85, 0.12, 0.1), (0.04, 0.03, 0.03),
+                            belly=0.9, hair_style="curly", beard=True, chain=True),
+    "shmulik": build_character("shmulik", (0.80, 0.56, 0.42), (0.93, 0.93, 0.90), (0.12, 0.08, 0.06),
+                               hair_style="balding", mustache=True),
+    "saba": build_character("saba", (0.86, 0.66, 0.56), (0.55, 0.7, 0.85), (0.9, 0.9, 0.9),
+                            belly=1.1, hair_style="balding", mustache=True, glasses=True),
+    "tzachi": build_character("tzachi", (0.62, 0.4, 0.26), None, (0.05, 0.04, 0.03),
+                              belly=0.72, arm=1.5, hair_style="buzz", pecs=True, chain=True),
+    "alien": build_character("alien", (0.35, 0.8, 0.35), None, (0.2, 0.6, 0.2),
+                             belly=0.85, hair_style="none", alien=True, socks=False),
+}
+
+
+# ---------- poses ----------
+def rot(*steps):
+    m = Matrix.Identity(3)
+    for axis, ang in steps:
+        m = Matrix.Rotation(ang, 3, axis) @ m
+    return m
+
+
+LIE = Matrix(((0, 0, 1), (-1, 0, 0), (0, -1, 0)))       # spine along +X, belly up
+SCRATCH = {"R": Vector((-0.13, -0.26, 0.12)), "L": Vector((0.13, -0.26, 0.12))}   # torso-local wrist spot
+
+
+def T(v):
+    return ("t", Vector(v))
+
+
+def W(v):
+    return ("w", Vector(v))
+
+
+UP = Vector((0, 0, 1))
+POSES = {
+    "classic": dict(
+        pos=P0, rot=rot(), scratch=["R"], can=True,
+        wrist={"R": (T(SCRATCH["R"]), (-1, -0.4, 0.2)), "L": (W((0.47, -0.4, 0.8)), (0.7, 0.2, -0.6))},
+        ankle={"R": (W((-0.50, -0.66, 0.12)), UP, (-0.3, -1, 0)), "L": (W((0.50, -0.66, 0.12)), UP, (0.3, -1, 0))},
+    ),
+    "stretch": dict(
+        pos=Vector((0, -0.14, 0.61)), rot=rot(("X", -0.28)), scratch=["R"], can=False,
+        wrist={"R": (T(SCRATCH["R"]), (-1, -0.4, 0.2)), "L": (T((0.1, 0.24, 0.95)), (1, 0.3, 0.1))},
+        ankle={"R": (W((-0.22, -1.1, 0.14)), UP, (-0.2, -0.3, 1)), "L": (W((0.22, -1.1, 0.14)), UP, (0.2, -0.3, 1))},
+    ),
+    "lying": dict(
+        pos=Vector((-0.2, -0.05, 0.7)), rot=rot(("X", 0.5), ("Y", -0.3)) @ LIE, scratch=["L"], can=False,
+        wrist={"L": (T(SCRATCH["L"]), (0, -0.5, 1)), "R": (T((-0.1, 0.1, 1.12)), (0, 1, 0.6))},
+        ankle={"R": (W((-1.22, 0.12, 0.9)), UP, (-0.3, 0, 1)), "L": (W((-0.85, -0.2, 0.62)), (0, -0.2, 1), (-1, 0, 0.3))},
+    ),
+    "double": dict(
+        pos=P0, rot=rot(), scratch=["R", "L"], can=False,
+        wrist={"R": (T(SCRATCH["R"]), (-1, -0.4, 0.2)), "L": (T(SCRATCH["L"]), (1, -0.4, 0.2))},
+        ankle={"R": (W((-0.66, -0.56, 0.12)), UP, (-0.5, -1, 0)), "L": (W((0.66, -0.56, 0.12)), UP, (0.5, -1, 0))},
+    ),
+}
+
+
+def ik(a, t, l1, l2, hint):
+    """Two-bone IK: returns (mid joint, reachable end)."""
+    d = t - a
+    dist = min(max(d.length, 0.05), l1 + l2 - 1e-3)
+    dn = d.normalized()
+    t = a + dn * dist
+    x = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist)
+    h = math.sqrt(max(l1 * l1 - x * x, 0))
+    hint = Vector(hint)
+    perp = hint - hint.dot(dn) * dn
+    perp = perp.normalized() if perp.length > 1e-5 else Vector((0, 0, 1))
+    return a + dn * x + perp * h, t
+
+
+def seg_matrix(p0, p1, fwd):
+    """Segment frame: +Z along the limb, +Y as close to `fwd` as possible."""
+    z = (p1 - p0).normalized()
+    fwd = Vector(fwd)
+    y = fwd - fwd.dot(z) * z
+    y = y.normalized() if y.length > 1e-5 else z.orthogonal().normalized()
+    x = y.cross(z)
+    return Matrix((x, y, z)).transposed()
+
+
+def solve(pose):
+    Tm = Matrix.Translation(pose["pos"]) @ pose["rot"].to_4x4()
+    res = lambda spec: Tm @ spec[1] if spec[0] == "t" else spec[1]
+    out = {"Torso": (pose["pos"], pose["rot"])}
+    for side in ("R", "L"):
+        sh = Tm @ (SHOULDER[side] - P0)
+        target, hint = pose["wrist"][side]
+        el, wr = ik(sh, res(target), L_UPPER, L_FORE, hint)
+        out[f"UpperArm{side}"] = (sh, seg_matrix(sh, el, UP))
+        out[f"Forearm{side}"] = (el, seg_matrix(el, wr, UP))
+        hip = Tm @ (HIP[side] - P0)
+        target, hint, toe = pose["ankle"][side]
+        kn, an = ik(hip, res(target), L_THIGH, L_SHIN, hint)
+        out[f"Thigh{side}"] = (hip, seg_matrix(hip, kn, toe))
+        out[f"Shin{side}"] = (kn, seg_matrix(kn, an, toe))
+    return out
+
+
+def to_gltf(p, m):
+    q = m.to_quaternion()
+    return {"p": [round(p.x, 5), round(p.z, 5), round(-p.y, 5)],
+            "q": [round(q.x, 5), round(q.z, 5), round(-q.y, 5), round(q.w, 5)]}
+
+
+pose_json = {}
+for pid, pose in POSES.items():
+    solved = solve(pose)
+    pose_json[pid] = {"scratch": pose["scratch"], "can": pose["can"],
+                      "nodes": {k: to_gltf(p, m) for k, (p, m) in solved.items()}}
+
+# leave every character in the classic pose inside the file itself
+base = solve(POSES["classic"])
+for ch in CHARS.values():
+    for name, (p, m) in base.items():
+        o = ch["torso"] if name == "Torso" else ch["segs"][name]
+        o.rotation_mode = "QUATERNION"
+        o.location = p
+        o.rotation_quaternion = m.to_quaternion()
+
+data = empty("PoseData")
+data["poses"] = json.dumps(pose_json)
 
 # ---------- export ----------
 bpy.context.view_layer.update()
 os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
-bpy.ops.export_scene.gltf(filepath=OUT_GLB, export_format="GLB", export_apply=True, export_yup=True)
-print("exported", OUT_GLB, len(bpy.data.objects), "objects")
+bpy.ops.export_scene.gltf(filepath=OUT_GLB, export_format="GLB", export_apply=True, export_yup=True,
+                          export_extras=True)
+print("exported", OUT_GLB, len(bpy.data.objects), "objects", os.path.getsize(OUT_GLB) // 1024, "KB")

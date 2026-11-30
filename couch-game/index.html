@@ -8,44 +8,81 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1410; color: #fff;
     font-family: system-ui, "Segoe UI", Arial, sans-serif; user-select: none; touch-action: manipulation; }
-  canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+  canvas#c { display: block; position: fixed; inset: 0; width: 100%; height: 100%; cursor: pointer; }
   #hud { position: fixed; top: 0; left: 0; right: 0; padding: 14px 16px; pointer-events: none;
-    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
     text-shadow: 0 2px 6px rgba(0,0,0,.7); }
-  #score { font-size: clamp(44px, 12vw, 84px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  #score { font-size: clamp(40px, 11vw, 76px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
   #score.pop { animation: pop .18s ease-out; }
   @keyframes pop { 50% { transform: scale(1.18); } }
-  #rank { font-size: clamp(16px, 4.5vw, 24px); font-weight: 700; color: #ffd84a; }
-  .bar { width: min(420px, 82vw); height: 16px; border-radius: 10px; background: rgba(0,0,0,.45);
+  #rank { font-size: clamp(15px, 4.2vw, 22px); font-weight: 700; color: #ffd84a; }
+  .bar { width: min(380px, 70vw); height: 14px; border-radius: 10px; background: rgba(0,0,0,.45);
     border: 2px solid rgba(255,255,255,.55); overflow: hidden; }
   .bar > i { display: block; height: 100%; width: 0; border-radius: 8px; transition: width .12s linear; }
   #levelFill { background: linear-gradient(90deg, #ffd84a, #ff8a2a); }
   #chillFill { background: linear-gradient(90deg, #4ad0ff, #57e389); }
-  .lbl { font-size: 13px; font-weight: 600; opacity: .95; }
-  #bubble { position: fixed; top: 31%; left: 50%; transform: translateX(-50%) scale(0); transform-origin: 50% 100%;
-    background: #fff; color: #222; font-weight: 800; font-size: clamp(16px, 4.6vw, 24px);
-    padding: 10px 18px; border-radius: 22px; pointer-events: none; white-space: nowrap;
+  .lbl { font-size: 12px; font-weight: 600; opacity: .95; }
+  .chip { position: fixed; top: 10px; height: 42px; border-radius: 21px; border: 0; background: rgba(0,0,0,.55);
+    color: #fff; font: inherit; font-weight: 800; font-size: 17px; display: flex; align-items: center; gap: 6px;
+    padding: 0 14px; }
+  #coins { right: 10px; pointer-events: none; font-variant-numeric: tabular-nums; }
+  #coins.pop { animation: pop .3s ease-out; }
+  #mute { left: 10px; width: 42px; padding: 0; justify-content: center; cursor: pointer; }
+  #shopBtn { position: fixed; bottom: 16px; right: 14px; border: 0; border-radius: 18px; cursor: pointer;
+    background: linear-gradient(180deg, #ffd84a, #ff9a2a); color: #3a1c00; font: inherit; font-weight: 900;
+    font-size: 19px; padding: 12px 20px; box-shadow: 0 5px 0 #b3560a, 0 8px 16px rgba(0,0,0,.4); }
+  #shopBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #b3560a; }
+  #bubble { position: fixed; top: 0; left: 0; transform: translate(-50%, -100%) scale(0); transform-origin: 50% 100%;
+    background: #fff; color: #222; font-weight: 800; font-size: clamp(15px, 4.2vw, 22px);
+    padding: 9px 16px; border-radius: 20px; pointer-events: none; white-space: nowrap;
     transition: transform .2s cubic-bezier(.3,1.6,.5,1); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
-  #bubble.show { transform: translateX(-50%) scale(1); }
-  #bubble::after { content: ""; position: absolute; bottom: -12px; left: 50%; margin-left: -10px;
+  #bubble.show { transform: translate(-50%, -100%) scale(1); }
+  #bubble::after { content: ""; position: absolute; bottom: -11px; left: 50%; margin-left: -10px;
     border: 10px solid transparent; border-top-color: #fff; border-bottom: 0; }
-  #hint { position: fixed; bottom: 22px; left: 0; right: 0; text-align: center; pointer-events: none;
+  #hint { position: fixed; bottom: 84px; left: 0; right: 0; text-align: center; pointer-events: none;
     font-size: clamp(15px, 4.2vw, 20px); font-weight: 700; text-shadow: 0 2px 6px rgba(0,0,0,.8);
     animation: blink 1.4s ease-in-out infinite; }
   @keyframes blink { 50% { opacity: .45; } }
-  #best { position: fixed; bottom: 6px; left: 10px; font-size: 12px; opacity: .8; pointer-events: none; direction: rtl; }
-  #mute { position: fixed; top: 10px; left: 10px; width: 42px; height: 42px; border-radius: 50%; border: 0;
-    background: rgba(0,0,0,.45); color: #fff; font-size: 20px; cursor: pointer; }
+  #best { position: fixed; bottom: 8px; left: 12px; font-size: 12px; opacity: .8; pointer-events: none; }
   .float { position: fixed; pointer-events: none; font-weight: 900; font-size: 26px; color: #ffd84a;
     text-shadow: 0 2px 4px rgba(0,0,0,.8); animation: floatUp .8s ease-out forwards; }
   @keyframes floatUp { to { transform: translateY(-90px) scale(1.3); opacity: 0; } }
-  #banner { position: fixed; top: 42%; left: 0; right: 0; text-align: center; pointer-events: none;
-    font-size: clamp(30px, 9vw, 64px); font-weight: 900; color: #ffd84a; opacity: 0;
+  #banner { position: fixed; top: 40%; left: 0; right: 0; text-align: center; pointer-events: none; padding: 0 12px;
+    font-size: clamp(26px, 8vw, 58px); font-weight: 900; color: #ffd84a; opacity: 0;
     text-shadow: 0 4px 0 #b3400a, 0 8px 18px rgba(0,0,0,.7); }
-  #banner.show { animation: banner 1.6s ease-out; }
+  #banner.show { animation: banner 1.8s ease-out; }
   @keyframes banner { 0% { opacity: 0; transform: scale(.3) rotate(-8deg); } 20% { opacity: 1; transform: scale(1.1) rotate(2deg); }
     75% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.2); } }
-  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #1b1410; font-size: 22px; font-weight: 700; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #1b1410; font-size: 22px; font-weight: 700; z-index: 9; }
+
+  /* shop */
+  #shop { position: fixed; inset: 0; background: rgba(10,6,4,.55); display: flex; align-items: flex-end; justify-content: center; z-index: 5; }
+  #shop[hidden] { display: none; }
+  #sheet { width: min(720px, 100%); max-height: 62%; background: #2a1d15; border-radius: 22px 22px 0 0;
+    display: flex; flex-direction: column; box-shadow: 0 -8px 30px rgba(0,0,0,.5); }
+  #shopHead { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 6px; }
+  #shopHead h2 { margin: 0; font-size: 22px; }
+  #shopCoins { font-weight: 800; color: #ffd84a; font-variant-numeric: tabular-nums; }
+  #shopClose { border: 0; background: rgba(255,255,255,.12); color: #fff; width: 38px; height: 38px; border-radius: 50%;
+    font-size: 18px; cursor: pointer; }
+  #tabs { display: flex; gap: 6px; padding: 6px 12px; overflow-x: auto; flex: none; }
+  #tabs button { flex: none; border: 0; border-radius: 14px; padding: 8px 13px; font: inherit; font-weight: 700; font-size: 15px;
+    background: rgba(255,255,255,.1); color: #fff; cursor: pointer; }
+  #tabs button.on { background: #ffd84a; color: #3a1c00; }
+  #items { overflow-y: auto; padding: 8px 12px 18px; display: grid; gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .item { background: #3a2a1f; border-radius: 16px; padding: 12px 10px; display: flex; flex-direction: column;
+    align-items: center; gap: 6px; text-align: center; border: 2px solid transparent; }
+  .item.equipped { border-color: #57e389; }
+  .item .ico { font-size: 34px; line-height: 1.1; }
+  .item .nm { font-weight: 800; font-size: 16px; }
+  .item .ds { font-size: 12px; opacity: .8; min-height: 2.4em; }
+  .item button { border: 0; border-radius: 12px; padding: 8px 12px; font: inherit; font-weight: 800; font-size: 15px;
+    width: 100%; cursor: pointer; background: #ffd84a; color: #3a1c00; }
+  .item button.own { background: #4a90e2; color: #fff; }
+  .item button.eq { background: #57e389; color: #0d3a1c; cursor: default; }
+  .item button.poor { background: #6a5a50; color: #cbb; cursor: not-allowed; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.min.js" } }
@@ -56,34 +93,97 @@
 <div id="hud">
   <div id="score">0</div>
   <div id="rank"></div>
-  <div class="lbl">עד הרמה הבאה</div>
+  <div class="lbl">עוד <span id="toCoins">50</span> גירבוצים ל־100 מטבעות</div>
   <div class="bar"><i id="levelFill"></i></div>
   <div class="lbl">מד נחת</div>
   <div class="bar"><i id="chillFill"></i></div>
 </div>
+<div id="coins" class="chip">🪙 <span id="coinsN">0</span></div>
+<button id="mute" class="chip" aria-label="השתקה">🔊</button>
 <div id="bubble"></div>
 <div id="banner"></div>
 <div id="hint">לחצו / הקישו על רווח כדי לגרבץ</div>
 <div id="best"></div>
-<button id="mute" aria-label="השתקה">🔊</button>
+<button id="shopBtn">🛒 חנות</button>
+<div id="shop" hidden>
+  <div id="sheet" role="dialog" aria-label="חנות">
+    <div id="shopHead">
+      <h2>🛒 החנות</h2>
+      <span id="shopCoins"></span>
+      <button id="shopClose" aria-label="סגירה">✕</button>
+    </div>
+    <div id="tabs"></div>
+    <div id="items"></div>
+  </div>
+</div>
 <div id="loading">טוען את הסלון…</div>
 
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
-const PER_LEVEL = 50;
+const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
 const IDLE_LINES = ['נו… מגרד לי!', 'הלו? יש שם מישהו?', 'למה הפסקת?'];
 
-const $ = (id) => document.getElementById(id);
-const canvas = $('c');
+// ---------- catalog ----------
+const CATALOG = {
+  char: { title: 'דמויות', items: [
+    { id: 'oren', name: 'אורן ⭐', ico: '🧔', price: 0, desc: 'הכוכב של הסלון' },
+    { id: 'shmulik', name: 'שמוליק', ico: '👨‍🦲', price: 200, desc: 'שפם, גופייה וכרס' },
+    { id: 'saba', name: 'סבא יעקב', ico: '👴', price: 300, desc: 'ותיק הספות' },
+    { id: 'tzachi', name: 'צחי השרירן', ico: '💪', price: 500, desc: 'גם שרירים צריכים מנוחה' },
+    { id: 'alien', name: 'חייזר', ico: '👽', price: 800, desc: 'בא מרחוק בשביל הספה' },
+  ] },
+  undies: { title: 'תחתונים', items: [
+    { id: 'hero', name: 'גיבור־על', ico: '🦸', price: 0, desc: 'כחול־אדום עם סמל', main: 0x0d38bf, band: 0xd10d0f },
+    { id: 'kitty', name: 'חתלתולה', ico: '🐱', price: 100, desc: 'ורוד עם חתולה ופפיון', main: 0xff8fb8, band: 0xffffff },
+    { id: 'dots', name: 'נקודות', ico: '🔴', price: 200, desc: 'לבן עם נקודות אדומות', main: 0xf4f4f4, band: 0xd10d0f },
+    { id: 'gold', name: 'זהב טהור', ico: '🥇', price: 600, desc: 'למי שהגיע רחוק', main: 0xffb833, band: 0xfff2b0, metal: 0.35 },
+  ] },
+  pose: { title: 'תנוחות', items: [
+    { id: 'classic', name: 'קלאסית', ico: '🛋️', price: 0, desc: 'ישיבה עם פחית ביד' },
+    { id: 'stretch', name: 'המתוח', ico: '😎', price: 200, desc: 'רגליים קדימה, יד מאחורי הראש' },
+    { id: 'lying', name: 'שכיבת מלך', ico: '🛌', price: 300, desc: 'שרוע על כל הספה' },
+    { id: 'double', name: 'דאבל', ico: '🙌', price: 400, desc: 'שתי ידיים: כל לחיצה שווה 2', mult: 2 },
+  ] },
+  couch: { title: 'ספות', items: [
+    { id: 'brown', name: 'ספה חומה', ico: '🟫', price: 0, desc: 'הישנה והטובה' },
+    { id: 'pink', name: 'ספה ורודה', ico: '🌸', price: 300, desc: 'רכה כמו ענן' },
+    { id: 'gamer', name: 'ספת גיימרים', ico: '🎮', price: 400, desc: 'שחורה עם ניאון ירוק' },
+    { id: 'royal', name: 'ספת מלכים', ico: '👑', price: 700, desc: 'סגול וזהב' },
+  ] },
+  tv: { title: 'טלוויזיה', items: [
+    { id: 'none', name: 'בלי טלוויזיה', ico: '🚫', price: 0, desc: 'שקט בסלון' },
+    { id: 'old', name: 'טלוויזיה ישנה', ico: '📺', price: 200, desc: 'גירבוץ אוטומטי כל 3 שניות', every: 3 },
+    { id: 'plasma', name: 'פלזמה ענקית', ico: '🖥️', price: 600, desc: 'גירבוץ אוטומטי כל שנייה', every: 1 },
+  ] },
+  place: { title: 'מקומות', items: [
+    { id: 'living', name: 'הסלון', ico: '🏠', price: 0, desc: 'בית זה בית' },
+    { id: 'class', name: 'הכיתה', ico: '🏫', price: 1000, desc: 'השלב האחרון: הספה על השולחן, עם כדורסל' },
+  ] },
+};
+const findItem = (cat, id) => CATALOG[cat].items.find((i) => i.id === id);
 
 // ---------- state ----------
-let score = 0, chill = 0, scratchT = 0, lastScratch = performance.now(), idleSaid = false, muted = false;
-let best = 0;
-try { best = +localStorage.getItem('girbutzBest') || 0; } catch {}
+const state = { score: 0, coins: 0, best: 0, owned: {}, equip: {} };
+for (const cat in CATALOG) { state.owned[cat] = [CATALOG[cat].items[0].id]; state.equip[cat] = CATALOG[cat].items[0].id; }
+try {
+  const saved = JSON.parse(localStorage.getItem('girbutzSave') || 'null');
+  if (saved) {
+    state.score = +saved.score || 0; state.coins = +saved.coins || 0; state.best = +saved.best || 0;
+    for (const cat in CATALOG) {
+      for (const id of saved.owned?.[cat] || []) if (findItem(cat, id) && !state.owned[cat].includes(id)) state.owned[cat].push(id);
+      if (state.owned[cat].includes(saved.equip?.[cat])) state.equip[cat] = saved.equip[cat];
+    }
+  }
+} catch {}
+function save() { try { localStorage.setItem('girbutzSave', JSON.stringify(state)); } catch {} }
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('c');
+let chill = 0, scratchT = 0, lastScratch = 0, idleSaid = false, muted = false, autoT = 0;
 
 // ---------- three ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -102,45 +202,121 @@ const sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
 sun.position.set(-2.5, 4.5, 4);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -1, near: 0.5, far: 12 });
+Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3, bottom: -1, near: 0.5, far: 14 });
 sun.shadow.bias = -0.0005;
 sun.shadow.normalBias = 0.02;
 scene.add(sun);
 const lamp = new THREE.PointLight(0xffb060, 3, 4);
 lamp.position.set(1.9, 1.2, -0.3);
 scene.add(lamp);
+const tvLight = new THREE.PointLight(0x7fd0ff, 0, 5);
+scene.add(tvLight);
+
+// TV picture: a tiny football match drawn on a canvas
+const tvCanvas = document.createElement('canvas');
+tvCanvas.width = 128; tvCanvas.height = 72;
+const tvCtx = tvCanvas.getContext('2d');
+const tvTex = new THREE.CanvasTexture(tvCanvas);
+tvTex.colorSpace = THREE.SRGBColorSpace;
+const tvMat = new THREE.MeshBasicMaterial({ map: tvTex });
+function drawTV(t) {
+  const c = tvCtx;
+  for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#2f9e44' : '#37b24d'; c.fillRect(i * 16, 0, 16, 72); }
+  c.strokeStyle = '#fff'; c.lineWidth = 1.5;
+  c.strokeRect(3, 3, 122, 66); c.beginPath(); c.moveTo(64, 3); c.lineTo(64, 69); c.stroke();
+  c.beginPath(); c.arc(64, 36, 10, 0, 7); c.stroke();
+  for (let i = 0; i < 10; i++) {
+    c.fillStyle = i % 2 ? '#e03131' : '#1c7ed6';
+    c.fillRect(64 + Math.sin(t * 0.7 + i * 1.9) * 50 - 2, 36 + Math.cos(t * 0.9 + i * 2.7) * 26 - 3, 4, 6);
+  }
+  c.fillStyle = '#fff'; c.beginPath();
+  c.arc(64 + Math.sin(t * 1.3) * 52, 36 + Math.sin(t * 2.1) * 24, 2.2, 0, 7); c.fill();
+  tvTex.needsUpdate = true;
+}
 
 const nodes = {};
-let ready = false;
-new GLTFLoader().load('./assets/scene.glb', (gltf) => {
+let poses = {}, ready = false, brief = {}, char = null, pose = null;
+const SEGS = ['Torso', 'ThighR', 'ThighL', 'ShinR', 'ShinL', 'UpperArmR', 'UpperArmL', 'ForearmR', 'ForearmL'];
+const qTmp = new THREE.Quaternion(), qWob = new THREE.Quaternion(), vTmp = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0);
+const target = {};                                   // segment name -> { p: Vector3, q: Quaternion }
+
+function onLoad(gltf) {
   gltf.scene.traverse((o) => {
-    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true;
+      if (o.material.name === 'BriefsMain') brief.main = o.material;
+      if (o.material.name === 'BriefsBand') brief.band = o.material;
+      if (o.material.name === 'Screen') { o.material = tvMat; o.castShadow = false; }
+    }
     nodes[o.name] = o;
   });
-  for (const n of ['Wall', 'Floor']) if (nodes[n]) nodes[n].castShadow = false;
+  for (const n of ['Wall', 'Floor', 'ClassWall', 'ClassFloor']) nodes[n].castShadow = false;
+  poses = JSON.parse(nodes.PoseData.userData.poses);
+  for (const s of SEGS) target[s] = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   scene.add(gltf.scene);
   ready = true;
+  applyEquip(true);
+  resize();
   $('loading').remove();
-}, undefined, (e) => { $('loading').textContent = 'שגיאה בטעינת הסצנה'; console.error(e); });
+}
+const onErr = (e) => { $('loading').textContent = 'שגיאה בטעינת הסצנה'; console.error(e); };
+new GLTFLoader().load('./assets/scene.glb', onLoad, undefined, onErr);
+
+function applyEquip(snap) {
+  if (!ready) return;
+  const eq = state.equip;
+  for (const it of CATALOG.char.items) nodes[`${it.id}_Root`].visible = it.id === eq.char;
+  for (const it of CATALOG.couch.items) nodes[`Couch_${it.id}`].visible = it.id === eq.couch;
+  for (const it of CATALOG.tv.items) if (it.id !== 'none') nodes[`TV_${it.id}`].visible = it.id === eq.tv;
+  nodes.Room.visible = eq.place === 'living';
+  nodes.Classroom.visible = eq.place === 'class';
+  lamp.visible = eq.place === 'living';
+  char = eq.char;
+  const u = findItem('undies', eq.undies);
+  brief.main.color.setHex(u.main, THREE.SRGBColorSpace); brief.band.color.setHex(u.band, THREE.SRGBColorSpace);
+  brief.main.metalness = brief.band.metalness = u.metal || 0;
+  brief.main.roughness = brief.band.roughness = u.metal ? 0.3 : 0.8;
+  for (const it of CATALOG.undies.items) {
+    const e = nodes[`${char}_Emblem_${it.id}`];
+    if (e) e.visible = it.id === eq.undies;
+  }
+  pose = poses[eq.pose];
+  nodes[`${char}_Can`].visible = pose.can;
+  for (const s of SEGS) {
+    target[s].p.fromArray(pose.nodes[s].p); target[s].q.fromArray(pose.nodes[s].q);
+    if (snap) { const n = nodes[`${char}_${s}`]; n.position.copy(target[s].p); n.quaternion.copy(target[s].q); }
+  }
+  placeTV();
+}
+
+function placeTV() {
+  const id = state.equip.tv;
+  if (!ready || id === 'none') { tvLight.intensity = 0; return; }
+  // stand it in the left foreground, just inside the visible area (on the table edge in the classroom)
+  const tv = nodes[`TV_${id}`], wide = camera.aspect > 1.15, onTable = state.equip.place === 'class';
+  const z = onTable ? 1.2 : (wide ? 1.4 : 2.25), sc = (id === 'plasma' ? 0.55 : 0.8) * (onTable && !wide ? 0.8 : 1);
+  const halfW = (camera.userData.dist - z) * Math.tan(THREE.MathUtils.degToRad(20)) * camera.aspect;
+  tv.position.set(-Math.min(Math.max(0.55, halfW - 0.5), onTable ? 1.35 : 2.4), 0, z);
+  tv.rotation.set(0, 0.85, 0); tv.scale.setScalar(sc);
+  tvLight.position.set(tv.position.x + 0.6, 1, tv.position.z + 0.4);
+}
 
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   // keep the whole couch in frame on narrow (portrait) screens
-  const dist = Math.max(4.6, 2.5 / Math.tan(THREE.MathUtils.degToRad(20)) / camera.aspect * 0.52);
-  camera.userData.dist = dist;
+  camera.userData.dist = Math.max(4.6, 2.5 / Math.tan(THREE.MathUtils.degToRad(20)) / camera.aspect * 0.52);
   camera.userData.lookY = camera.aspect > 1 ? 1.4 : 1.0;
   camera.updateProjectionMatrix();
+  placeTV();
 }
 addEventListener('resize', resize);
 resize();
 
 // ---------- confetti ----------
 const CONF = 160;
-const confGeo = new THREE.PlaneGeometry(0.05, 0.08);
-const confMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-const confetti = new THREE.InstancedMesh(confGeo, confMat, CONF);
+const confetti = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.05, 0.08), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), CONF);
 confetti.frustumCulled = false;
 confetti.visible = false;
 scene.add(confetti);
@@ -167,21 +343,21 @@ function audio() {
   if (ac && ac.state === 'suspended') ac.resume();
   return muted ? null : ac;
 }
-function scratchSound() {
+function scratchSound(vol = 0.35) {
   const a = audio(); if (!a) return;
   const len = 0.09, buf = a.createBuffer(1, a.sampleRate * len, a.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) * (i % 180 < 110 ? 1 : 0.15);
   const src = a.createBufferSource(); src.buffer = buf;
   const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800 + Math.random() * 1400; f.Q.value = 1.2;
-  const g = a.createGain(); g.gain.value = 0.35;
+  const g = a.createGain(); g.gain.value = vol;
   src.connect(f).connect(g).connect(a.destination); src.start();
 }
-function fanfare() {
+function tones(list, type = 'triangle', gap = 0.11) {
   const a = audio(); if (!a) return;
-  [392, 523, 659, 784].forEach((hz, i) => {
-    const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + i * 0.11;
-    o.type = 'triangle'; o.frequency.value = hz;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.02);
+  list.forEach((hz, i) => {
+    const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + i * gap;
+    o.type = type; o.frequency.value = hz;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
     o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.4);
   });
@@ -193,12 +369,15 @@ function say(text, ms = 1800) {
   const b = $('bubble'); b.textContent = text; b.classList.add('show');
   clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => b.classList.remove('show'), ms);
 }
-function rankName() { return RANKS[Math.min(RANKS.length - 1, Math.floor(score / PER_LEVEL))]; }
+function rankName() { return RANKS[Math.min(RANKS.length - 1, Math.floor(state.score / PER_LEVEL))]; }
 function updateHud() {
-  $('score').textContent = score;
-  $('rank').textContent = `רמה ${Math.floor(score / PER_LEVEL) + 1} · ${rankName()}`;
-  $('levelFill').style.width = `${(score % PER_LEVEL) / PER_LEVEL * 100}%`;
-  $('best').textContent = `שיא: ${Math.max(best, score)}`;
+  $('score').textContent = state.score;
+  $('rank').textContent = `רמה ${Math.floor(state.score / PER_LEVEL) + 1} · ${rankName()}`;
+  $('levelFill').style.width = `${(state.score % PER_LEVEL) / PER_LEVEL * 100}%`;
+  $('toCoins').textContent = PER_LEVEL - (state.score % PER_LEVEL);
+  $('coinsN').textContent = state.coins;
+  $('shopCoins').textContent = `🪙 ${state.coins}`;
+  $('best').textContent = `שיא: ${state.best}`;
 }
 function floatText(x, y, txt) {
   const el = document.createElement('div');
@@ -207,64 +386,132 @@ function floatText(x, y, txt) {
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 800);
 }
+function pop(el) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
 
-function scratch(x = innerWidth / 2, y = innerHeight * 0.6) {
+function scratch(x, y, auto = false) {
   if (!ready) return;
-  score++;
+  const gain = auto ? 1 : (findItem('pose', state.equip.pose).mult || 1);
+  const before = Math.floor(state.score / PER_LEVEL);
+  state.score += gain;
+  state.best = Math.max(state.best, state.score);
   scratchT = 0.32;
-  chill = Math.min(1, chill + 0.07);
-  lastScratch = performance.now(); idleSaid = false;
-  $('hint').style.display = 'none';
-  const s = $('score'); s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop');
-  floatText(x + (Math.random() - 0.5) * 40, y, '+1');
-  scratchSound();
-  if (navigator.vibrate) navigator.vibrate(8);
-  if (score % PER_LEVEL === 0) {
-    const bn = $('banner'); bn.textContent = `${score} גירבוצים! ${rankName()}`;
+  chill = Math.min(1, chill + (auto ? 0.03 : 0.07));
+  if (!auto) { lastScratch = performance.now(); idleSaid = false; $('hint').hidden = true; if (navigator.vibrate) navigator.vibrate(8); }
+  pop($('score'));
+  floatText((x ?? innerWidth / 2) + (Math.random() - 0.5) * 40, y ?? innerHeight * 0.6, `+${gain}`);
+  scratchSound(auto ? 0.12 : 0.35);
+  const levels = Math.floor(state.score / PER_LEVEL) - before;
+  if (levels > 0) {
+    state.coins += levels * COINS_PER_LEVEL;
+    const bn = $('banner'); bn.textContent = `+${levels * COINS_PER_LEVEL} 🪙 ${rankName()}!`;
     bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
-    burst(); fanfare(); say('אהההההה… 😌', 2400);
-  } else if (score % 17 === 0) {
+    pop($('coins')); burst(); tones([392, 523, 659, 784]); say('אהההההה… 😌', 2400);
+  } else if (!auto && state.score % 17 === 0) {
     say(LINES[Math.floor(Math.random() * LINES.length)]);
   }
-  if (score > best) { try { localStorage.setItem('girbutzBest', score); } catch {} }
+  save();
   updateHud();
 }
 
 canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); scratch(e.clientX, e.clientY); });
 addEventListener('keydown', (e) => {
-  if (e.repeat) return;
+  if (e.repeat || !$('shop').hidden) { if (e.code === 'Escape') closeShop(); return; }
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); scratch(); }
 });
 $('mute').addEventListener('click', (e) => { muted = !muted; e.currentTarget.textContent = muted ? '🔇' : '🔊'; e.currentTarget.blur(); });
+
+// ---------- shop ----------
+let tab = 'char';
+function renderShop() {
+  $('tabs').replaceChildren(...Object.entries(CATALOG).map(([cat, c]) => {
+    const b = document.createElement('button');
+    b.textContent = c.title; b.className = cat === tab ? 'on' : '';
+    b.onclick = () => { tab = cat; renderShop(); };
+    return b;
+  }));
+  $('items').replaceChildren(...CATALOG[tab].items.map((it) => {
+    const owned = state.owned[tab].includes(it.id), eq = state.equip[tab] === it.id;
+    const el = document.createElement('div');
+    el.className = 'item' + (eq ? ' equipped' : '');
+    el.innerHTML = `<div class="ico"></div><div class="nm"></div><div class="ds"></div>`;
+    el.children[0].textContent = it.ico; el.children[1].textContent = it.name; el.children[2].textContent = it.desc;
+    const b = document.createElement('button');
+    if (eq) { b.textContent = '✓ בשימוש'; b.className = 'eq'; b.disabled = true; }
+    else if (owned) { b.textContent = 'בחר'; b.className = 'own'; b.onclick = () => equip(tab, it.id); }
+    else if (state.coins >= it.price) { b.textContent = `קנה · 🪙 ${it.price}`; b.onclick = () => buy(tab, it); }
+    else { b.textContent = `🪙 ${it.price}`; b.className = 'poor'; b.onclick = () => tones([180, 140], 'sawtooth', 0.09); }
+    el.appendChild(b);
+    return el;
+  }));
+  updateHud();
+}
+function equip(cat, id) {
+  state.equip[cat] = id; autoT = 0;
+  applyEquip(cat === 'char');
+  save(); renderShop();
+}
+function buy(cat, it) {
+  if (state.coins < it.price || state.owned[cat].includes(it.id)) return;
+  state.coins -= it.price; state.owned[cat].push(it.id);
+  tones([660, 880, 1320], 'square', 0.07);
+  equip(cat, it.id);
+}
+function openShop() { $('shop').hidden = false; renderShop(); }
+function closeShop() { $('shop').hidden = true; }
+$('shopBtn').addEventListener('click', openShop);
+$('shopClose').addEventListener('click', closeShop);
+$('shop').addEventListener('pointerdown', (e) => { if (e.target === $('shop')) closeShop(); });
 updateHud();
+window.game = { state, equip, scratch, applyEquip, updateHud, openShop, closeShop };   // handy for testing
 
 // ---------- loop ----------
 const clock = new THREE.Clock();
+let tvT = 0;
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
 
   chill = Math.max(0, chill - dt * 0.12);
   $('chillFill').style.width = `${chill * 100}%`;
-  if (ready && !idleSaid && score > 0 && performance.now() - lastScratch > 6000) {
+  if (ready && !idleSaid && state.equip.tv === 'none' && lastScratch && performance.now() - lastScratch > 7000) {
     idleSaid = true; say(IDLE_LINES[Math.floor(Math.random() * IDLE_LINES.length)], 2500);
   }
 
   if (ready) {
+    // the TV keeps him scratching on his own
+    const tv = findItem('tv', state.equip.tv);
+    if (tv.every) {
+      autoT += dt;
+      if (autoT >= tv.every) { autoT = 0; scratch(innerWidth / 2, innerHeight * 0.55, true); }
+      if ((tvT += dt) > 0.1) { tvT = 0; drawTV(t); }
+      tvLight.intensity = 2.2 + Math.sin(t * 13) * 0.5 + Math.sin(t * 5.1) * 0.4;
+    }
+
     scratchT = Math.max(0, scratchT - dt);
     const k = Math.min(1, scratchT / 0.12);           // scratch intensity 0..1
-    const w = Math.sin(t * 42) * k;
-    nodes.ArmRShoulder.rotation.x = w * 0.07;
-    nodes.ArmRElbow.rotation.y = w * 0.10;
-    nodes.HandR.rotation.x = Math.sin(t * 42 + 1) * k * 0.35;
-
+    const w = Math.sin(t * 42) * k, ease = 1 - Math.exp(-dt * 9);
+    for (const s of SEGS) {
+      const n = nodes[`${char}_${s}`];
+      n.position.lerp(target[s].p, ease);
+      qTmp.copy(target[s].q);
+      const side = s.slice(-1);
+      if (s.startsWith('Forearm') && pose.scratch.includes(side)) {
+        qTmp.multiply(qWob.setFromAxisAngle(X, w * 0.13 * (side === 'L' ? -1 : 1)));
+        n.quaternion.copy(qTmp);                       // no easing on the wobble itself
+      } else n.quaternion.slerp(qTmp, ease);
+    }
     const breathe = 1 + Math.sin(t * 1.6) * 0.018;
-    nodes.Belly.scale.set(breathe, breathe, 1 + (breathe - 1) * 2.5);
+    nodes[`${char}_Belly`].scale.set(breathe, breathe, 1 + (breathe - 1) * 2.5);
     // the happier he is, the further the head tips back
-    const head = nodes.HeadJoint;
+    const head = nodes[`${char}_Head`];
     head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, -chill * 0.3 + Math.sin(t * 0.8) * 0.03, 0.08);
     head.rotation.z = Math.sin(t * 0.55) * 0.05 + w * 0.015;
-    nodes.Can.rotation.z = Math.sin(t * 0.7) * 0.06;
     lamp.intensity = 3 + Math.sin(t * 9) * 0.06;
+
+    // speech bubble follows the head
+    head.getWorldPosition(vTmp); vTmp.y += 0.42; vTmp.project(camera);
+    const b = $('bubble');
+    b.style.left = `${Math.min(Math.max((vTmp.x * 0.5 + 0.5) * innerWidth, 110), innerWidth - 110)}px`;
+    b.style.top = `${Math.max((-vTmp.y * 0.5 + 0.5) * innerHeight, 60)}px`;
   }
 
   if (confLife > 0) {
@@ -280,8 +527,10 @@ function frame() {
   }
 
   const d = camera.userData.dist;
-  camera.position.set(Math.sin(t * 0.25) * 0.18, 1.5 + Math.sin(t * 0.4) * 0.03, d);
-  camera.lookAt(0, camera.userData.lookY, 0);
+  // in the classroom look down a little more so the table and the ball stay in view
+  const inClass = state.equip.place === 'class';
+  camera.position.set(Math.sin(t * 0.25) * 0.18, (inClass ? 2.1 : 1.5) + Math.sin(t * 0.4) * 0.03, d);
+  camera.lookAt(0, camera.userData.lookY - (inClass ? 0.4 : 0), 0);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
