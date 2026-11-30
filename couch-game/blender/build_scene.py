@@ -604,6 +604,114 @@ c = empty("Run_Coin")
 cyl("Run_Coin_Disc", (0, 0, 0), 0.22, 0.05, GOLD, c, rot=(math.pi / 2, 0, 0), verts=20)
 cyl("Run_Coin_Inner", (0, 0, 0), 0.15, 0.06, YELLOW, c, rot=(math.pi / 2, 0, 0), verts=20)
 
+# ---------- standing NPCs for the "sneak" mode (built facing -Y -> +Z in-game, toward the player) ----------
+def build_npc(nid, skin, shirt, pants, hair, scale=1.0, hat=None, apron=None, stripes=False, cross=False):
+    n = lambda t: f"NPC_{nid}_{t}"
+    SK = mat(n("Skin"), skin, 0.6)
+    SH = mat(n("Shirt"), shirt, 0.9)
+    PA = mat(n("Pants"), pants, 0.8)
+    HR = mat(n("Hair"), hair, 0.9)
+    e = empty(n("Root"))
+    e.scale = (scale, scale, scale)
+    for sx in (-1, 1):
+        limb(n(f"Leg{sx}"), (sx * 0.12, 0, 0.0), (sx * 0.12, 0, 0.82), 0.1, PA, e)
+        box(n(f"Shoe{sx}"), (sx * 0.12, -0.08, 0.04), (0.14, 0.26, 0.08), BLACK, e, bevel=0.02)
+        limb(n(f"Arm{sx}"), (sx * 0.3, 0, 1.5), (sx * 0.34, 0.02, 0.98), 0.07, SH, e)
+        sphere(n(f"Hand{sx}"), (sx * 0.34, 0.03, 0.93), 0.065, SK, e)
+    box(n("Torso"), (0, 0, 1.2), (0.52, 0.3, 0.78), SH, e, bevel=0.08)
+    box(n("Pelvis"), (0, 0, 0.84), (0.46, 0.28, 0.2), PA, e, bevel=0.05)
+    if apron:
+        box(n("Apron"), (0, -0.16, 1.1), (0.4, 0.04, 0.6), mat(n("Apron"), apron, 0.9), e, bevel=0.02)
+    if stripes:
+        for i in range(4):
+            box(n(f"Stripe{i}"), (0, -0.152, 1.45 - i * 0.22), (0.53, 0.02, 0.1), BLACK, e, bevel=0)
+    if cross:
+        box(n("CrossV"), (0, -0.152, 1.3), (0.08, 0.02, 0.22), RED, e, bevel=0)
+        box(n("CrossH"), (0, -0.152, 1.3), (0.22, 0.02, 0.08), RED, e, bevel=0)
+    cyl(n("Neck"), (0, 0, 1.62), 0.06, 0.1, SK, e)
+    hc = Vector((0, 0, 1.78))
+    sphere(n("Head"), hc, (0.15, 0.16, 0.17), SK, e)
+    for sx in (-1, 1):
+        sphere(n(f"Ear{sx}"), hc + Vector((sx * 0.15, 0.01, 0)), (0.025, 0.035, 0.045), SK, e)
+        sphere(n(f"Eye{sx}"), hc + Vector((sx * 0.055, -0.135, 0.025)), (0.032, 0.02, 0.032), WHITE, e)
+        sphere(n(f"Pupil{sx}"), hc + Vector((sx * 0.055, -0.152, 0.02)), 0.012, BLACK, e)
+        box(n(f"Brow{sx}"), hc + Vector((sx * 0.058, -0.15, 0.07)), (0.07, 0.018, 0.018), HR, e, bevel=0.006)
+    sphere(n("Nose"), hc + Vector((0, -0.165, -0.015)), (0.03, 0.035, 0.035), SK, e)
+    sphere(n("Mouth"), hc + Vector((0, -0.14, -0.09)), (0.035, 0.018, 0.012), MOUTH, e)
+    sphere(n("HairBack"), hc + Vector((0, 0.06, 0.03)), (0.158, 0.13, 0.15), HR, e)
+    sphere(n("HairTop"), hc + Vector((0, -0.02, 0.085)), (0.155, 0.14, 0.12), HR, e)
+    if nid == "woman":
+        for sx in (-1, 1):
+            sphere(n(f"HairLong{sx}"), hc + Vector((sx * 0.14, 0.05, -0.14)), (0.07, 0.1, 0.16), HR, e)
+    if hat == "nurse":
+        box(n("Cap"), hc + Vector((0, 0.02, 0.15)), (0.2, 0.18, 0.06), WHITE, e, bevel=0.01)
+        box(n("CapCrossV"), hc + Vector((0, -0.11, 0.17)), (0.03, 0.02, 0.07), RED, e, bevel=0)
+        box(n("CapCrossH"), hc + Vector((0, -0.11, 0.17)), (0.07, 0.02, 0.03), RED, e, bevel=0)
+    if hat == "cap":
+        sphere(n("CapDome"), hc + Vector((0, 0.01, 0.1)), (0.16, 0.16, 0.1), mat(n("Cap"), (0.1, 0.1, 0.12), 0.6), e)
+        box(n("CapBrim"), hc + Vector((0, -0.19, 0.06)), (0.2, 0.16, 0.02), mat(n("Cap"), (0.1, 0.1, 0.12), 0.6), e, bevel=0.01, rot=(0.25, 0, 0))
+    return e
+
+
+build_npc("kid", (0.82, 0.6, 0.46), (0.9, 0.2, 0.2), (0.15, 0.2, 0.55), (0.1, 0.07, 0.05), scale=0.78, hat="cap")
+build_npc("woman", (0.86, 0.66, 0.54), (0.8, 0.3, 0.6), (0.1, 0.1, 0.5), (0.35, 0.2, 0.08))
+build_npc("man", (0.74, 0.52, 0.4), (0.25, 0.45, 0.35), (0.15, 0.16, 0.2), (0.08, 0.06, 0.05))
+build_npc("nurse", (0.8, 0.58, 0.46), (0.96, 0.96, 0.98), (0.95, 0.95, 0.97), (0.3, 0.18, 0.08), hat="nurse", cross=True)
+build_npc("ref", (0.72, 0.5, 0.38), (0.97, 0.97, 0.97), (0.08, 0.08, 0.09), (0.05, 0.04, 0.03), stripes=True, hat="cap")
+build_npc("cashier", (0.78, 0.56, 0.44), (0.9, 0.75, 0.2), (0.2, 0.2, 0.24), (0.1, 0.08, 0.06), apron=(0.1, 0.4, 0.75))
+
+# ---------- sneak-mode rooms (each group placed at the origin by the game) ----------
+SHELF = mat("Shelf", (0.6, 0.6, 0.62), 0.6)
+BED = mat("Bed", (0.95, 0.96, 0.98), 0.9)
+BEDFRAME = mat("BedFrame", (0.7, 0.72, 0.75), 0.4, 0.6)
+COURTFLOOR = mat("CourtFloor", (0.82, 0.6, 0.32), 0.5)
+COURTWALL = mat("CourtWall", (0.55, 0.3, 0.2), 0.8)
+HOSPWALL = mat("HospWall", (0.82, 0.9, 0.92), 0.95)
+SUPERWALL = mat("SuperWall", (0.9, 0.88, 0.8), 0.95)
+SIGN = mat("Sign", (0.85, 0.15, 0.12), 0.6)
+
+# supermarket
+sm = empty("SneakRoom_super")
+box("SM_Floor", (0, -1, -0.05), (16, 14, 0.1), PAVE, sm, bevel=0)
+box("SM_Wall", (0, 3.0, 2.2), (16, 0.1, 5), SUPERWALL, sm, bevel=0)
+box("SM_Sign", (0, 2.9, 3.6), (4, 0.12, 0.9), SIGN, sm, bevel=0.03)
+for sx in (-1, 1):
+    base = sx * 4.2
+    box(f"SM_Shelf{sx}", (base, 2.3, 1.1), (3.2, 0.9, 2.2), SHELF, sm, bevel=0.03)
+    for r in range(3):
+        for c in range(5):
+            box(f"SM_Prod{sx}_{r}_{c}", (base - 1.3 + c * 0.65, 1.9, 0.55 + r * 0.62),
+                (0.4, 0.3, 0.42), mat(f"Prod{sx}{r}{c}", (0.3 + 0.2 * ((c + r) % 3), 0.5 - 0.1 * (c % 2), 0.2 + 0.2 * (r % 2)), 0.7),
+                sm, bevel=0.02)
+box("SM_Cart", (-1.6, -0.5, 0.35), (0.7, 1.0, 0.5), SHELF, sm, bevel=0.05)
+
+# hospital
+hp = empty("SneakRoom_hospital")
+box("HP_Floor", (0, -1, -0.05), (16, 14, 0.1), mat("HospFloor", (0.85, 0.9, 0.9), 0.5), hp, bevel=0)
+box("HP_Wall", (0, 3.0, 2.2), (16, 0.1, 5), HOSPWALL, hp, bevel=0)
+box("HP_CrossV", (0, 2.9, 3.3), (0.3, 0.12, 1.0), RED, hp, bevel=0.02)
+box("HP_CrossH", (0, 2.9, 3.3), (1.0, 0.12, 0.3), RED, hp, bevel=0.02)
+for sx in (-1, 1):
+    box(f"HP_Bed{sx}", (sx * 4.0, 2.2, 0.5), (1.6, 2.6, 0.3), BED, hp, bevel=0.05)
+    box(f"HP_BedFrame{sx}", (sx * 4.0, 3.3, 0.7), (1.6, 0.1, 0.7), BEDFRAME, hp, bevel=0.02)
+    sphere(f"HP_Pillow{sx}", (sx * 4.0, 2.9, 0.72), (0.5, 0.35, 0.18), WHITE, hp)
+    cyl(f"HP_IV{sx}", (sx * 5.3, 2.4, 1.0), 0.02, 2.0, METAL, hp, verts=8)
+    sphere(f"HP_IVBag{sx}", (sx * 5.3, 2.4, 1.9), (0.1, 0.06, 0.16), SKY, hp)
+
+# basketball court
+ct = empty("SneakRoom_court")
+box("CT_Floor", (0, -1, -0.05), (16, 14, 0.1), COURTFLOOR, ct, bevel=0)
+box("CT_Wall", (0, 3.0, 2.2), (16, 0.1, 5), COURTWALL, ct, bevel=0)
+torus("CT_Circle", (0, -0.6, 0.01), 1.4, 0.03, WHITE, ct, scale=(1, 1, 0.3))
+box("CT_Line", (0, 2.4, 0.01), (10, 0.06, 0.02), WHITE, ct, bevel=0)
+cyl("CT_HoopPole", (3.2, 2.7, 1.6), 0.08, 3.2, BLACK, ct, verts=10)
+box("CT_Backboard", (3.2, 2.2, 3.1), (1.2, 0.08, 0.8), WHITE, ct, bevel=0.02)
+box("CT_BoardBox", (3.2, 2.15, 2.95), (0.5, 0.04, 0.4), SIGN, ct, bevel=0)
+torus("CT_Rim", (3.2, 1.95, 2.75), 0.23, 0.025, SIGN, ct, rot=(math.pi / 2, 0, 0))
+cone("CT_Net", (3.2, 1.95, 2.55), 0.22, 0.12, 0.35, WHITE, ct)
+sphere("CT_Ball", (-2.5, -0.3, 0.24), 0.24, mat("CTBall", (0.85, 0.36, 0.08), 0.75), ct)
+
+
 
 # ---------- poses ----------
 def rot(*steps):

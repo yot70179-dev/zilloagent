@@ -57,9 +57,18 @@
     background: linear-gradient(180deg, #6ab8ff, #2a6fe0); color: #fff; font: inherit; font-weight: 900;
     font-size: 19px; padding: 12px 18px; box-shadow: 0 5px 0 #173f8a, 0 8px 16px rgba(0,0,0,.4); }
   #modeBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #173f8a; }
+  #sneakBtn { position: fixed; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); left: 14px; border: 0; border-radius: 18px; cursor: pointer;
+    background: linear-gradient(180deg, #c58bff, #7a2ae0); color: #fff; font: inherit; font-weight: 900;
+    font-size: 19px; padding: 12px 18px; box-shadow: 0 5px 0 #4a1790, 0 8px 16px rgba(0,0,0,.4); }
+  #sneakBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #4a1790; }
+  #watch { position: fixed; top: 28%; left: 0; right: 0; text-align: center; pointer-events: none; padding: 0 12px;
+    font-size: clamp(24px, 7.5vw, 48px); font-weight: 900; text-shadow: 0 3px 0 rgba(0,0,0,.4), 0 6px 14px rgba(0,0,0,.6);
+    transition: color .15s, transform .15s; }
+  #watch.safe { color: #57e389; } #watch.warn { color: #ffd84a; transform: scale(1.05); } #watch.danger { color: #ff5a4a; transform: scale(1.12); }
   #runInfo { font-size: clamp(15px, 4.2vw, 20px); font-weight: 800; }
   #runOver { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(10,6,4,.6); z-index: 6; padding: 16px; }
-  #runOver[hidden] { display: none; }
+  #runOver[hidden], #sneakOver[hidden] { display: none; }
+  #sneakOver { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(10,6,4,.6); z-index: 6; padding: 16px; }
   #runCard { background: #2a1d15; border-radius: 22px; padding: 22px 20px; text-align: center; width: min(360px, 100%);
     display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
   #runCard h2 { margin: 0; font-size: 26px; color: #ffd84a; }
@@ -114,7 +123,9 @@
   <div class="lbl clicker">מד נחת</div>
   <div class="bar clicker"><i id="chillFill"></i></div>
   <div id="runInfo" hidden></div>
+  <div id="sneakInfo" hidden></div>
 </div>
+<div id="watch" hidden></div>
 <div id="coins" class="chip">🪙 <span id="coinsN">0</span></div>
 <button id="mute" class="chip" aria-label="השתקה">🔊</button>
 <div id="bubble"></div>
@@ -123,12 +134,21 @@
 <div id="best"></div>
 <button id="shopBtn">🛒 חנות</button>
 <button id="modeBtn">🚓 בריחה</button>
+<button id="sneakBtn">😳 בסתר</button>
 <div id="runOver" hidden>
   <div id="runCard" role="dialog" aria-label="נתפסת">
     <h2>🚓 נתפסת!</h2>
     <p id="runStats"></p>
     <button id="runAgain">לברוח שוב</button>
     <button id="runHome" class="alt">חזרה לסלון</button>
+  </div>
+</div>
+<div id="sneakOver" hidden>
+  <div id="runCard" role="dialog" aria-label="נתפסת מגרבץ">
+    <h2>😳 תפסו אותך!</h2>
+    <p id="sneakStats"></p>
+    <button id="sneakAgain">לנסות שוב</button>
+    <button id="sneakHome" class="alt">חזרה לסלון</button>
   </div>
 </div>
 <div id="shop" hidden>
@@ -149,7 +169,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
-const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ'];
+const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
 const IDLE_LINES = ['נו… מגרד לי!', 'הלו? יש שם מישהו?', 'למה הפסקת?'];
 
@@ -208,11 +228,12 @@ const MISSIONS = [
   { id: 'm3', name: '🏃 בורח זריז', desc: 'ברח 300 מטר בבריחה אחת', stat: 'meters', goal: 300, reward: 300 },
   { id: 'm4', name: '🚓 אויב המשטרה', desc: 'ברח 800 מטר בבריחה אחת', stat: 'meters', goal: 800, reward: 600 },
   { id: 'm5', name: '🛒 קניין', desc: 'קנה 4 פריטים בחנות', stat: 'bought', goal: 4, reward: 250 },
+  { id: 'm6', name: '🥷 גירבוץ חשאי', desc: 'נקה 3 חדרים במצב בסתר', stat: 'sneakBest', goal: 3, reward: 350 },
   { id: 'super', name: '🏆 סופר אלוף הגירבוץ', desc: 'השלם את כל המשימות', special: true, reward: 1000 },
 ];
 
 // ---------- state ----------
-const state = { score: 0, coins: 0, best: 0, owned: {}, equip: {}, stats: { scratch: 0, meters: 0, runs: 0, bought: 0 }, claimed: {} };
+const state = { score: 0, coins: 0, best: 0, owned: {}, equip: {}, stats: { scratch: 0, meters: 0, runs: 0, bought: 0, sneakBest: 0 }, claimed: {} };
 for (const cat in CATALOG) { state.owned[cat] = [CATALOG[cat].items[0].id]; state.equip[cat] = CATALOG[cat].items[0].id; }
 try {
   const saved = JSON.parse(localStorage.getItem('girbutzSave') || 'null');
@@ -301,7 +322,7 @@ function onLoad(gltf) {
   poses = JSON.parse(nodes.PoseData.userData.poses);
   for (const it of CATALOG.undies.items) if (nodes[`cop_Emblem_${it.id}`]) nodes[`cop_Emblem_${it.id}`].visible = false;
   nodes.cop_Can.visible = false; nodes.cop_Root.visible = false;
-  for (const n in nodes) if (/^(Run_Ground|Run_Building\d|Run_Tree|Run_Coin|Obs_[A-Za-z]+\d?)$/.test(n)) nodes[n].visible = false;
+  for (const n in nodes) if (/^(Run_Ground|Run_Building\d|Run_Tree|Run_Coin|Obs_[A-Za-z]+\d?|NPC_[a-z]+_Root|SneakRoom_[a-z]+)$/.test(n)) nodes[n].visible = false;
   scene.add(gltf.scene);
   buildRunWorld();
   ready = true;
@@ -316,7 +337,7 @@ function applyEquip(snap) {
   if (!ready) return;
   const eq = state.equip;
   for (const it of CATALOG.char.items) nodes[`${it.id}_Root`].visible = it.id === eq.char;
-  const home = !run.active;
+  const home = !run.active && !sneak.active;
   for (const it of CATALOG.couch.items) nodes[`Couch_${it.id}`].visible = home && it.id === eq.couch;
   for (const it of CATALOG.tv.items) if (it.id !== 'none') nodes[`TV_${it.id}`].visible = home && it.id === eq.tv;
   nodes.Room.visible = home && eq.place === 'living';
@@ -331,10 +352,11 @@ function applyEquip(snap) {
     const e = nodes[`${char}_Emblem_${it.id}`];
     if (e) e.visible = it.id === eq.undies;
   }
-  pose = home ? poses[eq.pose] : poses.run0;
+  pose = run.active ? poses.run0 : poses[eq.pose];
+  if (sneak.active) nodes.SneakRoom_super && showSneakRoom();
   nodes[`${char}_Can`].visible = pose.can;
   const root = nodes[`${char}_Root`];
-  if (home) { root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); }
+  if (!run.active) { root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); }
   // the scratching stick hangs on the arm that scratches
   for (const it of CATALOG.stick.items) if (it.id !== 'none') {
     const st = nodes[`Stick_${it.id}`];
@@ -347,7 +369,7 @@ function applyEquip(snap) {
 
 function placeTV() {
   const id = state.equip.tv;
-  if (!ready || id === 'none' || run.active) { tvLight.intensity = 0; return; }
+  if (!ready || id === 'none' || run.active || sneak.active) { tvLight.intensity = 0; return; }
   // stand it in the left foreground, just inside the visible area (on the table edge in the classroom)
   const tv = nodes[`TV_${id}`], wide = camera.aspect > 1.15, onTable = state.equip.place === 'class';
   const z = onTable ? 1.2 : (wide ? 1.4 : 2.25), sc = (id === 'plasma' ? 0.55 : 0.8) * (onTable && !wide ? 0.8 : 1);
@@ -450,6 +472,7 @@ function say(text, ms = 1800) {
   const b = $('bubble'); b.textContent = text; b.classList.add('show');
   clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => b.classList.remove('show'), ms);
 }
+function talk(text, ms = 1800) { say(text, ms); speak(text); }
 function rankName() { return RANKS[Math.min(RANKS.length - 1, Math.floor(state.score / PER_LEVEL))]; }
 function updateHud() {
   $('score').textContent = state.score;
@@ -471,6 +494,7 @@ function pop(el) { el.classList.remove('pop'); void el.offsetWidth; el.classList
 
 function scratch(x, y, auto = false) {
   if (!ready) return;
+  if (sneak.active && !auto) { sneakScratch(x, y); return; }
   const gain = auto ? 1 : ((run.active ? 1 : findItem('pose', state.equip.pose).mult || 1)
     + (findItem('stick', state.equip.stick).bonus || 0) + (findItem('char', state.equip.char).bonus || 0));
   const before = Math.floor(state.score / PER_LEVEL);
@@ -487,11 +511,10 @@ function scratch(x, y, auto = false) {
     state.coins += levels * COINS_PER_LEVEL;
     const bn = $('banner'); bn.textContent = `+${levels * COINS_PER_LEVEL} 🪙 ${rankName()}!`;
     bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
-    pop($('coins')); burst(); tones([392, 523, 659, 784]); say('אהההההה… 😌', 2400); speak('אהההה כן'); groan();
-  } else if (!auto && !run.active && performance.now() - lastVoice > 4000 && Math.random() < 0.3) {
+    pop($('coins')); burst(); tones([392, 523, 659, 784]); talk('אהההההה… 😌', 2400); groan();
+  } else if (!auto && !run.active && !sneak.active && performance.now() - lastVoice > 4000 && Math.random() < 0.3) {
     lastVoice = performance.now();
-    const line = LINES[Math.floor(Math.random() * LINES.length)];
-    say(line); speak(line); groan();
+    talk(LINES[Math.floor(Math.random() * LINES.length)]); groan();
   } else if (!auto && Math.random() < 0.14) {
     groan();
   }
@@ -714,7 +737,7 @@ function startRun() {
   setTimeout(() => { if (run.active) h.hidden = true; }, 5000);
   camera.fov = camera.aspect > 1 ? 52 : 72; camera.updateProjectionMatrix();
   applyTheme(); applyEquip(true); showRunInfo();
-  say('משטרת הגירבוצים! תברח!', 2200);
+  talk('משטרת הגירבוצים! תברח!', 2200);
   tones([880, 660, 880, 660], 'square', 0.16);
 }
 function stopRun() {
@@ -739,8 +762,8 @@ function runHit() {
     const got = state.score - run.scratches0;
     $('runStats').textContent = `ברחת ${Math.floor(run.dist)} מטר עד שלב ${run.stage}, גירבצת ${got} פעמים תוך כדי ריצה ואספת ${run.coins} מטבעות בדרך.`;
     setTimeout(() => { if (run.over) $('runOver').hidden = false; }, 900);
-    say('תפסתי אותך, מגרבץ!', 2500);
-  } else { run.copNear = 7; run.stumble = 0.5; say('עצור! אסור לגרבץ ברחוב!', 2000); }
+    talk('תפסתי אותך, מגרבץ!', 2500);
+  } else { run.copNear = 7; run.stumble = 0.5; talk('עצור! אסור לגרבץ ברחוב!', 2000); }
   showRunInfo();
 }
 function updateRun(dt, t, wob) {
@@ -808,6 +831,133 @@ $('runAgain').addEventListener('click', startRun);
 $('runHome').addEventListener('click', stopRun);
 window.game = { state, equip, scratch, applyEquip, updateHud, openShop, closeShop, run, startRun, stopRun, runMove, runJump, runSlide };   // handy for testing
 
+
+// ---------- sneak mode: scratch only when nobody is looking ----------
+const SNEAK_ROOMS = [
+  { id: 'living', node: 'Room', npc: ['kid', 'woman', 'man'], line: 'בסלון… מתי כולם יסתכלו הצידה?' },
+  { id: 'super', node: 'SneakRoom_super', npc: ['cashier', 'woman', 'man', 'kid'], line: 'בסופר צריך לגרבץ בשקט!' },
+  { id: 'hospital', node: 'SneakRoom_hospital', npc: ['nurse', 'man', 'woman'], line: 'שקט, בית חולים!' },
+  { id: 'court', node: 'SneakRoom_court', npc: ['ref', 'kid', 'man', 'woman'], line: 'באמצע משחק כדורסל?!' },
+];
+const NPC_SLOTS = [[-2.6, 0, -0.4], [2.6, 0, -0.4], [-3.4, 0, -1.9], [3.4, 0, -1.9], [0, 0, -2.7], [-1.5, 0, -3.3], [1.5, 0, -3.3]];
+const sneak = { active: false, over: false, stage: 1, room: 0, phase: 'safe', timer: 0, prog: 0, coins: 0, cleared: 0, npcs: [] };
+const sneakWorld = new THREE.Group();
+scene.add(sneakWorld);
+let sneakRoomNode = null;
+
+function showSneakRoom() {
+  for (const r of SNEAK_ROOMS) if (nodes[r.node]) nodes[r.node].visible = false;
+  nodes.Room.visible = false; nodes.Classroom.visible = false;
+  const r = SNEAK_ROOMS[sneak.room % SNEAK_ROOMS.length];
+  sneakRoomNode = nodes[r.node]; sneakRoomNode.visible = true;
+}
+function spawnNPCs() {
+  for (const o of sneak.npcs) sneakWorld.remove(o.node);
+  sneak.npcs.length = 0;
+  const r = SNEAK_ROOMS[sneak.room % SNEAK_ROOMS.length];
+  const count = Math.min(NPC_SLOTS.length, 2 + sneak.stage);
+  for (let i = 0; i < count; i++) {
+    const type = r.npc[i % r.npc.length];
+    const node = nodes[`NPC_${type}_Root`].clone();
+    node.visible = true;
+    node.position.fromArray(NPC_SLOTS[i]);
+    node.rotation.y = Math.PI;                 // back turned (safe)
+    sneakWorld.add(node);
+    sneak.npcs.push({ node, yaw: Math.PI });
+  }
+}
+function sneakDur() {
+  return { safe: Math.max(1.1, 3.0 - sneak.stage * 0.22), warn: Math.max(0.35, 0.75 - sneak.stage * 0.03), watch: 1.0 + Math.min(1.3, sneak.stage * 0.12) };
+}
+function setWatch() {
+  const w = $('watch');
+  if (sneak.phase === 'safe') { w.textContent = '😌 גרבץ עכשיו!'; w.className = 'safe'; }
+  else if (sneak.phase === 'warn') { w.textContent = '👀 נזהרים…'; w.className = 'warn'; }
+  else { w.textContent = '🛑 אל תזוז!'; w.className = 'danger'; }
+}
+function sneakInfo() { $('sneakInfo').textContent = `🥷 חדר ${sneak.stage} · ${SNEAK_ROOMS[sneak.room % SNEAK_ROOMS.length].id === 'living' ? 'סלון' : SNEAK_ROOMS[sneak.room % SNEAK_ROOMS.length].id === 'super' ? 'סופר' : SNEAK_ROOMS[sneak.room % SNEAK_ROOMS.length].id === 'hospital' ? 'בית חולים' : 'מגרש'}`; }
+
+function startSneak() {
+  if (!ready) return;
+  closeShop(); if (run.active) stopRun();
+  Object.assign(sneak, { active: true, over: false, stage: 1, room: 0, phase: 'safe', timer: sneakDur().safe, prog: 0, coins: 0, cleared: 0 });
+  sneakWorld.visible = true;
+  showSneakRoom(); spawnNPCs(); applyEquip(true);
+  $('sneakOver').hidden = true; $('shopBtn').hidden = true; $('modeBtn').hidden = true;
+  $('sneakInfo').hidden = false; $('watch').hidden = false;
+  for (const el of document.querySelectorAll('.clicker')) el.hidden = true;
+  $('sneakBtn').textContent = '🛋️ לסלון';
+  const h = $('hint'); h.hidden = false;
+  h.textContent = 'גרבץ רק כשכתוב "גרבץ עכשיו" · כשמסתכלים — עצור!';
+  setTimeout(() => { if (sneak.active) h.hidden = true; }, 5000);
+  setWatch(); sneakInfo();
+  talk(SNEAK_ROOMS[0].line, 2400);
+}
+function stopSneak() {
+  sneak.active = false; sneak.over = false;
+  for (const o of sneak.npcs) sneakWorld.remove(o.node);
+  sneak.npcs.length = 0; sneakWorld.visible = false;
+  if (sneakRoomNode) sneakRoomNode.visible = false;
+  $('sneakOver').hidden = true; $('shopBtn').hidden = false; $('modeBtn').hidden = false;
+  $('sneakInfo').hidden = true; $('watch').hidden = true; $('hint').hidden = true;
+  for (const el of document.querySelectorAll('.clicker')) el.hidden = false;
+  $('sneakBtn').textContent = '😳 בסתר';
+  applyEquip(true);
+}
+function sneakClear() {
+  sneak.cleared++; sneak.stage++; sneak.room++;
+  state.coins += 150; sneak.coins += 150;
+  state.stats.sneakBest = Math.max(state.stats.sneakBest || 0, sneak.cleared);
+  const bn = $('banner'); bn.textContent = `חדר נוקה! +150 🪙`;
+  bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
+  tones([523, 659, 784, 1046]); burst(); talk('יש! עוד חדר', 1800);
+  sneak.prog = 0; sneak.phase = 'safe'; sneak.timer = sneakDur().safe;
+  showSneakRoom(); spawnNPCs(); setWatch(); sneakInfo(); save(); updateHud();
+}
+function sneakCaught() {
+  sneak.over = true;
+  tones([200, 150, 110], 'sawtooth', 0.12); if (navigator.vibrate) navigator.vibrate(80);
+  talk('תפסתי אותך מגרבץ!', 2600);
+  $('watch').textContent = '🚨 נתפסת!'; $('watch').className = 'danger';
+  $('sneakStats').textContent = `ניקית ${sneak.cleared} חדרים והגעת לחדר ${sneak.stage}, ואספת ${sneak.coins} מטבעות — עד שתפסו אותך מגרבץ.`;
+  setTimeout(() => { if (sneak.over) $('sneakOver').hidden = false; }, 900);
+}
+function sneakScratch(x, y) {
+  if (sneak.over) return;
+  if (sneak.phase === 'watch') { sneakCaught(); return; }
+  state.score++; state.stats.scratch++; state.coins += 2; sneak.coins += 2;
+  sneak.prog += 100 / 24;
+  scratchT = 0.32; lastScratch = performance.now();
+  pop($('score')); pop($('coins'));
+  floatText((x ?? innerWidth / 2) + (Math.random() - 0.5) * 40, y ?? innerHeight * 0.6, '+1');
+  scratchSound(0.35);
+  if (Math.random() < 0.25) groan();
+  if (navigator.vibrate) navigator.vibrate(8);
+  if (sneak.prog >= 100) sneakClear();
+  save(); updateHud();
+}
+function updateSneak(dt, t) {
+  if (!sneak.over) {
+    sneak.timer -= dt;
+    if (sneak.timer <= 0) {
+      const d = sneakDur();
+      sneak.phase = sneak.phase === 'safe' ? 'warn' : sneak.phase === 'warn' ? 'watch' : 'safe';
+      sneak.timer = d[sneak.phase];
+      setWatch();
+    }
+  }
+  const target = (sneak.phase === 'safe' && !sneak.over) ? Math.PI : 0;   // face player while warning/watching
+  for (const o of sneak.npcs) {
+    o.yaw += (target - o.yaw) * Math.min(1, dt * 7);
+    o.node.rotation.y = o.yaw;
+  }
+  $('sneakInfo').textContent = `🥷 חדר ${sneak.stage} · ${Math.floor(sneak.prog)}%`;
+}
+$('sneakBtn').addEventListener('click', () => (sneak.active ? stopSneak() : startSneak()));
+$('sneakAgain').addEventListener('click', startSneak);
+$('sneakHome').addEventListener('click', stopSneak);
+Object.assign(window.game, { sneak, startSneak, stopSneak });
+
 // ---------- eyes: blink + glance ----------
 const eyeState = { blink: 0, nextBlink: 2, look: new THREE.Vector2(), lookT: new THREE.Vector2(), nextLook: 1.5 };
 function eyeNode(part) { return nodes[`${char}_${part}`]; }
@@ -834,14 +984,14 @@ function frame() {
 
   chill = Math.max(0, chill - dt * 0.12);
   $('chillFill').style.width = `${chill * 100}%`;
-  if (ready && !run.active && !idleSaid && state.equip.tv === 'none' && lastScratch && performance.now() - lastScratch > 7000) {
-    idleSaid = true; say(IDLE_LINES[Math.floor(Math.random() * IDLE_LINES.length)], 2500);
+  if (ready && !run.active && !sneak.active && !idleSaid && state.equip.tv === 'none' && lastScratch && performance.now() - lastScratch > 7000) {
+    idleSaid = true; talk(IDLE_LINES[Math.floor(Math.random() * IDLE_LINES.length)], 2500);
   }
 
   if (ready) {
     // the TV keeps him scratching on his own
     const tv = findItem('tv', state.equip.tv);
-    if (tv.every && !run.active) {
+    if (tv.every && !run.active && !sneak.active) {
       autoT += dt;
       if (autoT >= tv.every) { autoT = 0; scratch(innerWidth / 2, innerHeight * 0.55, true); }
       if ((tvT += dt) > 0.1) { tvT = 0; drawTV(t); }
@@ -853,6 +1003,7 @@ function frame() {
     const w = Math.sin(t * 42) * k;
     if (run.active) updateRun(dt, t, w);
     else setPose(char, pose, pose, 0, 1 - Math.exp(-dt * 9), w);
+    if (sneak.active) updateSneak(dt, t);
     const breathe = 1 + Math.sin(t * 1.6) * 0.018;
     nodes[`${char}_Belly`].scale.set(breathe, breathe, 1 + (breathe - 1) * 2.5);
     // the happier he is, the further the head tips back
@@ -883,11 +1034,15 @@ function frame() {
   }
 
   const d = camera.userData.dist;
-  if (!run.active) {
-  // in the classroom look down a little more so the table and the ball stay in view
-  const inClass = state.equip.place === 'class';
-  camera.position.set(Math.sin(t * 0.25) * 0.18, (inClass ? 2.1 : 1.5) + Math.sin(t * 0.4) * 0.03, d);
-  camera.lookAt(0, camera.userData.lookY - (inClass ? 0.4 : 0), 0);
+  if (sneak.active) {
+    const wide = camera.aspect > 1;
+    camera.position.set(0.5 + Math.sin(t * 0.3) * 0.15, wide ? 2.3 : 2.9, wide ? 5.7 : 7.0);
+    camera.lookAt(0, 1.0, -0.7);
+  } else if (!run.active) {
+    // in the classroom look down a little more so the table and the ball stay in view
+    const inClass = state.equip.place === 'class';
+    camera.position.set(Math.sin(t * 0.25) * 0.18, (inClass ? 2.1 : 1.5) + Math.sin(t * 0.4) * 0.03, d);
+    camera.lookAt(0, camera.userData.lookY - (inClass ? 0.4 : 0), 0);
   }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
