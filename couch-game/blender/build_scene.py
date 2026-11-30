@@ -326,24 +326,29 @@ HEAD_C = Vector((0, 0.14, 1.52))
 
 
 def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="balding", mustache=False,
-                    beard=False, glasses=False, chain=False, alien=False, socks=True, pecs=False):
+                    beard=False, glasses=False, chain=False, alien=False, socks=True, pecs=False,
+                    leg=None, foot=None, hat=False, shades=False):
     n = lambda s: f"{cid}_{s}"
     SKIN = mat(n("Skin"), skin, 0.6)
     SHIRT = mat(n("Shirt"), shirt, 0.9) if shirt else SKIN
     HAIR = mat(n("Hair"), hair, 0.9)
+    LEGM = mat(n("Leg"), leg, 0.8) if leg else SKIN          # trousers (the cop) or bare legs
+    FOOT = mat(n("Shoe"), foot, 0.5) if foot else None
+    BM = LEGM if leg else BRIEF_MAIN
+    BB = BLACK if leg else BRIEF_BAND
     root = empty(n("Root"))
 
     # --- limb segments: built along +Z from the origin, posed afterwards ---
     segs = {}
     for side, sx in (("R", -1), ("L", 1)):
         s = empty(n(f"Thigh{side}"), parent=root)
-        limb(n(f"Thigh{side}M"), (0, 0, 0), (0, 0, L_THIGH), 0.105, SKIN, s)
+        limb(n(f"Thigh{side}M"), (0, 0, 0), (0, 0, L_THIGH), 0.105, LEGM, s)
         segs[f"Thigh{side}"] = s
 
         s = empty(n(f"Shin{side}"), parent=root)
-        limb(n(f"Shin{side}M"), (0, 0, 0), (0, 0, L_SHIN), 0.075, SKIN, s)
-        foot_mat = SOCK if socks else SKIN
-        if socks:
+        limb(n(f"Shin{side}M"), (0, 0, 0), (0, 0, L_SHIN), 0.075, LEGM, s)
+        foot_mat = FOOT or (SOCK if socks else SKIN)
+        if socks and not FOOT:
             limb(n(f"Sock{side}"), (0, 0, L_SHIN - 0.15), (0, 0, L_SHIN), 0.081, SOCK, s)
         sphere(n(f"Foot{side}"), (0, 0.07, L_SHIN + 0.02), (0.085, 0.15, 0.065), foot_mat, s)
         segs[f"Shin{side}"] = s
@@ -366,9 +371,9 @@ def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="b
 
     # --- torso (pelvis, belly, chest, head): built in the base pose around P0 ---
     torso = empty(n("Torso"), P0, root)
-    sphere(n("Briefs"), (0, 0.0, 0.63), (0.27, 0.22, 0.17), BRIEF_MAIN, torso)
-    sphere(n("BriefsFront"), (0, -0.13, 0.60), (0.13, 0.11, 0.11), BRIEF_MAIN, torso)
-    torus(n("Waistband"), (0, 0.0, 0.735), 0.235, 0.03, BRIEF_BAND, torso, scale=(1.08, 0.92, 1.0))
+    sphere(n("Briefs"), (0, 0.0, 0.63), (0.27, 0.22, 0.17), BM, torso)
+    sphere(n("BriefsFront"), (0, -0.13, 0.60), (0.13, 0.11, 0.11), BM, torso)
+    torus(n("Waistband"), (0, 0.0, 0.735), 0.235, 0.03, BB, torso, scale=(1.08, 0.92, 1.0))
 
     # underwear emblems: the game shows the one that matches the equipped pair
     e = empty(n("Emblem_hero"), parent=torso)
@@ -435,6 +440,10 @@ def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="b
                   rot=(math.pi / 2, 0, 0))
             limb(n(f"GlassArm{sx}"), hc + Vector((sx * 0.1, -0.17, 0.03)), hc + Vector((sx * 0.168, 0.0, 0.03)),
                  0.005, BLACK, head)
+        if shades:
+            sphere(n(f"Shade{sx}"), hc + Vector((sx * 0.06, -0.17, 0.03)), (0.048, 0.014, 0.036), BLACK, head)
+            limb(n(f"ShadeArm{sx}"), hc + Vector((sx * 0.1, -0.17, 0.035)), hc + Vector((sx * 0.168, 0.0, 0.035)),
+                 0.006, BLACK, head)
         if hair_style == "balding":
             sphere(n(f"HairSide{sx}"), hc + Vector((sx * 0.13, 0.05, 0.03)), (0.06, 0.12, 0.1), HAIR, head)
     if glasses:
@@ -458,6 +467,13 @@ def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="b
                     y = -0.1                       # keep curls off the face
                 sphere(n(f"Curl{k}"), hc + Vector((math.cos(a) * rad, y, z)), 0.058, HAIR, head)
                 k += 1
+    if hat:
+        HAT = mat(n("Hat"), (0.05, 0.08, 0.3), 0.6)
+        cyl(n("HatBand"), hc + Vector((0, 0.02, 0.15)), 0.178, 0.08, HAT, head)
+        cyl(n("HatTop"), hc + Vector((0, 0.02, 0.21)), 0.21, 0.05, HAT, head)
+        box(n("HatBrim"), hc + Vector((0, -0.17, 0.12)), (0.26, 0.14, 0.02), BLACK, head, bevel=0.008, rot=(0.2, 0, 0))
+        sphere(n("HatBadge"), hc + Vector((0, -0.165, 0.17)), (0.03, 0.015, 0.035), GOLD, head)
+        sphere(n("ChestBadge"), (0.13, -0.055, 1.17), (0.035, 0.015, 0.04), GOLD, torso)
     if beard:
         BEARD = mat(n("Beard"), tuple(c * 0.9 + s * 0.1 for c, s in zip(hair, skin)), 0.95)
         sphere(n("BeardJaw"), hc + Vector((0, -0.035, -0.105)), (0.148, 0.135, 0.095), BEARD, head)
@@ -478,9 +494,107 @@ CHARS = {
                             belly=1.1, hair_style="balding", mustache=True, glasses=True),
     "tzachi": build_character("tzachi", (0.62, 0.4, 0.26), None, (0.05, 0.04, 0.03),
                               belly=0.72, arm=1.5, hair_style="buzz", pecs=True, chain=True),
+    "lihu": build_character("lihu", (0.84, 0.62, 0.48), (0.12, 0.55, 0.3), (0.9, 0.72, 0.25),
+                            belly=0.95, arm=1.2, hair_style="buzz", beard=True, shades=True, chain=True),
+    "cop": build_character("cop", (0.78, 0.55, 0.42), (0.1, 0.2, 0.55), (0.1, 0.08, 0.06),
+                           belly=1.05, hair_style="buzz", mustache=True, shades=True, hat=True,
+                           leg=(0.06, 0.08, 0.25), foot=(0.03, 0.03, 0.03)),
     "alien": build_character("alien", (0.35, 0.8, 0.35), None, (0.2, 0.6, 0.2),
                              belly=0.85, hair_style="none", alien=True, socks=False),
 }
+
+
+# ---------- scratching sticks: built in the forearm's own frame, the game hangs them on the scratching arm ----------
+ROBO = mat("RoboRed", (0.85, 0.1, 0.1), 0.4, 0.2)
+
+
+def stick(sid, shaft, claw, length, fancy=None):
+    e = empty(f"Stick_{sid}")
+    z0, z1 = L_FORE + 0.03, L_FORE + 0.03 + length
+    limb(f"Stick_{sid}_Shaft", (0, -0.035, z0), (0, -0.05, z1), 0.012, shaft, e)
+    for i in range(4):                                     # little claw hand at the tip
+        x = -0.027 + i * 0.018
+        limb(f"Stick_{sid}_Claw{i}", (x * 0.6, -0.05, z1), (x, -0.085, z1 + 0.045), 0.006, claw, e)
+    if fancy == "gem":
+        sphere(f"Stick_{sid}_Gem", (0, -0.035, z0 - 0.01), 0.022, RED, e)
+    if fancy == "robo":
+        for i in range(3):
+            sphere(f"Stick_{sid}_Joint{i}", (0, -0.035 - 0.015 * i * length / 0.3, z0 + i * length / 2), 0.02, METAL, e)
+        box(f"Stick_{sid}_Motor", (0, -0.035, z0 + 0.02), (0.05, 0.04, 0.06), ROBO, e, bevel=0.008)
+    return e
+
+
+stick("wood", WOOD, WOOD, 0.2)
+stick("gold", GOLD, GOLD, 0.22, "gem")
+stick("robo", METAL, ROBO, 0.26, "robo")
+
+# ---------- street pieces for the police chase (the game clones and scrolls them; the road runs along Y) ----------
+ASPHALT = mat("Asphalt", (0.2, 0.2, 0.23), 0.9)
+PAVE = mat("Pavement", (0.72, 0.72, 0.7), 0.9)
+GRASS = mat("Grass", (0.3, 0.62, 0.25), 1.0)
+LEAF = mat("Leaf", (0.18, 0.5, 0.2), 0.9)
+WINDOW = mat("WindowLit", (1.0, 0.9, 0.55), 0.4, emit=(1.0, 0.85, 0.45))
+
+g = empty("Run_Ground")
+box("Run_Road", (0, 0, -0.05), (5.0, 24, 0.1), ASPHALT, g, bevel=0)
+for sx in (-1, 1):
+    box(f"Run_Walk{sx}", (sx * 3.6, 0, 0.02), (2.2, 24, 0.24), PAVE, g, bevel=0)
+    box(f"Run_Grass{sx}", (sx * 12.7, 0, -0.05), (16, 24, 0.1), GRASS, g, bevel=0)
+    for j in range(6):
+        box(f"Run_Dash{sx}_{j}", (sx * 0.78, -10 + j * 4, 0.004), (0.1, 1.6, 0.008), WHITE, g, bevel=0)
+
+
+def building(bid, w, d, h, rgb, rows, cols):
+    e = empty(f"Run_Building{bid}")
+    box(f"Run_Building{bid}_Body", (0, 0, h / 2), (w, d, h), mat(f"Building{bid}", rgb, 0.9), e, bevel=0)
+    box(f"Run_Building{bid}_Roof", (0, 0, h + 0.1), (w + 0.3, d + 0.3, 0.2), PAVE, e, bevel=0)
+    for sx in (-1, 1):
+        for r in range(rows):
+            for c in range(cols):
+                y = (c - (cols - 1) / 2) * (d / cols)
+                box(f"Run_Building{bid}_Win{sx}_{r}_{c}", (sx * (w / 2 + 0.01), y, 1.6 + r * 1.5),
+                    (0.04, d / cols * 0.55, 0.8), WINDOW if (r + c + bid) % 3 else SKY, e, bevel=0)
+        box(f"Run_Building{bid}_Door{sx}", (sx * (w / 2 + 0.01), 0, 0.75), (0.04, 0.9, 1.5), WOOD, e, bevel=0)
+
+
+building(0, 5, 6, 6.5, (0.85, 0.6, 0.45), 3, 3)
+building(1, 5, 7, 9.5, (0.55, 0.65, 0.8), 5, 3)
+building(2, 4.5, 5, 4.8, (0.9, 0.82, 0.55), 2, 2)
+t = empty("Run_Tree")
+cyl("Run_Tree_Trunk", (0, 0, 0.9), 0.14, 1.8, WOOD, t, verts=8)
+sphere("Run_Tree_Top", (0, 0, 2.4), (1.0, 1.0, 0.9), LEAF, t)
+sphere("Run_Tree_Top2", (0.3, 0.2, 3.0), 0.65, LEAF, t)
+
+o = empty("Obs_Barrier")                                  # low: jump over it
+for sx in (-1, 1):
+    box(f"Obs_Barrier_Post{sx}", (sx * 0.6, 0, 0.3), (0.08, 0.3, 0.6), WHITE, o, bevel=0.01)
+for i in range(6):
+    box(f"Obs_Barrier_Stripe{i}", (-0.55 + i * 0.22, 0, 0.42), (0.22, 0.06, 0.22), RED if i % 2 else WHITE, o, bevel=0)
+o = empty("Obs_Bar")                                      # high: slide under it
+for sx in (-1, 1):
+    cyl(f"Obs_Bar_Pole{sx}", (sx * 0.68, 0, 0.95), 0.05, 1.9, METAL, o, verts=10)
+for i in range(6):
+    box(f"Obs_Bar_Stripe{i}", (-0.575 + i * 0.23, 0, 1.45), (0.23, 0.12, 0.5), YELLOW if i % 2 else BLACK, o, bevel=0)
+
+
+def car(cid, rgb):
+    e = empty(f"Obs_Car{cid}")                             # full block: change lane
+    m = mat(f"CarPaint{cid}", rgb, 0.35, 0.2)
+    box(f"Obs_Car{cid}_Body", (0, 0, 0.55), (1.25, 2.5, 0.6), m, e, bevel=0.12)
+    box(f"Obs_Car{cid}_Cabin", (0, 0.15, 1.05), (1.1, 1.3, 0.5), m, e, bevel=0.14)
+    box(f"Obs_Car{cid}_Glass", (0, 0.15, 1.07), (1.12, 1.0, 0.36), BLACK, e, bevel=0.05)
+    for i, (sx, sy) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):
+        cyl(f"Obs_Car{cid}_Wheel{i}", (sx * 0.6, sy * 0.8, 0.28), 0.28, 0.2, BLACK, e, rot=(0, math.pi / 2, 0), verts=14)
+    for sx in (-1, 1):
+        sphere(f"Obs_Car{cid}_Light{sx}", (sx * 0.42, -1.25, 0.6), (0.12, 0.04, 0.08), LAMP, e)
+        sphere(f"Obs_Car{cid}_Tail{sx}", (sx * 0.42, 1.25, 0.6), (0.12, 0.04, 0.08), RED, e)
+
+
+car(0, (0.85, 0.15, 0.12))
+car(1, (0.15, 0.4, 0.85))
+c = empty("Run_Coin")
+cyl("Run_Coin_Disc", (0, 0, 0), 0.22, 0.05, GOLD, c, rot=(math.pi / 2, 0, 0), verts=20)
+cyl("Run_Coin_Inner", (0, 0, 0), 0.15, 0.06, YELLOW, c, rot=(math.pi / 2, 0, 0), verts=20)
 
 
 # ---------- poses ----------
@@ -526,6 +640,35 @@ POSES = {
         ankle={"R": (W((-0.66, -0.56, 0.12)), UP, (-0.5, -1, 0)), "L": (W((0.66, -0.56, 0.12)), UP, (0.5, -1, 0))},
     ),
 }
+
+
+# running, jumping and sliding for the police-chase mode (the character faces -Y, pelvis around z=1)
+def run_pose(i, cop=False):
+    th = math.tau * i / 8
+    def ankle(sx, a):
+        return (W((sx * 0.13, 0.05 - 0.38 * math.cos(a), 0.12 + 0.32 * max(0.0, math.sin(a)))), (0, -1, 0.3), (0, -1, -0.3))
+    def swing(sx, a):
+        return (W((sx * 0.4, 0.05 - 0.28 * math.cos(a), 1.07 + 0.12 * math.cos(a))), (sx * 0.3, 1, 0))
+    return dict(
+        pos=Vector((0, 0, 1.0 + 0.03 * math.cos(2 * th))), rot=rot(("X", 0.3)), scratch=[] if cop else ["R"], can=False,
+        wrist={"R": swing(-1, th + math.pi) if cop else (T(SCRATCH["R"]), (-1, -0.4, 0.2)), "L": swing(1, th)},
+        ankle={"R": ankle(-1, th), "L": ankle(1, th + math.pi)},
+    )
+
+
+for i in range(8):
+    POSES[f"run{i}"] = run_pose(i)
+    POSES[f"crun{i}"] = run_pose(i, cop=True)
+POSES["jump"] = dict(
+    pos=Vector((0, 0, 1.0)), rot=rot(("X", 0.15)), scratch=["R"], can=False,
+    wrist={"R": (T(SCRATCH["R"]), (-1, -0.4, 0.2)), "L": (W((0.5, -0.1, 1.8)), (1, 0, 0))},
+    ankle={"R": (W((-0.15, -0.2, 0.52)), (0, -1, 0.3), (0, -1, -0.6)), "L": (W((0.15, 0.1, 0.45)), (0, -1, 0.3), (0, -1, -0.6))},
+)
+POSES["slide"] = dict(
+    pos=Vector((0, 0, 0.3)), rot=rot(("X", -1.0)), scratch=["R"], can=False,
+    wrist={"R": (T(SCRATCH["R"]), (-1, -0.4, 0.2)), "L": (W((0.42, 0.5, 0.08)), (1, 0.3, 0.5))},
+    ankle={"R": (W((-0.14, -1.0, 0.14)), UP, (0, -0.3, 1)), "L": (W((0.16, -0.85, 0.3)), UP, (0, -0.3, 1))},
+)
 
 
 def ik(a, t, l1, l2, hint):

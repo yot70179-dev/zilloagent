@@ -43,7 +43,7 @@
     font-size: clamp(15px, 4.2vw, 20px); font-weight: 700; text-shadow: 0 2px 6px rgba(0,0,0,.8);
     animation: blink 1.4s ease-in-out infinite; }
   @keyframes blink { 50% { opacity: .45; } }
-  #best { position: fixed; bottom: 8px; left: 12px; font-size: 12px; opacity: .8; pointer-events: none; }
+  #best { position: fixed; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 12px; opacity: .8; pointer-events: none; }
   .float { position: fixed; pointer-events: none; font-weight: 900; font-size: 26px; color: #ffd84a;
     text-shadow: 0 2px 4px rgba(0,0,0,.8); animation: floatUp .8s ease-out forwards; }
   @keyframes floatUp { to { transform: translateY(-90px) scale(1.3); opacity: 0; } }
@@ -53,6 +53,20 @@
   #banner.show { animation: banner 1.8s ease-out; }
   @keyframes banner { 0% { opacity: 0; transform: scale(.3) rotate(-8deg); } 20% { opacity: 1; transform: scale(1.1) rotate(2deg); }
     75% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.2); } }
+  #modeBtn { position: fixed; bottom: 16px; left: 14px; border: 0; border-radius: 18px; cursor: pointer;
+    background: linear-gradient(180deg, #6ab8ff, #2a6fe0); color: #fff; font: inherit; font-weight: 900;
+    font-size: 19px; padding: 12px 18px; box-shadow: 0 5px 0 #173f8a, 0 8px 16px rgba(0,0,0,.4); }
+  #modeBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #173f8a; }
+  #runInfo { font-size: clamp(15px, 4.2vw, 20px); font-weight: 800; }
+  #runOver { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(10,6,4,.6); z-index: 6; padding: 16px; }
+  #runOver[hidden] { display: none; }
+  #runCard { background: #2a1d15; border-radius: 22px; padding: 22px 20px; text-align: center; width: min(360px, 100%);
+    display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  #runCard h2 { margin: 0; font-size: 26px; color: #ffd84a; }
+  #runCard p { margin: 0; font-size: 17px; line-height: 1.5; }
+  #runCard button { border: 0; border-radius: 14px; padding: 12px; font: inherit; font-weight: 900; font-size: 18px; cursor: pointer;
+    background: #ffd84a; color: #3a1c00; }
+  #runCard button.alt { background: rgba(255,255,255,.14); color: #fff; }
   #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #1b1410; font-size: 22px; font-weight: 700; z-index: 9; }
 
   /* shop */
@@ -95,8 +109,9 @@
   <div id="rank"></div>
   <div class="lbl">עוד <span id="toCoins">50</span> גירבוצים ל־100 מטבעות</div>
   <div class="bar"><i id="levelFill"></i></div>
-  <div class="lbl">מד נחת</div>
-  <div class="bar"><i id="chillFill"></i></div>
+  <div class="lbl clicker">מד נחת</div>
+  <div class="bar clicker"><i id="chillFill"></i></div>
+  <div id="runInfo" hidden></div>
 </div>
 <div id="coins" class="chip">🪙 <span id="coinsN">0</span></div>
 <button id="mute" class="chip" aria-label="השתקה">🔊</button>
@@ -105,6 +120,15 @@
 <div id="hint">לחצו / הקישו על רווח כדי לגרבץ</div>
 <div id="best"></div>
 <button id="shopBtn">🛒 חנות</button>
+<button id="modeBtn">🚓 בריחה</button>
+<div id="runOver" hidden>
+  <div id="runCard" role="dialog" aria-label="נתפסת">
+    <h2>🚓 נתפסת!</h2>
+    <p id="runStats"></p>
+    <button id="runAgain">לברוח שוב</button>
+    <button id="runHome" class="alt">חזרה לסלון</button>
+  </div>
+</div>
 <div id="shop" hidden>
   <div id="sheet" role="dialog" aria-label="חנות">
     <div id="shopHead">
@@ -135,12 +159,19 @@ const CATALOG = {
     { id: 'saba', name: 'סבא יעקב', ico: '👴', price: 300, desc: 'ותיק הספות' },
     { id: 'tzachi', name: 'צחי השרירן', ico: '💪', price: 500, desc: 'גם שרירים צריכים מנוחה' },
     { id: 'alien', name: 'חייזר', ico: '👽', price: 800, desc: 'בא מרחוק בשביל הספה' },
+    { id: 'lihu', name: 'ליהו 💥', ico: '😎', price: 900, desc: 'הכי חזק: ‎+2 לכל גירבוץ', bonus: 2 },
   ] },
   undies: { title: 'תחתונים', items: [
     { id: 'hero', name: 'גיבור־על', ico: '🦸', price: 0, desc: 'כחול־אדום עם סמל', main: 0x0d38bf, band: 0xd10d0f },
     { id: 'kitty', name: 'חתלתולה', ico: '🐱', price: 100, desc: 'ורוד עם חתולה ופפיון', main: 0xff8fb8, band: 0xffffff },
     { id: 'dots', name: 'נקודות', ico: '🔴', price: 200, desc: 'לבן עם נקודות אדומות', main: 0xf4f4f4, band: 0xd10d0f },
     { id: 'gold', name: 'זהב טהור', ico: '🥇', price: 600, desc: 'למי שהגיע רחוק', main: 0xffb833, band: 0xfff2b0, metal: 0.35 },
+  ] },
+  stick: { title: 'מקלות גירבוץ', items: [
+    { id: 'none', name: 'ביד', ico: '✋', price: 0, desc: 'כמו פעם' },
+    { id: 'wood', name: 'מקל עץ', ico: '🥢', price: 150, desc: '‎+1 לכל גירבוץ', bonus: 1 },
+    { id: 'gold', name: 'מקל זהב', ico: '🏆', price: 500, desc: '‎+2 לכל גירבוץ', bonus: 2 },
+    { id: 'robo', name: 'זרוע רובוטית', ico: '🦾', price: 900, desc: '‎+4 לכל גירבוץ', bonus: 4 },
   ] },
   pose: { title: 'תנוחות', items: [
     { id: 'classic', name: 'קלאסית', ico: '🛋️', price: 0, desc: 'ישיבה עם פחית ביד' },
@@ -238,7 +269,7 @@ const nodes = {};
 let poses = {}, ready = false, brief = {}, char = null, pose = null;
 const SEGS = ['Torso', 'ThighR', 'ThighL', 'ShinR', 'ShinL', 'UpperArmR', 'UpperArmL', 'ForearmR', 'ForearmL'];
 const qTmp = new THREE.Quaternion(), qWob = new THREE.Quaternion(), vTmp = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0);
-const target = {};                                   // segment name -> { p: Vector3, q: Quaternion }
+const pTmp = new THREE.Vector3(), qTmp2 = new THREE.Quaternion();
 
 function onLoad(gltf) {
   gltf.scene.traverse((o) => {
@@ -252,8 +283,11 @@ function onLoad(gltf) {
   });
   for (const n of ['Wall', 'Floor', 'ClassWall', 'ClassFloor']) nodes[n].castShadow = false;
   poses = JSON.parse(nodes.PoseData.userData.poses);
-  for (const s of SEGS) target[s] = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+  for (const it of CATALOG.undies.items) if (nodes[`cop_Emblem_${it.id}`]) nodes[`cop_Emblem_${it.id}`].visible = false;
+  nodes.cop_Can.visible = false; nodes.cop_Root.visible = false;
+  for (const n in nodes) if (/^(Run_Ground|Run_Building\d|Run_Tree|Run_Coin|Obs_[A-Za-z]+\d?)$/.test(n)) nodes[n].visible = false;
   scene.add(gltf.scene);
+  buildRunWorld();
   ready = true;
   applyEquip(true);
   resize();
@@ -266,11 +300,12 @@ function applyEquip(snap) {
   if (!ready) return;
   const eq = state.equip;
   for (const it of CATALOG.char.items) nodes[`${it.id}_Root`].visible = it.id === eq.char;
-  for (const it of CATALOG.couch.items) nodes[`Couch_${it.id}`].visible = it.id === eq.couch;
-  for (const it of CATALOG.tv.items) if (it.id !== 'none') nodes[`TV_${it.id}`].visible = it.id === eq.tv;
-  nodes.Room.visible = eq.place === 'living';
-  nodes.Classroom.visible = eq.place === 'class';
-  lamp.visible = eq.place === 'living';
+  const home = !run.active;
+  for (const it of CATALOG.couch.items) nodes[`Couch_${it.id}`].visible = home && it.id === eq.couch;
+  for (const it of CATALOG.tv.items) if (it.id !== 'none') nodes[`TV_${it.id}`].visible = home && it.id === eq.tv;
+  nodes.Room.visible = home && eq.place === 'living';
+  nodes.Classroom.visible = home && eq.place === 'class';
+  lamp.visible = home && eq.place === 'living';
   char = eq.char;
   const u = findItem('undies', eq.undies);
   brief.main.color.setHex(u.main, THREE.SRGBColorSpace); brief.band.color.setHex(u.band, THREE.SRGBColorSpace);
@@ -280,18 +315,23 @@ function applyEquip(snap) {
     const e = nodes[`${char}_Emblem_${it.id}`];
     if (e) e.visible = it.id === eq.undies;
   }
-  pose = poses[eq.pose];
+  pose = home ? poses[eq.pose] : poses.run0;
   nodes[`${char}_Can`].visible = pose.can;
-  for (const s of SEGS) {
-    target[s].p.fromArray(pose.nodes[s].p); target[s].q.fromArray(pose.nodes[s].q);
-    if (snap) { const n = nodes[`${char}_${s}`]; n.position.copy(target[s].p); n.quaternion.copy(target[s].q); }
+  const root = nodes[`${char}_Root`];
+  if (home) { root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); }
+  // the scratching stick hangs on the arm that scratches
+  for (const it of CATALOG.stick.items) if (it.id !== 'none') {
+    const st = nodes[`Stick_${it.id}`];
+    st.visible = it.id === eq.stick;
+    if (st.visible) nodes[`${char}_Forearm${pose.scratch[0]}`].add(st);
   }
+  if (snap) setPose(char, pose, pose, 0, 1, 0);
   placeTV();
 }
 
 function placeTV() {
   const id = state.equip.tv;
-  if (!ready || id === 'none') { tvLight.intensity = 0; return; }
+  if (!ready || id === 'none' || run.active) { tvLight.intensity = 0; return; }
   // stand it in the left foreground, just inside the visible area (on the table edge in the classroom)
   const tv = nodes[`TV_${id}`], wide = camera.aspect > 1.15, onTable = state.equip.place === 'class';
   const z = onTable ? 1.2 : (wide ? 1.4 : 2.25), sc = (id === 'plasma' ? 0.55 : 0.8) * (onTable && !wide ? 0.8 : 1);
@@ -390,13 +430,14 @@ function pop(el) { el.classList.remove('pop'); void el.offsetWidth; el.classList
 
 function scratch(x, y, auto = false) {
   if (!ready) return;
-  const gain = auto ? 1 : (findItem('pose', state.equip.pose).mult || 1);
+  const gain = auto ? 1 : ((run.active ? 1 : findItem('pose', state.equip.pose).mult || 1)
+    + (findItem('stick', state.equip.stick).bonus || 0) + (findItem('char', state.equip.char).bonus || 0));
   const before = Math.floor(state.score / PER_LEVEL);
   state.score += gain;
   state.best = Math.max(state.best, state.score);
   scratchT = 0.32;
   chill = Math.min(1, chill + (auto ? 0.03 : 0.07));
-  if (!auto) { lastScratch = performance.now(); idleSaid = false; $('hint').hidden = true; if (navigator.vibrate) navigator.vibrate(8); }
+  if (!auto) { lastScratch = performance.now(); idleSaid = false; if (!run.active) $('hint').hidden = true; if (navigator.vibrate) navigator.vibrate(8); }
   pop($('score'));
   floatText((x ?? innerWidth / 2) + (Math.random() - 0.5) * 40, y ?? innerHeight * 0.6, `+${gain}`);
   scratchSound(auto ? 0.12 : 0.35);
@@ -413,9 +454,29 @@ function scratch(x, y, auto = false) {
   updateHud();
 }
 
-canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); scratch(e.clientX, e.clientY); });
+let down = null;
+canvas.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (!run.active) return scratch(e.clientX, e.clientY);
+  down = { x: e.clientX, y: e.clientY };
+});
+canvas.addEventListener('pointermove', (e) => {          // swipe: change lane, jump, slide
+  if (!down || !run.active) return;
+  const dx = e.clientX - down.x, dy = e.clientY - down.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 28) return;
+  down = null;
+  if (Math.abs(dx) > Math.abs(dy)) runMove(dx > 0 ? 1 : -1); else if (dy < 0) runJump(); else runSlide();
+});
+canvas.addEventListener('pointerup', (e) => { if (down && run.active) scratch(e.clientX, e.clientY); down = null; });
 addEventListener('keydown', (e) => {
-  if (e.repeat || !$('shop').hidden) { if (e.code === 'Escape') closeShop(); return; }
+  if (!$('shop').hidden) { if (e.code === 'Escape') closeShop(); return; }
+  if (run.active && !e.repeat) {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') return runMove(-1);
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') return runMove(1);
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); return runJump(); }
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); return runSlide(); }
+  }
+  if (e.repeat) return;
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); scratch(); }
 });
 $('mute').addEventListener('click', (e) => { muted = !muted; e.currentTarget.textContent = muted ? '🔇' : '🔊'; e.currentTarget.blur(); });
@@ -462,7 +523,210 @@ $('shopBtn').addEventListener('click', openShop);
 $('shopClose').addEventListener('click', closeShop);
 $('shop').addEventListener('pointerdown', (e) => { if (e.target === $('shop')) closeShop(); });
 updateHud();
-window.game = { state, equip, scratch, applyEquip, updateHud, openShop, closeShop };   // handy for testing
+
+// ---------- pose helper: blend two poses onto a character ----------
+function setPose(cid, a, b, f, k, wob) {
+  for (const s of SEGS) {
+    const n = nodes[`${cid}_${s}`], na = a.nodes[s], nb = b.nodes[s];
+    pTmp.fromArray(na.p); qTmp.fromArray(na.q);
+    if (f > 0) { pTmp.lerp(vTmp.fromArray(nb.p), f); qTmp.slerp(qTmp2.fromArray(nb.q), f); }
+    n.position.lerp(pTmp, k);
+    const side = s.slice(-1);
+    if (s.startsWith('Forearm') && a.scratch.includes(side)) {
+      n.quaternion.copy(qTmp.multiply(qWob.setFromAxisAngle(X, wob * 0.13 * (side === 'L' ? -1 : 1))));
+    } else n.quaternion.slerp(qTmp, k);
+  }
+}
+
+// ---------- police chase ----------
+const LANE = 1.55, SEG_LEN = 24, N_SEG = 5;
+const THEMES = [
+  { sky: 0x8fd3ff, hemi: 1.15, sun: 2.2 }, { sky: 0xffb37a, hemi: 0.95, sun: 1.8 },
+  { sky: 0x27305e, hemi: 0.55, sun: 0.9 }, { sky: 0xb7e0c0, hemi: 1.1, sun: 2.0 },
+];
+const run = { active: false, over: false, lane: 0, x: 0, y: 0, vy: 0, slideT: 0, speed: 9, dist: 0, stage: 1, phase: 0,
+  copNear: 0, copZ: 8, copX: 0, next: 0, objs: [], coins: 0, scratches0: 0, stumble: 0, grounds: [] };
+const runWorld = new THREE.Group();
+runWorld.visible = false;
+scene.add(runWorld);
+const pools = {};
+const hemi = scene.children.find((o) => o.isHemisphereLight);
+
+function cloneOf(name) {
+  const pool = pools[name] || (pools[name] = []);
+  const o = pool.pop() || nodes[name].clone();
+  o.visible = true; o.userData.tpl = name;
+  return o;
+}
+function buildRunWorld() {
+  for (let i = 0; i < N_SEG; i++) {
+    const g = nodes.Run_Ground.clone();
+    g.visible = true;
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 3; j++) {
+        const b = nodes[`Run_Building${(i * 2 + j + (side > 0 ? 1 : 0)) % 3}`].clone();
+        b.visible = true; b.position.set(side * 8.2, 0, -8 + j * 8);
+        g.add(b);
+      }
+      for (let j = 0; j < 2; j++) {
+        const t = nodes.Run_Tree.clone();
+        t.visible = true; t.position.set(side * 4.1, 0.1, -6 + j * 12 + side);
+        t.scale.setScalar(0.8 + ((i + j) % 3) * 0.15);
+        g.add(t);
+      }
+    }
+    g.position.z = -i * SEG_LEN + SEG_LEN;
+    runWorld.add(g); run.grounds.push(g);
+  }
+}
+function clearObjs() {
+  for (const o of run.objs) { runWorld.remove(o.node); pools[o.node.userData.tpl].push(o.node); }
+  run.objs.length = 0;
+}
+function spawnRow(z) {
+  const lanes = [-1, 0, 1].sort(() => Math.random() - 0.5);
+  const count = Math.random() < 0.35 + run.stage * 0.08 ? 2 : 1;
+  let blocks = 0;
+  for (let i = 0; i < count; i++) {
+    const r = Math.random();
+    let type = r < 0.36 ? 'jump' : r < 0.66 ? 'slide' : 'block';
+    if (type === 'block' && ++blocks > 2) type = 'jump';
+    const tpl = type === 'jump' ? 'Obs_Barrier' : type === 'slide' ? 'Obs_Bar' : `Obs_Car${Math.random() < 0.5 ? 0 : 1}`;
+    const node = cloneOf(tpl);
+    node.position.set(lanes[i] * LANE, 0, z); node.rotation.set(0, 0, 0);
+    runWorld.add(node);
+    run.objs.push({ node, type, z, hit: false });
+  }
+  if (Math.random() < 0.7) {                                // a line of coins in a free lane
+    const lx = lanes[2] * LANE;
+    for (let j = 0; j < 4; j++) {
+      const node = cloneOf('Run_Coin');
+      node.position.set(lx, 0.9, z - 2 - j * 1.6);
+      runWorld.add(node);
+      run.objs.push({ node, type: 'coin', z: node.position.z, hit: false });
+    }
+  }
+}
+function applyTheme() {
+  const th = THEMES[(run.stage - 1) % THEMES.length];
+  scene.background.setHex(th.sky); scene.fog = new THREE.Fog(th.sky, 30, 85);
+  hemi.intensity = th.hemi; sun.intensity = th.sun;
+}
+function showRunInfo() {
+  $('runInfo').textContent = `🚓 שלב ${run.stage} · ${Math.floor(run.dist)} מ׳${run.copNear > 0 ? ' · השוטר קרוב!' : ''}`;
+}
+function startRun() {
+  if (!ready) return;
+  closeShop();
+  Object.assign(run, { active: true, over: false, lane: 0, x: 0, y: 0, vy: 0, slideT: 0, speed: 9, dist: 0, stage: 1,
+    phase: 0, copNear: 0, copZ: 8, copX: 0, next: -30, coins: 0, scratches0: state.score, stumble: 0 });
+  clearObjs();
+  for (let z = -30; z > -80; z -= 14) spawnRow(z);
+  run.next = 14;
+  runWorld.visible = true; nodes.cop_Root.visible = true;
+  $('runOver').hidden = true; $('shopBtn').hidden = true; $('runInfo').hidden = false;
+  for (const el of document.querySelectorAll('.clicker')) el.hidden = true;
+  $('modeBtn').textContent = '🛋️ לסלון';
+  const h = $('hint'); h.hidden = false;
+  h.textContent = matchMedia('(pointer: coarse)').matches
+    ? 'החליקו לצדדים, למעלה לקפיצה, למטה לגלישה · הקשה = גירבוץ'
+    : 'חצים: לזוז, לקפוץ, לגלוש · רווח = גירבוץ';
+  setTimeout(() => { if (run.active) h.hidden = true; }, 5000);
+  camera.fov = camera.aspect > 1 ? 52 : 72; camera.updateProjectionMatrix();
+  applyTheme(); applyEquip(true); showRunInfo();
+  say('משטרת הגירבוצים! תברח!', 2200);
+  tones([880, 660, 880, 660], 'square', 0.16);
+}
+function stopRun() {
+  run.active = false; run.over = false;
+  clearObjs();
+  runWorld.visible = false; nodes.cop_Root.visible = false;
+  $('runOver').hidden = true; $('shopBtn').hidden = false; $('runInfo').hidden = true; $('hint').hidden = true;
+  for (const el of document.querySelectorAll('.clicker')) el.hidden = false;
+  $('modeBtn').textContent = '🚓 בריחה';
+  scene.background.setHex(0x1b1410); scene.fog = null; hemi.intensity = 1.1; sun.intensity = 2.2;
+  camera.fov = 40; camera.updateProjectionMatrix();
+  applyEquip(true);
+}
+function runMove(d) { if (!run.over) run.lane = Math.max(-1, Math.min(1, run.lane + d)); }
+function runJump() { if (!run.over && run.y === 0) { run.vy = 7.2; run.slideT = 0; tones([520, 700], 'sine', 0.06); } }
+function runSlide() { if (!run.over) { run.slideT = 0.75; if (run.y > 0) run.vy = -9; } }
+function runHit() {
+  tones([200, 120], 'sawtooth', 0.1);
+  if (navigator.vibrate) navigator.vibrate(60);
+  if (run.copNear > 0) {
+    run.over = true;
+    const got = state.score - run.scratches0;
+    $('runStats').textContent = `ברחת ${Math.floor(run.dist)} מטר עד שלב ${run.stage}, גירבצת ${got} פעמים תוך כדי ריצה ואספת ${run.coins} מטבעות בדרך.`;
+    setTimeout(() => { if (run.over) $('runOver').hidden = false; }, 900);
+    say('תפסתי אותך, מגרבץ!', 2500);
+  } else { run.copNear = 7; run.stumble = 0.5; say('עצור! אסור לגרבץ ברחוב!', 2000); }
+  showRunInfo();
+}
+function updateRun(dt, t, wob) {
+  const root = nodes[`${char}_Root`], cop = nodes.cop_Root;
+  if (!run.over) {
+    run.stumble = Math.max(0, run.stumble - dt);
+    const v = run.speed * (run.stumble > 0 ? 0.55 : 1);
+    run.dist += v * dt; run.phase += v * dt * 0.75;
+    const stage = 1 + Math.floor(run.dist / 250);
+    if (stage !== run.stage) {
+      run.stage = stage; applyTheme();
+      state.coins += 50; run.coins += 50; save(); updateHud();
+      const bn = $('banner'); bn.textContent = `שלב ${stage}! +50 🪙`;
+      bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
+      tones([523, 659, 784, 1046]);
+    }
+    run.speed = Math.min(20, 9 + (run.stage - 1) * 1.6);
+    if (Math.floor(run.dist) % 5 === 0) showRunInfo();
+    // physics
+    run.x += (run.lane * LANE - run.x) * Math.min(1, dt * 12);
+    if (run.y > 0 || run.vy > 0) { run.vy -= 19 * dt; run.y = Math.max(0, run.y + run.vy * dt); if (run.y === 0) run.vy = 0; }
+    run.slideT = Math.max(0, run.slideT - dt);
+    if (run.copNear > 0) { run.copNear -= dt; if (run.copNear <= 0) showRunInfo(); }
+    // world scroll
+    for (const g of run.grounds) { g.position.z += v * dt; if (g.position.z > SEG_LEN * 1.5) g.position.z -= SEG_LEN * N_SEG; }
+    run.next -= v * dt;
+    if (run.next <= 0) { spawnRow(-80); run.next = Math.max(9, 15 - run.stage); }
+    for (let i = run.objs.length - 1; i >= 0; i--) {
+      const o = run.objs[i];
+      o.z += v * dt; o.node.position.z = o.z;
+      if (o.type === 'coin') o.node.rotation.y = t * 4;
+      if (!o.hit && Math.abs(o.z) < (o.type === 'block' ? 1.5 : 0.55) && Math.abs(o.node.position.x - run.x) < 0.8) {
+        if (o.type === 'coin') {
+          if (run.y < 1.3) { o.hit = true; o.node.visible = false; state.coins += 5; run.coins += 5; pop($('coins')); updateHud(); tones([1200], 'sine'); }
+        } else if ((o.type === 'jump' && run.y < 0.5) || (o.type === 'slide' && run.slideT <= 0) || o.type === 'block') {
+          o.hit = true; runHit();
+        }
+      }
+      if (o.z > 10) { runWorld.remove(o.node); pools[o.node.userData.tpl].push(o.node); run.objs.splice(i, 1); }
+    }
+  }
+  // player
+  root.position.set(run.x, run.y, 0);
+  root.rotation.set(0, Math.PI, (run.lane * LANE - run.x) * 0.12);
+  const k = 1 - Math.exp(-dt * 18), kf = (run.phase % 1 + 1) % 1 * 8, i = Math.floor(kf);
+  if (run.over) setPose(char, poses.slide, poses.slide, 0, k, 0);
+  else if (run.slideT > 0 && run.y === 0) setPose(char, poses.slide, poses.slide, 0, k, wob);
+  else if (run.y > 0.05) setPose(char, poses.jump, poses.jump, 0, k, wob);
+  else setPose(char, poses[`run${i}`], poses[`run${(i + 1) % 8}`], kf - i, k, wob);
+  // the cop: out of sight behind the camera until you stumble
+  const wantZ = run.over ? 0.9 : run.copNear > 0 ? 2.4 : 8.5;
+  run.copZ += (wantZ - run.copZ) * Math.min(1, dt * 3);
+  run.copX += (run.x - run.copX) * Math.min(1, dt * 5);
+  cop.position.set(run.copX, 0, run.copZ); cop.rotation.set(0, Math.PI, 0);
+  const ck = ((run.phase + 0.3) % 1) * 8, ci = Math.floor(ck);
+  if (run.over) setPose('cop', poses.crun0, poses.crun0, 0, k, 0);
+  else setPose('cop', poses[`crun${ci}`], poses[`crun${(ci + 1) % 8}`], ck - ci, k, 0);
+  // camera behind the runner
+  const wide = camera.aspect > 1;
+  camera.position.set(run.x * 0.75, wide ? 3.3 : 4.2, wide ? 6.2 : 7.2);
+  camera.lookAt(run.x * 0.75, 1.1, -5);
+}
+$('modeBtn').addEventListener('click', () => (run.active ? stopRun() : startRun()));
+$('runAgain').addEventListener('click', startRun);
+$('runHome').addEventListener('click', stopRun);
+window.game = { state, equip, scratch, applyEquip, updateHud, openShop, closeShop, run, startRun, stopRun, runMove, runJump, runSlide };   // handy for testing
 
 // ---------- loop ----------
 const clock = new THREE.Clock();
@@ -472,14 +736,14 @@ function frame() {
 
   chill = Math.max(0, chill - dt * 0.12);
   $('chillFill').style.width = `${chill * 100}%`;
-  if (ready && !idleSaid && state.equip.tv === 'none' && lastScratch && performance.now() - lastScratch > 7000) {
+  if (ready && !run.active && !idleSaid && state.equip.tv === 'none' && lastScratch && performance.now() - lastScratch > 7000) {
     idleSaid = true; say(IDLE_LINES[Math.floor(Math.random() * IDLE_LINES.length)], 2500);
   }
 
   if (ready) {
     // the TV keeps him scratching on his own
     const tv = findItem('tv', state.equip.tv);
-    if (tv.every) {
+    if (tv.every && !run.active) {
       autoT += dt;
       if (autoT >= tv.every) { autoT = 0; scratch(innerWidth / 2, innerHeight * 0.55, true); }
       if ((tvT += dt) > 0.1) { tvT = 0; drawTV(t); }
@@ -488,17 +752,9 @@ function frame() {
 
     scratchT = Math.max(0, scratchT - dt);
     const k = Math.min(1, scratchT / 0.12);           // scratch intensity 0..1
-    const w = Math.sin(t * 42) * k, ease = 1 - Math.exp(-dt * 9);
-    for (const s of SEGS) {
-      const n = nodes[`${char}_${s}`];
-      n.position.lerp(target[s].p, ease);
-      qTmp.copy(target[s].q);
-      const side = s.slice(-1);
-      if (s.startsWith('Forearm') && pose.scratch.includes(side)) {
-        qTmp.multiply(qWob.setFromAxisAngle(X, w * 0.13 * (side === 'L' ? -1 : 1)));
-        n.quaternion.copy(qTmp);                       // no easing on the wobble itself
-      } else n.quaternion.slerp(qTmp, ease);
-    }
+    const w = Math.sin(t * 42) * k;
+    if (run.active) updateRun(dt, t, w);
+    else setPose(char, pose, pose, 0, 1 - Math.exp(-dt * 9), w);
     const breathe = 1 + Math.sin(t * 1.6) * 0.018;
     nodes[`${char}_Belly`].scale.set(breathe, breathe, 1 + (breathe - 1) * 2.5);
     // the happier he is, the further the head tips back
@@ -527,10 +783,12 @@ function frame() {
   }
 
   const d = camera.userData.dist;
+  if (!run.active) {
   // in the classroom look down a little more so the table and the ball stay in view
   const inClass = state.equip.place === 'class';
   camera.position.set(Math.sin(t * 0.25) * 0.18, (inClass ? 2.1 : 1.5) + Math.sin(t * 0.4) * 0.03, d);
   camera.lookAt(0, camera.userData.lookY - (inClass ? 0.4 : 0), 0);
+  }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
