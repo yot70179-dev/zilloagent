@@ -274,10 +274,11 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
+import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 
-const VERSION = '1.3';
+const VERSION = '1.4';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
-const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ'];
+const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
 const IDLE_LINES = ['נו… מגרד לי!', 'הלו? יש שם מישהו?', 'למה הפסקת?'];
 
@@ -313,6 +314,10 @@ const CATALOG = {
     { id: 'flag', name: 'כחול־לבן', ico: '🔵', price: 450, desc: 'דגל', main: 0x1a4ad0, band: 0xf4f4f4 },
     { id: 'galaxy', name: 'גלקסי', ico: '🌌', price: 900, desc: 'מהחלל', main: 0x2a1a5a, band: 0x8a3aff },
     { id: 'neon', name: 'ניאון', ico: '💚', price: 1100, desc: 'זוהר בחושך', main: 0x10ff6a, band: 0x00c070, metal: 0.2 },
+    { id: 'lava', name: 'לבה', ico: '🌋', price: 600, desc: 'אש וגופרית', main: 0xff4a10, band: 0x7a1500 },
+    { id: 'ice', name: 'קרח', ico: '🧊', price: 600, desc: 'קפוא', main: 0x8ad8ff, band: 0xffffff, metal: 0.2 },
+    { id: 'leopard', name: 'מנומר', ico: '🐆', price: 700, desc: 'פראי', main: 0xd8a24a, band: 0x5a3a16 },
+    { id: 'checker', name: 'משבצות', ico: '🏁', price: 500, desc: 'שחור־לבן', main: 0x111111, band: 0xf4f4f4 },
   ] },
   stick: { title: 'מקלות גירבוץ', items: [
     { id: 'none', name: 'ביד', ico: '✋', price: 0, desc: 'כמו פעם' },
@@ -341,6 +346,9 @@ const CATALOG = {
     { id: 'purple', name: 'גופייה סגולה', ico: '🟣', price: 250, desc: 'מלכותי', color: 0x8a3aff },
     { id: 'orange', name: 'גופייה כתומה', ico: '🟠', price: 250, desc: 'בוהק', color: 0xff7a1a },
     { id: 'cyan', name: 'גופיית טורקיז', ico: '🩵', price: 300, desc: 'קריר', color: 0x18c0d0 },
+    { id: 'navy', name: 'גופייה כחול כהה', ico: '🔷', price: 300, desc: 'אלגנטי', color: 0x14306a },
+    { id: 'maroon', name: 'גופייה בורדו', ico: '🟥', price: 300, desc: 'יין', color: 0x7a1530 },
+    { id: 'teal', name: 'גופייה טורקיז כהה', ico: '🟩', price: 350, desc: 'עמוק', color: 0x12786e },
   ] },
   couch: { title: 'ספות', items: [
     { id: 'brown', name: 'ספה חומה', ico: '🟫', price: 0, desc: 'הישנה והטובה' },
@@ -372,6 +380,10 @@ const MISSIONS = [
   { id: 'm5', name: '🛒 קניין', desc: 'קנה 4 פריטים בחנות', stat: 'bought', goal: 4, reward: 250 },
   { id: 'm6', name: '🥷 גירבוץ חשאי', desc: 'נקה 3 חדרים במצב בסתר', stat: 'sneakBest', goal: 3, reward: 350 },
   { id: 'm7', name: '🥊 מלך המכות', desc: 'הפל 30 ערסים במצב מכות', stat: 'fightKos', goal: 30, reward: 500 },
+  { id: 'm8', name: '🏭 מכונת גירבוץ', desc: 'גרבץ 5000 פעמים', stat: 'scratch', goal: 5000, reward: 1500 },
+  { id: 'm9', name: '🥊 מחסל ערסים', desc: 'הפל 100 ערסים', stat: 'fightKos', goal: 100, reward: 1200 },
+  { id: 'm10', name: '🏃 מרתוניסט', desc: 'ברח 2000 מטר בבריחה אחת', stat: 'meters', goal: 2000, reward: 1000 },
+  { id: 'm11', name: '🛍️ אספן', desc: 'קנה 15 פריטים', stat: 'bought', goal: 15, reward: 1200 },
   { id: 'super', name: '🏆 סופר אלוף הגירבוץ', desc: 'השלם את כל המשימות', special: true, reward: 1000 },
 ];
 
@@ -402,21 +414,33 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b1410);
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
 
-scene.add(new THREE.HemisphereLight(0xfff1dc, 0x4a3524, 1.1));
-const sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
+const hemi2 = new THREE.HemisphereLight(0xfff1dc, 0x4a3524, 0.7);
+scene.add(hemi2);
+const sun = new THREE.DirectionalLight(0xfff4e0, 2.3);
 sun.position.set(-2.5, 4.5, 4);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.radius = 4;
 Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3, bottom: -1, near: 0.5, far: 14 });
-sun.shadow.bias = -0.0005;
-sun.shadow.normalBias = 0.02;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.025;
 scene.add(sun);
+const rim = new THREE.DirectionalLight(0xbfd8ff, 0.9);     // cool rim light for depth
+rim.position.set(3.5, 2.5, -4);
+scene.add(rim);
+// image-based lighting for soft, realistic reflections on every material
+try {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+  scene.environmentIntensity = 0.55;
+} catch (e) { /* older three: skip IBL */ }
 const lamp = new THREE.PointLight(0xffb060, 3, 4);
 lamp.position.set(1.9, 1.2, -0.3);
 scene.add(lamp);
@@ -876,7 +900,7 @@ const runWorld = new THREE.Group();
 runWorld.visible = false;
 scene.add(runWorld);
 const pools = {};
-const hemi = scene.children.find((o) => o.isHemisphereLight);
+const hemi = hemi2;
 
 function cloneOf(name) {
   const pool = pools[name] || (pools[name] = []);
