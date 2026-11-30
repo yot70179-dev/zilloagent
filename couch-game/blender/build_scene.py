@@ -605,7 +605,8 @@ cyl("Run_Coin_Disc", (0, 0, 0), 0.22, 0.05, GOLD, c, rot=(math.pi / 2, 0, 0), ve
 cyl("Run_Coin_Inner", (0, 0, 0), 0.15, 0.06, YELLOW, c, rot=(math.pi / 2, 0, 0), verts=20)
 
 # ---------- standing NPCs for the "sneak" mode (built facing -Y -> +Z in-game, toward the player) ----------
-def build_npc(nid, skin, shirt, pants, hair, scale=1.0, hat=None, apron=None, stripes=False, cross=False):
+def build_npc(nid, skin, shirt, pants, hair, scale=1.0, hat=None, apron=None, stripes=False, cross=False,
+               tank=False, shades=False, chain=False, pstripe=False, gel=False):
     n = lambda t: f"NPC_{nid}_{t}"
     SK = mat(n("Skin"), skin, 0.6)
     SH = mat(n("Shirt"), shirt, 0.9)
@@ -613,11 +614,16 @@ def build_npc(nid, skin, shirt, pants, hair, scale=1.0, hat=None, apron=None, st
     HR = mat(n("Hair"), hair, 0.9)
     e = empty(n("Root"))
     e.scale = (scale, scale, scale)
+    ARM = SK if tank else SH
     for sx in (-1, 1):
         limb(n(f"Leg{sx}"), (sx * 0.12, 0, 0.0), (sx * 0.12, 0, 0.82), 0.1, PA, e)
-        box(n(f"Shoe{sx}"), (sx * 0.12, -0.08, 0.04), (0.14, 0.26, 0.08), BLACK, e, bevel=0.02)
-        limb(n(f"Arm{sx}"), (sx * 0.3, 0, 1.5), (sx * 0.34, 0.02, 0.98), 0.07, SH, e)
+        box(n(f"Shoe{sx}"), (sx * 0.12, -0.08, 0.04), (0.14, 0.26, 0.08), WHITE if tank else BLACK, e, bevel=0.02)
+        limb(n(f"Arm{sx}"), (sx * 0.3, 0, 1.5), (sx * 0.34, 0.02, 0.98), 0.07, ARM, e)
         sphere(n(f"Hand{sx}"), (sx * 0.34, 0.03, 0.93), 0.065, SK, e)
+        if pstripe:
+            box(n(f"PStripe{sx}"), (sx * 0.17, -0.1, 0.45), (0.03, 0.02, 0.8), WHITE, e, bevel=0)
+        if tank:
+            box(n(f"Strap{sx}"), (sx * 0.14, 0, 1.45), (0.1, 0.3, 0.2), SH, e, bevel=0.03)
     box(n("Torso"), (0, 0, 1.2), (0.52, 0.3, 0.78), SH, e, bevel=0.08)
     box(n("Pelvis"), (0, 0, 0.84), (0.46, 0.28, 0.2), PA, e, bevel=0.05)
     if apron:
@@ -628,6 +634,9 @@ def build_npc(nid, skin, shirt, pants, hair, scale=1.0, hat=None, apron=None, st
     if cross:
         box(n("CrossV"), (0, -0.152, 1.3), (0.08, 0.02, 0.22), RED, e, bevel=0)
         box(n("CrossH"), (0, -0.152, 1.3), (0.22, 0.02, 0.08), RED, e, bevel=0)
+    if chain:
+        torus(n("Chain"), (0, -0.05, 1.5), 0.11, 0.013, GOLD, e, rot=(0.5, 0, 0))
+        sphere(n("Pendant"), (0, -0.16, 1.44), (0.03, 0.015, 0.04), GOLD, e)
     cyl(n("Neck"), (0, 0, 1.62), 0.06, 0.1, SK, e)
     hc = Vector((0, 0, 1.78))
     sphere(n("Head"), hc, (0.15, 0.16, 0.17), SK, e)
@@ -640,6 +649,13 @@ def build_npc(nid, skin, shirt, pants, hair, scale=1.0, hat=None, apron=None, st
     sphere(n("Mouth"), hc + Vector((0, -0.14, -0.09)), (0.035, 0.018, 0.012), MOUTH, e)
     sphere(n("HairBack"), hc + Vector((0, 0.06, 0.03)), (0.158, 0.13, 0.15), HR, e)
     sphere(n("HairTop"), hc + Vector((0, -0.02, 0.085)), (0.155, 0.14, 0.12), HR, e)
+    if gel:
+        for gx in (-0.07, 0, 0.07):
+            cone(n(f"Spike{gx}"), hc + Vector((gx, -0.03, 0.17)), 0.035, 0.0, 0.1, mat(n(f"Gel{gx}"), hair, 0.25), e, rot=(0.2, 0, 0))
+    if shades:
+        box(n("Shades"), hc + Vector((0, -0.145, 0.03)), (0.22, 0.03, 0.06), BLACK, e, bevel=0.01)
+        for sx in (-1, 1):
+            limb(n(f"ShadeArm{sx}"), hc + Vector((sx * 0.1, -0.14, 0.035)), hc + Vector((sx * 0.16, 0.02, 0.03)), 0.006, BLACK, e)
     if nid == "woman":
         for sx in (-1, 1):
             sphere(n(f"HairLong{sx}"), hc + Vector((sx * 0.14, 0.05, -0.14)), (0.07, 0.1, 0.16), HR, e)
@@ -659,6 +675,12 @@ build_npc("man", (0.74, 0.52, 0.4), (0.25, 0.45, 0.35), (0.15, 0.16, 0.2), (0.08
 build_npc("nurse", (0.8, 0.58, 0.46), (0.96, 0.96, 0.98), (0.95, 0.95, 0.97), (0.3, 0.18, 0.08), hat="nurse", cross=True)
 build_npc("ref", (0.72, 0.5, 0.38), (0.97, 0.97, 0.97), (0.08, 0.08, 0.09), (0.05, 0.04, 0.03), stripes=True, hat="cap")
 build_npc("cashier", (0.78, 0.56, 0.44), (0.9, 0.75, 0.2), (0.2, 0.2, 0.24), (0.1, 0.08, 0.06), apron=(0.1, 0.4, 0.75))
+build_npc("ars1", (0.7, 0.48, 0.36), (0.97, 0.97, 0.98), (0.06, 0.06, 0.07), (0.06, 0.05, 0.04),
+          tank=True, shades=True, chain=True, pstripe=True, gel=True)
+build_npc("ars2", (0.66, 0.46, 0.34), (0.08, 0.08, 0.1), (0.07, 0.07, 0.08), (0.05, 0.04, 0.03),
+          tank=True, shades=True, chain=True, pstripe=True, gel=True)
+build_npc("ars3", (0.72, 0.5, 0.38), (0.8, 0.1, 0.12), (0.08, 0.08, 0.09), (0.05, 0.04, 0.03),
+          tank=True, shades=True, chain=True, pstripe=True, hat="cap")
 
 # ---------- sneak-mode rooms (each group placed at the origin by the game) ----------
 SHELF = mat("Shelf", (0.6, 0.6, 0.62), 0.6)
@@ -710,6 +732,61 @@ box("CT_BoardBox", (3.2, 2.15, 2.95), (0.5, 0.04, 0.4), SIGN, ct, bevel=0)
 torus("CT_Rim", (3.2, 1.95, 2.75), 0.23, 0.025, SIGN, ct, rot=(math.pi / 2, 0, 0))
 cone("CT_Net", (3.2, 1.95, 2.55), 0.22, 0.12, 0.35, WHITE, ct)
 sphere("CT_Ball", (-2.5, -0.3, 0.24), 0.24, mat("CTBall", (0.85, 0.36, 0.08), 0.75), ct)
+
+# ---------- iconic white plastic (Keter-style) chair ----------
+PLASTICW = mat("PlasticWhite", (0.95, 0.95, 0.93), 0.4)
+
+
+def keter(name, parent):
+    e = empty(name, parent=parent)
+    box(name + "Seat", (0, 0, 0.45), (0.44, 0.44, 0.05), PLASTICW, e, bevel=0.03)
+    box(name + "Back", (0, 0.2, 0.75), (0.42, 0.05, 0.42), PLASTICW, e, bevel=0.03, rot=(-0.12, 0, 0))
+    for i in range(3):
+        box(f"{name}Slat{i}", (0, 0.205 - i * 0.004, 0.62 + i * 0.12), (0.4, 0.03, 0.03), PLASTICW, e, bevel=0.01, rot=(-0.12, 0, 0))
+    for i, (sx, sy) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):
+        cyl(f"{name}Leg{i}", (sx * 0.19, sy * 0.19, 0.22), 0.02, 0.44, PLASTICW, e, verts=8)
+    return e
+
+
+keter("KeterChair", None)
+
+# ---------- fight-mode scenes ----------
+SAND = mat("Sand", (0.92, 0.82, 0.55), 0.9)
+SEA = mat("Sea", (0.2, 0.55, 0.85), 0.3, emit=(0.1, 0.35, 0.6))
+DECK = mat("Deck", (0.82, 0.83, 0.86), 0.5)
+POOLW = mat("Pool", (0.25, 0.65, 0.95), 0.2, emit=(0.15, 0.45, 0.75))
+PALM = mat("Palm", (0.25, 0.55, 0.2), 0.8)
+TRUNK = mat("Trunk", (0.5, 0.35, 0.2), 0.7)
+UMBRELLA = mat("Umbrella", (0.9, 0.25, 0.25), 0.7)
+FLOAT = mat("Float", (1.0, 0.75, 0.2), 0.6)
+
+bch = empty("FightRoom_beach")
+box("BCH_Sand", (0, -1, -0.05), (18, 16, 0.1), SAND, bch, bevel=0)
+box("BCH_Sea", (0, 5.5, 0.4), (20, 0.2, 2.6), SEA, bch, bevel=0)
+box("BCH_SeaFar", (0, 6.0, 1.6), (20, 0.2, 3), SKY, bch, bevel=0)
+for i, x in enumerate((-5.5, 5.0)):
+    cyl(f"BCH_Trunk{i}", (x, 3.5, 1.6), 0.16, 3.2, TRUNK, bch, verts=10, rot=(0.12 * (1 if i else -1), 0, 0))
+    for j in range(6):
+        a = j / 6 * math.tau
+        cone(f"BCH_Leaf{i}_{j}", (x + math.cos(a) * 0.9, 3.5 + math.sin(a) * 0.5, 3.2), 0.1, 0.0, 1.5, PALM, bch,
+             rot=(math.sin(a) * 0.9, math.cos(a) * 0.9, 0))
+cyl("BCH_UmbPole", (3.4, 1.5, 0.9), 0.03, 1.8, WOOD, bch, verts=8)
+cone("BCH_Umbrella", (3.4, 1.5, 1.9), 1.0, 0.0, 0.5, UMBRELLA, bch)
+keter("BCH_Chair0", bch).location = (-3.4, 1.2, 0)
+keter("BCH_Chair1", bch).location = (4.2, 0.6, 0)
+
+wtr = empty("FightRoom_water")
+box("WTR_Deck", (0, -1, -0.05), (18, 16, 0.1), DECK, wtr, bevel=0)
+box("WTR_Pool", (0, 4.2, 0.02), (9, 5, 0.06), POOLW, wtr, bevel=0)
+box("WTR_PoolEdge", (0, 1.5, 0.08), (9.4, 0.3, 0.16), WHITE, wtr, bevel=0.02)
+# a simple slide
+for i in range(7):
+    box(f"WTR_Slide{i}", (-5.5 + i * 0.1, 4.5 - i * 0.2, 3.2 - i * 0.42), (0.9, 0.9, 0.12), POOLW, wtr, bevel=0.03, rot=(0.5, 0, 0))
+cyl("WTR_SlideLeg", (-5.0, 4.5, 1.6), 0.08, 3.2, METAL, wtr, verts=8)
+for i, (x, y) in enumerate(((-2.5, 3.5), (2.0, 4.5), (0, 2.8))):
+    torus(f"WTR_Float{i}", (x, y, 0.1), 0.4, 0.14, FLOAT, wtr, rot=(math.pi / 2, 0, 0))
+keter("WTR_Chair0", wtr).location = (-3.8, 0.8, 0)
+keter("WTR_Chair1", wtr).location = (4.0, 1.0, 0)
 
 
 
@@ -781,6 +858,26 @@ POSES["perch"] = dict(
     pos=Vector((0, -0.04, 0.6)), rot=rot(("X", 0.32)), scratch=["R"], can=False,
     wrist={"R": (T(SCRATCH["R"]), (-1, -0.3, 0.2)), "L": (W((0.44, -0.52, 0.64)), (1, -0.3, 0.1))},
     ankle={"R": (W((-0.36, -0.52, 0.12)), UP, (-0.4, -1, 0)), "L": (W((0.36, -0.52, 0.12)), UP, (0.4, -1, 0))},
+)
+POSES["fstance"] = dict(
+    pos=Vector((0, 0, 1.0)), rot=rot(("X", 0.08)), scratch=[], can=False,
+    wrist={"R": (W((-0.2, -0.42, 1.4)), (-1, -0.5, 0.2)), "L": (W((0.2, -0.42, 1.4)), (1, -0.5, 0.2))},
+    ankle={"R": (W((-0.26, -0.18, 0.1)), UP, (0, -1, 0.2)), "L": (W((0.26, -0.02, 0.1)), UP, (0, -1, 0.2))},
+)
+POSES["punchR"] = dict(
+    pos=Vector((0, -0.05, 1.0)), rot=rot(("X", 0.05), ("Z", -0.1)), scratch=[], can=False,
+    wrist={"R": (W((-0.06, -0.85, 1.46)), (-1, -0.7, 0)), "L": (W((0.22, -0.3, 1.4)), (1, -0.4, 0.2))},
+    ankle={"R": (W((-0.26, -0.18, 0.1)), UP, (0, -1, 0.2)), "L": (W((0.26, -0.02, 0.1)), UP, (0, -1, 0.2))},
+)
+POSES["punchL"] = dict(
+    pos=Vector((0, -0.05, 1.0)), rot=rot(("X", 0.05), ("Z", 0.1)), scratch=[], can=False,
+    wrist={"R": (W((-0.22, -0.3, 1.4)), (-1, -0.4, 0.2)), "L": (W((0.06, -0.85, 1.46)), (1, -0.7, 0))},
+    ankle={"R": (W((-0.26, -0.02, 0.1)), UP, (0, -1, 0.2)), "L": (W((0.26, -0.18, 0.1)), UP, (0, -1, 0.2))},
+)
+POSES["hurt"] = dict(
+    pos=Vector((0, 0.1, 0.98)), rot=rot(("X", -0.32)), scratch=[], can=False,
+    wrist={"R": (W((-0.2, -0.26, 1.5)), (-1, -0.2, 0.4)), "L": (W((0.2, -0.26, 1.5)), (1, -0.2, 0.4))},
+    ankle={"R": (W((-0.3, -0.05, 0.1)), UP, (0, -1, 0.2)), "L": (W((0.3, -0.12, 0.1)), UP, (0, -1, 0.2))},
 )
 POSES["criss"] = dict(
     pos=P0, rot=rot(), scratch=["R"], can=True,

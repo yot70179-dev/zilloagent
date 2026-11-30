@@ -61,6 +61,11 @@
     background: linear-gradient(180deg, #c58bff, #7a2ae0); color: #fff; font: inherit; font-weight: 900;
     font-size: 19px; padding: 12px 18px; box-shadow: 0 5px 0 #4a1790, 0 8px 16px rgba(0,0,0,.4); }
   #sneakBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #4a1790; }
+  #fightBtn { position: fixed; bottom: calc(128px + env(safe-area-inset-bottom, 0px)); left: 14px; border: 0; border-radius: 18px; cursor: pointer;
+    background: linear-gradient(180deg, #ff8a5c, #e02a2a); color: #fff; font: inherit; font-weight: 900;
+    font-size: 19px; padding: 12px 18px; box-shadow: 0 5px 0 #8a1717, 0 8px 16px rgba(0,0,0,.4); }
+  #fightBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #8a1717; }
+  #fightInfo { font-size: clamp(15px, 4.4vw, 22px); font-weight: 800; letter-spacing: 1px; }
   #watch { position: fixed; top: 28%; left: 0; right: 0; text-align: center; pointer-events: none; padding: 0 12px;
     font-size: clamp(24px, 7.5vw, 48px); font-weight: 900; text-shadow: 0 3px 0 rgba(0,0,0,.4), 0 6px 14px rgba(0,0,0,.6);
     transition: color .15s, transform .15s; }
@@ -69,6 +74,8 @@
   #runOver { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(10,6,4,.6); z-index: 6; padding: 16px; }
   #runOver[hidden], #sneakOver[hidden] { display: none; }
   #sneakOver { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(10,6,4,.6); z-index: 6; padding: 16px; }
+  #fightOver[hidden] { display: none; }
+  #fightOver { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(10,6,4,.6); z-index: 6; padding: 16px; }
   #runCard { background: #2a1d15; border-radius: 22px; padding: 22px 20px; text-align: center; width: min(360px, 100%);
     display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
   #runCard h2 { margin: 0; font-size: 26px; color: #ffd84a; }
@@ -124,6 +131,7 @@
   <div class="bar clicker"><i id="chillFill"></i></div>
   <div id="runInfo" hidden></div>
   <div id="sneakInfo" hidden></div>
+  <div id="fightInfo" hidden></div>
 </div>
 <div id="watch" hidden></div>
 <div id="coins" class="chip">🪙 <span id="coinsN">0</span></div>
@@ -135,6 +143,7 @@
 <button id="shopBtn">🛒 חנות</button>
 <button id="modeBtn">🚓 בריחה</button>
 <button id="sneakBtn">😳 בסתר</button>
+<button id="fightBtn">🥊 מכות</button>
 <div id="runOver" hidden>
   <div id="runCard" role="dialog" aria-label="נתפסת">
     <h2>🚓 נתפסת!</h2>
@@ -149,6 +158,14 @@
     <p id="sneakStats"></p>
     <button id="sneakAgain">לנסות שוב</button>
     <button id="sneakHome" class="alt">חזרה לסלון</button>
+  </div>
+</div>
+<div id="fightOver" hidden>
+  <div id="runCard" role="dialog" aria-label="הפסדת בקרב">
+    <h2>🥊 הפסדת!</h2>
+    <p id="fightStats"></p>
+    <button id="fightAgain">סיבוב חדש</button>
+    <button id="fightHome" class="alt">חזרה לסלון</button>
   </div>
 </div>
 <div id="shop" hidden>
@@ -229,11 +246,12 @@ const MISSIONS = [
   { id: 'm4', name: '🚓 אויב המשטרה', desc: 'ברח 800 מטר בבריחה אחת', stat: 'meters', goal: 800, reward: 600 },
   { id: 'm5', name: '🛒 קניין', desc: 'קנה 4 פריטים בחנות', stat: 'bought', goal: 4, reward: 250 },
   { id: 'm6', name: '🥷 גירבוץ חשאי', desc: 'נקה 3 חדרים במצב בסתר', stat: 'sneakBest', goal: 3, reward: 350 },
+  { id: 'm7', name: '🥊 מלך המכות', desc: 'הפל 30 ערסים במצב מכות', stat: 'fightKos', goal: 30, reward: 500 },
   { id: 'super', name: '🏆 סופר אלוף הגירבוץ', desc: 'השלם את כל המשימות', special: true, reward: 1000 },
 ];
 
 // ---------- state ----------
-const state = { score: 0, coins: 0, best: 0, owned: {}, equip: {}, stats: { scratch: 0, meters: 0, runs: 0, bought: 0, sneakBest: 0 }, claimed: {} };
+const state = { score: 0, coins: 0, best: 0, owned: {}, equip: {}, stats: { scratch: 0, meters: 0, runs: 0, bought: 0, sneakBest: 0, fightKos: 0 }, claimed: {} };
 for (const cat in CATALOG) { state.owned[cat] = [CATALOG[cat].items[0].id]; state.equip[cat] = CATALOG[cat].items[0].id; }
 try {
   const saved = JSON.parse(localStorage.getItem('girbutzSave') || 'null');
@@ -322,7 +340,7 @@ function onLoad(gltf) {
   poses = JSON.parse(nodes.PoseData.userData.poses);
   for (const it of CATALOG.undies.items) if (nodes[`cop_Emblem_${it.id}`]) nodes[`cop_Emblem_${it.id}`].visible = false;
   nodes.cop_Can.visible = false; nodes.cop_Root.visible = false;
-  for (const n in nodes) if (/^(Run_Ground|Run_Building\d|Run_Tree|Run_Coin|Obs_[A-Za-z]+\d?|NPC_[a-z]+_Root|SneakRoom_[a-z]+)$/.test(n)) nodes[n].visible = false;
+  for (const n in nodes) if (/^(Run_Ground|Run_Building\d|Run_Tree|Run_Coin|Obs_[A-Za-z]+\d?|NPC_[a-z0-9]+_Root|SneakRoom_[a-z]+|FightRoom_[a-z]+|KeterChair)$/.test(n)) nodes[n].visible = false;
   scene.add(gltf.scene);
   buildRunWorld();
   ready = true;
@@ -337,7 +355,7 @@ function applyEquip(snap) {
   if (!ready) return;
   const eq = state.equip;
   for (const it of CATALOG.char.items) nodes[`${it.id}_Root`].visible = it.id === eq.char;
-  const home = !run.active && !sneak.active;
+  const home = !run.active && !sneak.active && !fight.active;
   for (const it of CATALOG.couch.items) nodes[`Couch_${it.id}`].visible = home && it.id === eq.couch;
   for (const it of CATALOG.tv.items) if (it.id !== 'none') nodes[`TV_${it.id}`].visible = home && it.id === eq.tv;
   nodes.Room.visible = home && eq.place === 'living';
@@ -352,16 +370,17 @@ function applyEquip(snap) {
     const e = nodes[`${char}_Emblem_${it.id}`];
     if (e) e.visible = it.id === eq.undies;
   }
-  pose = run.active ? poses.run0 : poses[eq.pose];
+  pose = run.active ? poses.run0 : fight.active ? poses.fstance : poses[eq.pose];
   if (sneak.active) nodes.SneakRoom_super && showSneakRoom();
+  if (fight.active) showFightRoom();
   nodes[`${char}_Can`].visible = pose.can;
   const root = nodes[`${char}_Root`];
   if (!run.active) { root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); }
   // the scratching stick hangs on the arm that scratches
   for (const it of CATALOG.stick.items) if (it.id !== 'none') {
     const st = nodes[`Stick_${it.id}`];
-    st.visible = it.id === eq.stick;
-    if (st.visible) nodes[`${char}_Forearm${pose.scratch[0]}`].add(st);
+    st.visible = it.id === eq.stick && !run.active && !fight.active;
+    if (st.visible && pose.scratch[0]) nodes[`${char}_Forearm${pose.scratch[0]}`].add(st);
   }
   if (snap) setPose(char, pose, pose, 0, 1, 0);
   placeTV();
@@ -369,7 +388,7 @@ function applyEquip(snap) {
 
 function placeTV() {
   const id = state.equip.tv;
-  if (!ready || id === 'none' || run.active || sneak.active) { tvLight.intensity = 0; return; }
+  if (!ready || id === 'none' || run.active || sneak.active || fight.active) { tvLight.intensity = 0; return; }
   // stand it in the left foreground, just inside the visible area (on the table edge in the classroom)
   const tv = nodes[`TV_${id}`], wide = camera.aspect > 1.15, onTable = state.equip.place === 'class';
   const z = onTable ? 1.2 : (wide ? 1.4 : 2.25), sc = (id === 'plasma' ? 0.55 : 0.8) * (onTable && !wide ? 0.8 : 1);
@@ -495,6 +514,7 @@ function pop(el) { el.classList.remove('pop'); void el.offsetWidth; el.classList
 function scratch(x, y, auto = false) {
   if (!ready) return;
   if (sneak.active && !auto) { sneakScratch(x, y); return; }
+  if (fight.active && !auto) { fightPunch(x, y); return; }
   const gain = auto ? 1 : ((run.active ? 1 : findItem('pose', state.equip.pose).mult || 1)
     + (findItem('stick', state.equip.stick).bonus || 0) + (findItem('char', state.equip.char).bonus || 0));
   const before = Math.floor(state.score / PER_LEVEL);
@@ -958,6 +978,163 @@ $('sneakAgain').addEventListener('click', startSneak);
 $('sneakHome').addEventListener('click', stopSneak);
 Object.assign(window.game, { sneak, startSneak, stopSneak });
 
+
+// ---------- fight mode: brawl against waves of arsim ----------
+const FIGHT_ROOMS = [
+  { id: 'home', node: 'Room', label: 'הבית', sky: 0x1b1410, line: 'מי מחפש מכות?' },
+  { id: 'beach', node: 'FightRoom_beach', label: 'חוף הים', sky: 0x7ec8ff, line: 'בחוף אף אחד לא מגרבץ עליי!' },
+  { id: 'water', node: 'FightRoom_water', label: 'פארק המים', sky: 0x6ad0ff, line: 'גם בפארק מים — מכות!' },
+];
+const ARS = ['ars1', 'ars2', 'ars3'];
+const TAUNTS = ['מה אתה מסתכל?!', "בוא'נה אחי", 'אתה מחפש?', 'חחח חלאש', 'יאללה ביי', 'אל תזוז'];
+const fight = { active: false, over: false, wave: 1, hp: 5, maxHp: 5, kos: 0, coins: 0, room: 0, enemies: [], punchT: 0, punchLeft: false, hurtT: 0, shake: 0, faceYaw: 0, flashT: 0 };
+const fightWorld = new THREE.Group();
+scene.add(fightWorld);
+let fightRoomNode = null;
+const fv = new THREE.Vector3();
+
+function showFightRoom() {
+  for (const r of FIGHT_ROOMS) if (nodes[r.node]) nodes[r.node].visible = false;
+  nodes.Room.visible = false; nodes.Classroom.visible = false;
+  const r = FIGHT_ROOMS[fight.room % FIGHT_ROOMS.length];
+  fightRoomNode = nodes[r.node]; fightRoomNode.visible = true;
+  scene.background.setHex(r.sky);
+  scene.fog = r.id === 'home' ? null : new THREE.Fog(r.sky, 22, 60);
+}
+function fightInfo() {
+  const r = FIGHT_ROOMS[fight.room % FIGHT_ROOMS.length];
+  $('fightInfo').textContent = `🥊 גל ${fight.wave} · ${r.label} · ${'❤️'.repeat(fight.hp)}${'🖤'.repeat(Math.max(0, fight.maxHp - fight.hp))}`;
+}
+function spawnWave() {
+  const count = Math.min(9, 2 + fight.wave);
+  for (let i = 0; i < count; i++) {
+    const type = ARS[i % ARS.length];
+    const node = nodes[`NPC_${type}_Root`].clone();
+    node.visible = true;
+    const ang = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+    const rad = 3.0 + Math.random() * 1.4;
+    node.position.set(Math.sin(ang) * rad, 0, Math.cos(ang) * rad);
+    node.rotation.y = ang + Math.PI;              // face the player at the centre
+    fightWorld.add(node);
+    fight.enemies.push({ node, ang, rad, state: 'walk', t: 0, hitCd: 0.5 + Math.random() });
+  }
+  fightInfo();
+}
+function startFight() {
+  if (!ready) return;
+  closeShop(); if (run.active) stopRun(); if (sneak.active) stopSneak();
+  Object.assign(fight, { active: true, over: false, wave: 1, hp: 5, kos: 0, coins: 0, room: 0, punchT: 0, hurtT: 0, shake: 0, faceYaw: 0, flashT: 0 });
+  fight.enemies.length = 0;
+  fightWorld.visible = true;
+  showFightRoom(); applyEquip(true); spawnWave();
+  camera.fov = camera.aspect > 1 ? 52 : 66; camera.updateProjectionMatrix();
+  $('fightOver').hidden = true; $('shopBtn').hidden = true; $('modeBtn').hidden = true; $('sneakBtn').hidden = true;
+  $('fightInfo').hidden = false;
+  for (const el of document.querySelectorAll('.clicker')) el.hidden = true;
+  $('fightBtn').textContent = '🛋️ לסלון';
+  const h = $('hint'); h.hidden = false;
+  h.textContent = 'הקש / רווח כדי להרביץ · אל תיתן להם להגיע אליך!';
+  setTimeout(() => { if (fight.active) h.hidden = true; }, 5000);
+  fightInfo(); talk(FIGHT_ROOMS[0].line, 2200);
+}
+function stopFight() {
+  fight.active = false; fight.over = false;
+  for (const e of fight.enemies) fightWorld.remove(e.node);
+  fight.enemies.length = 0; fightWorld.visible = false;
+  if (fightRoomNode) fightRoomNode.visible = false;
+  scene.background.setHex(0x1b1410); scene.fog = null;
+  camera.fov = 40; camera.updateProjectionMatrix();
+  $('fightOver').hidden = true; $('shopBtn').hidden = false; $('modeBtn').hidden = false; $('sneakBtn').hidden = false;
+  $('fightInfo').hidden = true; $('hint').hidden = true;
+  for (const el of document.querySelectorAll('.clicker')) el.hidden = false;
+  $('fightBtn').textContent = '🥊 מכות';
+  applyEquip(true);
+}
+function fightOver() {
+  fight.over = true;
+  tones([220, 160, 110, 80], 'sawtooth', 0.14); if (navigator.vibrate) navigator.vibrate([60, 40, 90]);
+  talk('אוף… קיבלתי מכות', 2600);
+  $('fightStats').textContent = `שרדת ${fight.wave} גלים והפלת ${fight.kos} ערסים, ואספת ${fight.coins} מטבעות — עד שהם גברו עליך.`;
+  setTimeout(() => { if (fight.over) $('fightOver').hidden = false; }, 900);
+}
+function enemyScreenPos(node) {
+  node.getWorldPosition(fv); fv.y += 1.9; fv.project(camera);
+  return [(fv.x * 0.5 + 0.5) * innerWidth, (-fv.y * 0.5 + 0.5) * innerHeight];
+}
+function fightPunch(x, y) {
+  if (fight.over) return;
+  // the nearest still-advancing ars within reach gets knocked down
+  let best = null, bd = 2.1;
+  for (const e of fight.enemies) { if (e.state !== 'walk') continue; if (e.rad < bd) { bd = e.rad; best = e; } }
+  fight.punchT = 0.18; fight.punchLeft = !fight.punchLeft;
+  scratchSound(0.3); pop($('score'));
+  if (best) {
+    best.state = 'ko'; best.t = 0;
+    fight.faceYaw = Math.atan2(best.node.position.x, best.node.position.z);
+    fight.kos++; state.stats.fightKos = (state.stats.fightKos || 0) + 1;
+    fight.coins += 10; state.coins += 10; state.score++; state.stats.scratch++;
+    fight.shake = 0.3;
+    tones([320, 180], 'square', 0.05);
+    pop($('coins'));
+    const [sx, sy] = enemyScreenPos(best.node); floatText(sx, sy, '💥');
+    if (Math.random() < 0.4) { const tnt = TAUNTS[Math.floor(Math.random() * TAUNTS.length)]; floatText(sx, sy - 30, tnt); speak(tnt); }
+    if (navigator.vibrate) navigator.vibrate(15);
+    if (!fight.enemies.some((e) => e.state === 'walk')) nextWave();
+    save(); updateHud();
+  }
+}
+function nextWave() {
+  fight.wave++;
+  state.coins += 30; fight.coins += 30;
+  if (fight.wave % 3 === 1) { fight.room++; showFightRoom(); talk(FIGHT_ROOMS[fight.room % FIGHT_ROOMS.length].line, 2200); }
+  const bn = $('banner'); bn.textContent = `גל ${fight.wave}! +30 🪙`;
+  bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
+  tones([523, 659, 784]);
+  setTimeout(() => { if (fight.active && !fight.over) spawnWave(); }, 700);
+  save(); updateHud();
+}
+function updateFight(dt, t) {
+  const root = nodes[`${char}_Root`];
+  fight.punchT = Math.max(0, fight.punchT - dt);
+  fight.hurtT = Math.max(0, fight.hurtT - dt);
+  fight.shake = Math.max(0, fight.shake - dt * 1.5);
+  if (!fight.over) {
+    const speed = 0.9 + fight.wave * 0.07;
+    for (const e of fight.enemies) {
+      if (e.state === 'walk') {
+        e.hitCd = Math.max(0, e.hitCd - dt);
+        e.rad -= speed * dt;
+        e.node.position.set(Math.sin(e.ang) * e.rad, 0, Math.cos(e.ang) * e.rad);
+        e.node.rotation.y = e.ang + Math.PI;
+        // little bob while walking
+        e.node.position.y = Math.abs(Math.sin(t * 8 + e.ang)) * 0.05;
+        if (e.rad <= 1.15 && e.hitCd <= 0) {
+          e.hitCd = 10; e.rad = 1.9; fight.hp--; fight.hurtT = 0.35; fight.shake = 0.35; fight.faceYaw = Math.atan2(e.node.position.x, e.node.position.z);
+          tones([140, 90], 'sawtooth', 0.08); if (navigator.vibrate) navigator.vibrate(40);
+          fightInfo();
+          if (fight.hp <= 0) { fightOver(); }
+        }
+      } else {
+        e.t += dt;
+        e.node.rotation.x = THREE.MathUtils.lerp(e.node.rotation.x, -1.35, 1 - Math.exp(-dt * 10));
+        e.node.position.y = -Math.min(0.5, e.t * 0.6);
+        if (e.t > 0.9) { fightWorld.remove(e.node); }
+      }
+    }
+    fight.enemies = fight.enemies.filter((e) => !(e.state === 'ko' && e.t > 0.9));
+  }
+  // player pose
+  const pz = fight.hurtT > 0 ? poses.hurt : fight.punchT > 0 ? (fight.punchLeft ? poses.punchL : poses.punchR) : poses.fstance;
+  setPose(char, pz, pz, 0, 1 - Math.exp(-dt * 16), 0);
+  const targetYaw = (fight.punchT > 0 || fight.hurtT > 0) ? fight.faceYaw : 0;
+  root.position.set(0, 0, 0);
+  root.rotation.y = THREE.MathUtils.lerp(root.rotation.y, targetYaw, 1 - Math.exp(-dt * 10));
+}
+$('fightBtn').addEventListener('click', () => (fight.active ? stopFight() : startFight()));
+$('fightAgain').addEventListener('click', startFight);
+$('fightHome').addEventListener('click', stopFight);
+Object.assign(window.game, { fight, startFight, stopFight, fightPunch });
+
 // ---------- eyes: blink + glance ----------
 const eyeState = { blink: 0, nextBlink: 2, look: new THREE.Vector2(), lookT: new THREE.Vector2(), nextLook: 1.5 };
 function eyeNode(part) { return nodes[`${char}_${part}`]; }
@@ -984,14 +1161,14 @@ function frame() {
 
   chill = Math.max(0, chill - dt * 0.12);
   $('chillFill').style.width = `${chill * 100}%`;
-  if (ready && !run.active && !sneak.active && !idleSaid && state.equip.tv === 'none' && lastScratch && performance.now() - lastScratch > 7000) {
+  if (ready && !run.active && !sneak.active && !fight.active && !idleSaid && state.equip.tv === 'none' && lastScratch && performance.now() - lastScratch > 7000) {
     idleSaid = true; talk(IDLE_LINES[Math.floor(Math.random() * IDLE_LINES.length)], 2500);
   }
 
   if (ready) {
     // the TV keeps him scratching on his own
     const tv = findItem('tv', state.equip.tv);
-    if (tv.every && !run.active && !sneak.active) {
+    if (tv.every && !run.active && !sneak.active && !fight.active) {
       autoT += dt;
       if (autoT >= tv.every) { autoT = 0; scratch(innerWidth / 2, innerHeight * 0.55, true); }
       if ((tvT += dt) > 0.1) { tvT = 0; drawTV(t); }
@@ -1002,6 +1179,7 @@ function frame() {
     const k = Math.min(1, scratchT / 0.12);           // scratch intensity 0..1
     const w = Math.sin(t * 42) * k;
     if (run.active) updateRun(dt, t, w);
+    else if (fight.active) updateFight(dt, t);
     else setPose(char, pose, pose, 0, 1 - Math.exp(-dt * 9), w);
     if (sneak.active) updateSneak(dt, t);
     const breathe = 1 + Math.sin(t * 1.6) * 0.018;
@@ -1034,7 +1212,11 @@ function frame() {
   }
 
   const d = camera.userData.dist;
-  if (sneak.active) {
+  if (fight.active) {
+    const wide = camera.aspect > 1, sh = fight.shake;
+    camera.position.set(Math.sin(t * 0.25) * 0.3 + (Math.random() - 0.5) * sh, (wide ? 4.4 : 5.4) + (Math.random() - 0.5) * sh, wide ? 8.4 : 9.8);
+    camera.lookAt(0, 0.7, -1.2);
+  } else if (sneak.active) {
     const wide = camera.aspect > 1;
     camera.position.set(0.5 + Math.sin(t * 0.3) * 0.15, wide ? 2.3 : 2.9, wide ? 5.7 : 7.0);
     camera.lookAt(0, 1.0, -0.7);
