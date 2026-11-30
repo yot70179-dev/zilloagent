@@ -352,7 +352,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '2.2';
+const VERSION = '2.3';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -466,6 +466,10 @@ const MISSIONS = [
   { id: 'm9', name: '🥊 מחסל ערסים', desc: 'הפל 100 ערסים', stat: 'fightKos', goal: 100, reward: 1200 },
   { id: 'm10', name: '🏃 מרתוניסט', desc: 'ברח 2000 מטר בבריחה אחת', stat: 'meters', goal: 2000, reward: 1000 },
   { id: 'm11', name: '🛍️ אספן', desc: 'קנה 15 פריטים', stat: 'bought', goal: 15, reward: 1200 },
+  { id: 'm12', name: '⚡ מהיר ביד', desc: 'גרבץ 300 פעמים', stat: 'scratch', goal: 300, reward: 250 },
+  { id: 'm13', name: '🔥 בלתי נלאה', desc: 'גרבץ 2500 פעמים', stat: 'scratch', goal: 2500, reward: 900 },
+  { id: 'm14', name: '🥷 מלך הבסתר', desc: 'נקה 6 חדרים במצב בסתר', stat: 'sneakBest', goal: 6, reward: 700 },
+  { id: 'm15', name: '🚓 נמלט אגדי', desc: 'ברח 4000 מטר בבריחה אחת', stat: 'meters', goal: 4000, reward: 1500 },
   { id: 'super', name: '🏆 סופר אלוף הגירבוץ', desc: 'השלם את כל המשימות', special: true, reward: 1000 },
 ];
 
@@ -484,7 +488,7 @@ try {
     state.claimed = saved.claimed || {};
   }
 } catch {}
-function save() { try { localStorage.setItem('girbutzSave', JSON.stringify(state)); } catch {} if (typeof saveAccountSoon === 'function') saveAccountSoon(); }
+function save() { try { localStorage.setItem('girbutzSave', JSON.stringify(state)); } catch {} if (typeof saveAccountSoon === 'function') saveAccountSoon(); if (typeof fbSaveSoon === 'function') fbSaveSoon(); }
 function grantAll() {
   state.coins = Math.max(state.coins || 0, 600000);
   for (const cat in CATALOG) for (const it of CATALOG[cat].items) if (!state.owned[cat].includes(it.id)) state.owned[cat].push(it.id);
@@ -1648,7 +1652,7 @@ async function doLogin() {
   if (DB && myId) { try { await DB.doc('data/users/' + myId + '/profile').set({ name: myName }); } catch {} }
   lastSubmitted = -1; submitScore();
   loadAccount();
-  lastSeenAt = 0; heartbeat();
+  lastSeenAt = 0; heartbeat(); if (typeof fbSaveNow === 'function') fbSaveNow();
   const f = afterLogin; afterLogin = null; if (f) f();
 }
 $('loginGo').addEventListener('click', doLogin);
@@ -1866,6 +1870,78 @@ function leaveSave() { saveAccountNow(); heartbeat(); }
 addEventListener('pagehide', leaveSave);
 document.addEventListener('visibilitychange', () => { if (document.hidden) leaveSave(); });
 setInterval(() => { if (DB && myId) { checkRaffle(); heartbeat(); } }, 30000);
+
+// ---------- Firebase backend: works for EVERYONE, even signed out, on the standalone site ----------
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyANL-xMtBYv7XE9y54IRhJXLT0Gpz9vikk",
+  authDomain: "king-girbutz.firebaseapp.com",
+  projectId: "king-girbutz",
+  storageBucket: "king-girbutz.firebasestorage.app",
+  messagingSenderId: "818376445319",
+  appId: "1:818376445319:web:d69f7a07fbeec26c7c5722"
+};
+let FB = null, fbSaveTimer = 0;
+async function initFirebase() {
+  try {
+    const V = '10.12.5';
+    const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+    const { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence } =
+      await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+    const { getFirestore, doc, getDoc, setDoc, collection, query, orderBy, limit, onSnapshot } =
+      await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+    const app = initializeApp(FIREBASE_CONFIG);
+    const auth = getAuth(app);
+    try { await setPersistence(auth, browserLocalPersistence); } catch {}
+    await signInAnonymously(auth);
+    const uid = await new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error('auth timeout')), 12000);
+      onAuthStateChanged(auth, (u) => { if (u) { clearTimeout(t); res(u.uid); } });
+    });
+    const db = getFirestore(app);
+    FB = { db, uid, doc, getDoc, setDoc, collection, query, orderBy, limit, onSnapshot };
+    myId = myId || uid;
+    // load this player's cloud save
+    try {
+      const snap = await getDoc(doc(db, 'players', uid));
+      if (snap.exists()) {
+        const d = snap.data() || {};
+        state.coins = Math.max(state.coins, +d.coins || 0);
+        state.best = Math.max(state.best, +d.best || 0);
+        state.score = Math.max(state.score, +d.score || 0);
+        for (const cat in CATALOG) {
+          for (const id of (d.owned && d.owned[cat]) || []) if (findItem(cat, id) && !state.owned[cat].includes(id)) state.owned[cat].push(id);
+          if (d.equip && state.owned[cat].includes(d.equip[cat])) state.equip[cat] = d.equip[cat];
+        }
+        if (d.stats) for (const k in d.stats) state.stats[k] = Math.max(state.stats[k] || 0, +d.stats[k] || 0);
+        if (d.name && !myName) { myName = String(d.name).slice(0, 16); try { localStorage.setItem('girbutzName', myName); } catch {} setNameChip(); }
+        grantAll(); applyEquip(true); updateHud(); save();
+      }
+    } catch {}
+    // live world leaderboard (feeds the same UI as the Claude version)
+    try {
+      onSnapshot(query(collection(db, 'players'), orderBy('best', 'desc'), limit(30)), (q) => {
+        scoresSnap = q.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
+        if (!$('social').hidden) renderSocial();
+      }, () => {});
+    } catch {}
+    fbSaveNow();                                   // register this player right away
+    if (!myName) needName(() => fbSaveNow());       // everyone picks a name, no sign-in needed
+  } catch (e) { FB = null; }                        // blocked (e.g. Claude CSP) -> fall back to Claude db / local
+}
+function fbSaveNow() {
+  if (!FB) return;
+  try {
+    FB.setDoc(FB.doc(FB.db, 'players', FB.uid), {
+      name: myName || 'שחקן', best: state.best, score: state.score, coins: state.coins,
+      owned: state.owned, equip: state.equip, stats: state.stats, lastSeen: Date.now(),
+    }, { merge: true });
+  } catch {}
+}
+function fbSaveSoon() { if (!FB) return; clearTimeout(fbSaveTimer); fbSaveTimer = setTimeout(fbSaveNow, 2500); }
+addEventListener('pagehide', () => { if (FB) fbSaveNow(); });
+document.addEventListener('visibilitychange', () => { if (FB && document.hidden) fbSaveNow(); });
+setInterval(() => { if (FB) fbSaveNow(); }, 45000);
+initFirebase();
 Object.assign(window.game, { loadAccount, raffleWinner: () => raffleWinner, checkRaffle });
 $('togetherBtn').addEventListener('click', () => (shared.active ? stopTogether() : startTogether()));
 Object.assign(window.game, { shared, startTogether, stopTogether, openSocial });
