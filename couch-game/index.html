@@ -276,7 +276,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 
-const VERSION = '1.4';
+const VERSION = '1.5';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -318,6 +318,7 @@ const CATALOG = {
     { id: 'ice', name: 'קרח', ico: '🧊', price: 600, desc: 'קפוא', main: 0x8ad8ff, band: 0xffffff, metal: 0.2 },
     { id: 'leopard', name: 'מנומר', ico: '🐆', price: 700, desc: 'פראי', main: 0xd8a24a, band: 0x5a3a16 },
     { id: 'checker', name: 'משבצות', ico: '🏁', price: 500, desc: 'שחור־לבן', main: 0x111111, band: 0xf4f4f4 },
+    { id: 'diamond', name: 'יהלום זוכים', ico: '💎', price: -1, desc: 'רק לזוכי ההגרלה היומית!', main: 0x9adcff, band: 0xffffff, metal: 0.6, raffle: true },
   ] },
   stick: { title: 'מקלות גירבוץ', items: [
     { id: 'none', name: 'ביד', ico: '✋', price: 0, desc: 'כמו פעם' },
@@ -402,7 +403,7 @@ try {
     state.claimed = saved.claimed || {};
   }
 } catch {}
-function save() { try { localStorage.setItem('girbutzSave', JSON.stringify(state)); } catch {} }
+function save() { try { localStorage.setItem('girbutzSave', JSON.stringify(state)); } catch {} if (typeof saveAccountSoon === 'function') saveAccountSoon(); }
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -819,6 +820,7 @@ function renderShop() {
     const b = document.createElement('button');
     if (eq) { b.textContent = '✓ בשימוש'; b.className = 'eq'; b.disabled = true; }
     else if (owned) { b.textContent = 'בחר'; b.className = 'own'; b.onclick = () => equip(tab, it.id); }
+    else if (it.raffle) { b.textContent = '🔒 הגרלה בלבד'; b.className = 'poor'; b.onclick = () => tones([180, 140], 'sawtooth', 0.09); }
     else if (state.coins >= it.price) { b.textContent = `קנה · 🪙 ${it.price}`; b.onclick = () => buy(tab, it); }
     else { b.textContent = `🪙 ${it.price}`; b.className = 'poor'; b.onclick = () => tones([180, 140], 'sawtooth', 0.09); }
     el.appendChild(b);
@@ -832,6 +834,7 @@ function equip(cat, id) {
   save(); renderShop();
 }
 function buy(cat, it) {
+  if (it.price < 0 || it.raffle) return;
   if (state.coins < it.price || state.owned[cat].includes(it.id)) return;
   state.coins -= it.price; state.owned[cat].push(it.id); state.stats.bought++;
   tones([660, 880, 1320], 'square', 0.07);
@@ -1431,6 +1434,9 @@ async function initOnline() {
   }
   subscribeScores();
   if (ROOM) ROOM.onPeers(onPeers, () => {});
+  registerPlayer();
+  subscribePlayersAndRaffle();
+  loadAccount();
 }
 
 function subscribeScores() {
@@ -1468,6 +1474,9 @@ async function doLogin() {
   $('login').hidden = true;
   if (DB && myId) { try { await DB.doc('data/users/' + myId + '/profile').set({ name: myName }); } catch {} }
   lastSubmitted = -1; submitScore();
+  registerPlayer();
+  subscribePlayersAndRaffle();
+  loadAccount();
   const f = afterLogin; afterLogin = null; if (f) f();
 }
 $('loginGo').addEventListener('click', doLogin);
@@ -1610,6 +1619,69 @@ async function commentate(kind) {
   } catch {}
 }
 Object.assign(window.game, { commentate });
+
+// ---------- per-account save + daily raffle (registered users) ----------
+let playersSnap = [], accountLoaded = false, saveAcctTimer = 0, raffleToday = null, raffleGranted = false, raffleSub = false;
+const RAFFLE_HOUR = 14, RAFFLE_SKIN = 'diamond';
+function localDateKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function hashStr(x) { let h = 2166136261; for (let i = 0; i < x.length; i++) { h ^= x.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+async function loadAccount() {
+  if (!DB || !myId) return;
+  try {
+    const snap = await DB.doc('data/users/' + myId + '/save').get();
+    if (snap.exists) {
+      const d = snap.data() || {};
+      state.score = Math.max(state.score, +d.score || 0);
+      state.coins = Math.max(state.coins, +d.coins || 0);
+      state.best = Math.max(state.best, +d.best || 0);
+      for (const cat in CATALOG) {
+        for (const id of (d.owned && d.owned[cat]) || []) if (findItem(cat, id) && !state.owned[cat].includes(id)) state.owned[cat].push(id);
+        if (d.equip && state.owned[cat].includes(d.equip[cat])) state.equip[cat] = d.equip[cat];
+      }
+      if (d.stats) for (const k in d.stats) state.stats[k] = Math.max(state.stats[k] || 0, +d.stats[k] || 0);
+      if (d.claimed) state.claimed = Object.assign({}, d.claimed, state.claimed);
+      applyEquip(true); updateHud();
+    }
+    accountLoaded = true;
+    saveAccountNow();
+  } catch {}
+}
+function saveAccountNow() {
+  if (!DB || !myId || !myName) return;
+  try { DB.doc('data/users/' + myId + '/save').set({ score: state.score, coins: state.coins, best: state.best, owned: state.owned, equip: state.equip, stats: state.stats, claimed: state.claimed, ts: Date.now() }); } catch {}
+}
+function saveAccountSoon() { if (!DB || !myId || !myName) return; clearTimeout(saveAcctTimer); saveAcctTimer = setTimeout(saveAccountNow, 2500); }
+function registerPlayer() { if (!DB || !myId || !myName) return; try { DB.doc('players/' + myId).set({ name: myName, ts: Date.now() }); } catch {} }
+function subscribePlayersAndRaffle() {
+  if (!DB || raffleSub) return; raffleSub = true;
+  try { DB.collection('players').limit(500).onSnapshot((q) => { playersSnap = q.docs.map((d) => ({ id: d.id, ...(d.data() || {}) })); }, () => {}); } catch {}
+  try { DB.doc('raffle/' + localDateKey()).onSnapshot((snp) => { raffleToday = snp.exists ? snp.data() : null; onRaffle(); }, () => {}); } catch {}
+}
+function computeWinner() { if (!playersSnap.length) return null; const srt = [...playersSnap].sort((a, b) => (a.id < b.id ? -1 : 1)); return srt[hashStr('raffle' + localDateKey()) % srt.length]; }
+async function maybeDrawRaffle() {
+  if (!DB || !myId || raffleToday || new Date().getHours() < RAFFLE_HOUR) return;
+  const w = computeWinner(); if (!w) return;
+  const ref = DB.doc('raffle/' + localDateKey());
+  try {
+    const lease = await ref.acquire({ holder: myId, ttlMs: 15000 });
+    if (!lease.acquired) return;
+    const cur = await ref.get();
+    if (!cur.exists) await ref.set({ winnerId: w.id, winnerName: w.name || 'מישהו', n: playersSnap.length, ts: Date.now() });
+  } catch {}
+}
+function onRaffle() {
+  if (!raffleToday) return;
+  if (raffleToday.winnerId === myId && !raffleGranted && !state.owned.undies.includes(RAFFLE_SKIN)) {
+    raffleGranted = true;
+    state.owned.undies.push(RAFFLE_SKIN); state.equip.undies = RAFFLE_SKIN;
+    applyEquip(true); save(); saveAccountNow(); updateHud();
+    const bn = $('banner'); bn.textContent = '💎 זכית בהגרלה היומית! סקין יהלום!';
+    bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
+    tones([659, 880, 1046, 1319]); burst(); talk('זכית בהגרלה! קיבלת את סקין היהלום הבלעדי!', 3200);
+  }
+}
+setInterval(() => { if (DB && myId) maybeDrawRaffle(); }, 30000);
+Object.assign(window.game, { loadAccount, raffle: () => raffleToday, players: () => playersSnap, maybeDrawRaffle });
 $('togetherBtn').addEventListener('click', () => (shared.active ? stopTogether() : startTogether()));
 Object.assign(window.game, { shared, startTogether, stopTogether, openSocial });
 
