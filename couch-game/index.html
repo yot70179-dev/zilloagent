@@ -264,6 +264,10 @@ const CATALOG = {
     { id: 'tzachi', name: 'צחי השרירן', ico: '💪', price: 500, desc: 'גם שרירים צריכים מנוחה' },
     { id: 'alien', name: 'חייזר', ico: '👽', price: 800, desc: 'בא מרחוק בשביל הספה' },
     { id: 'lihu', name: 'ליהו 💥', ico: '😎', price: 900, desc: 'הכי חזק: ‎+2 לכל גירבוץ', bonus: 2 },
+    { id: 'baby', name: 'תינוק', ico: '👶', price: 600, desc: 'עם מוצץ', scale: 0.72 },
+    { id: 'chef', name: 'השף', ico: '🧑‍🍳', price: 400, desc: 'מהמטבח לספה' },
+    { id: 'king', name: 'המלך', ico: '👑', price: 1200, desc: 'כתר, זקן ושרשרת', bonus: 1 },
+    { id: 'pm', name: 'ראש הממשלה', ico: '🎩', price: 1500, desc: 'סרט וגביע (דמות מומצאת)', bonus: 1 },
   ] },
   undies: { title: 'תחתונים', items: [
     { id: 'hero', name: 'גיבור־על', ico: '🦸', price: 0, desc: 'כחול־אדום עם סמל', main: 0x0d38bf, band: 0xd10d0f },
@@ -442,6 +446,7 @@ function applyEquip(snap) {
   if (fight.active) showFightRoom();
   nodes[`${char}_Can`].visible = pose.can;
   const root = nodes[`${char}_Root`];
+  root.scale.setScalar(findItem('char', eq.char).scale || 1);
   if (!run.active) { root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); }
   // the scratching stick hangs on the arm that scratches
   for (const it of CATALOG.stick.items) if (it.id !== 'none') {
@@ -614,17 +619,29 @@ function scratch(x, y, auto = false) {
 let down = null;
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  if (fight.active) { down = { x: e.clientX, y: e.clientY, px: fight.px, pz: fight.pz, moved: false }; return; }
   if (!run.active) return scratch(e.clientX, e.clientY);
   down = { x: e.clientX, y: e.clientY };
 });
-canvas.addEventListener('pointermove', (e) => {          // swipe: change lane, jump, slide
-  if (!down || !run.active) return;
+canvas.addEventListener('pointermove', (e) => {
+  if (!down) return;
   const dx = e.clientX - down.x, dy = e.clientY - down.y;
+  if (fight.active) {                                    // drag to walk around
+    if (Math.hypot(dx, dy) > 12) down.moved = true;
+    fight.px = Math.max(-3.4, Math.min(3.4, down.px + dx * 0.013));
+    fight.pz = Math.max(-3.0, Math.min(3.2, down.pz + dy * 0.013));
+    return;
+  }
+  if (!run.active) return;                               // run: swipe for lane / jump / slide
   if (Math.max(Math.abs(dx), Math.abs(dy)) < 28) return;
   down = null;
   if (Math.abs(dx) > Math.abs(dy)) runMove(dx > 0 ? 1 : -1); else if (dy < 0) runJump(); else runSlide();
 });
-canvas.addEventListener('pointerup', (e) => { if (down && run.active) scratch(e.clientX, e.clientY); down = null; });
+canvas.addEventListener('pointerup', (e) => {
+  if (down && fight.active && !down.moved) fightPunch(e.clientX, e.clientY);
+  else if (down && run.active) scratch(e.clientX, e.clientY);
+  down = null;
+});
 addEventListener('keydown', (e) => {
   if (!$('shop').hidden) { if (e.code === 'Escape') closeShop(); return; }
   if (run.active && !e.repeat) {
@@ -633,8 +650,20 @@ addEventListener('keydown', (e) => {
     if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); return runJump(); }
     if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); return runSlide(); }
   }
+  if (fight.active) {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') { fkeys.add('l'); e.preventDefault(); }
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') { fkeys.add('r'); e.preventDefault(); }
+    else if (e.code === 'ArrowUp' || e.code === 'KeyW') { fkeys.add('u'); e.preventDefault(); }
+    else if (e.code === 'ArrowDown' || e.code === 'KeyS') { fkeys.add('d'); e.preventDefault(); }
+  }
   if (e.repeat) return;
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); scratch(); }
+});
+addEventListener('keyup', (e) => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') fkeys.delete('l');
+  else if (e.code === 'ArrowRight' || e.code === 'KeyD') fkeys.delete('r');
+  else if (e.code === 'ArrowUp' || e.code === 'KeyW') fkeys.delete('u');
+  else if (e.code === 'ArrowDown' || e.code === 'KeyS') fkeys.delete('d');
 });
 $('mute').addEventListener('click', (e) => { muted = !muted; e.currentTarget.textContent = muted ? '🔇' : '🔊'; e.currentTarget.blur(); });
 
@@ -1062,6 +1091,9 @@ const fightWorld = new THREE.Group();
 scene.add(fightWorld);
 let fightRoomNode = null;
 const fv = new THREE.Vector3();
+const fkeys = new Set();
+const fplayer = new THREE.Vector3();
+const dvec = new THREE.Vector3();
 
 function showFightRoom() {
   for (const r of FIGHT_ROOMS) if (nodes[r.node]) nodes[r.node].visible = false;
@@ -1082,18 +1114,19 @@ function spawnWave() {
     const node = nodes[`NPC_${type}_Root`].clone();
     node.visible = true;
     const ang = (i / count) * Math.PI * 2 + Math.random() * 0.4;
-    const rad = 3.0 + Math.random() * 1.4;
-    node.position.set(Math.sin(ang) * rad, 0, Math.cos(ang) * rad);
-    node.rotation.y = ang + Math.PI;              // face the player at the centre
+    const rad = 3.2 + Math.random() * 1.6;
+    const pos = new THREE.Vector3(fight.px + Math.sin(ang) * rad, 0, fight.pz + Math.cos(ang) * rad);
+    node.position.copy(pos);
     fightWorld.add(node);
-    fight.enemies.push({ node, ang, rad, state: 'walk', t: 0, hitCd: 0.5 + Math.random() });
+    fight.enemies.push({ node, pos, state: 'walk', t: 0, hitCd: 0.5 + Math.random() });
   }
   fightInfo();
 }
 function startFight() {
   if (!ready) return;
   closeShop(); if (run.active) stopRun(); if (sneak.active) stopSneak(); if (shared.active) stopTogether();
-  Object.assign(fight, { active: true, over: false, wave: 1, hp: 5, kos: 0, coins: 0, room: 0, punchT: 0, hurtT: 0, shake: 0, faceYaw: 0, flashT: 0 });
+  Object.assign(fight, { active: true, over: false, wave: 1, hp: 5, kos: 0, coins: 0, room: 0, punchT: 0, hurtT: 0, shake: 0, faceYaw: 0, flashT: 0, px: 0, pz: 0, moving: 0, moveYaw: 0 });
+  fkeys.clear();
   fight.enemies.length = 0;
   fightWorld.visible = true;
   showFightRoom(); applyEquip(true); spawnWave();
@@ -1103,12 +1136,12 @@ function startFight() {
   for (const el of document.querySelectorAll('.clicker')) el.hidden = true;
   $('fightBtn').textContent = '🛋️ לסלון';
   const h = $('hint'); h.hidden = false;
-  h.textContent = 'הקש / רווח כדי להרביץ · אל תיתן להם להגיע אליך!';
+  h.textContent = matchMedia('(pointer: coarse)').matches ? 'גרור כדי לזוז · הקש כדי להרביץ' : 'חצים / WASD כדי לזוז · רווח / הקשה להרביץ';
   setTimeout(() => { if (fight.active) h.hidden = true; }, 5000);
   fightInfo(); talk(FIGHT_ROOMS[0].line, 2200);
 }
 function stopFight() {
-  fight.active = false; fight.over = false;
+  fight.active = false; fight.over = false; fkeys.clear();
   for (const e of fight.enemies) fightWorld.remove(e.node);
   fight.enemies.length = 0; fightWorld.visible = false;
   if (fightRoomNode) fightRoomNode.visible = false;
@@ -1134,13 +1167,14 @@ function enemyScreenPos(node) {
 function fightPunch(x, y) {
   if (fight.over) return;
   // the nearest still-advancing ars within reach gets knocked down
-  let best = null, bd = 2.1;
-  for (const e of fight.enemies) { if (e.state !== 'walk') continue; if (e.rad < bd) { bd = e.rad; best = e; } }
+  fplayer.set(fight.px, 0, fight.pz);
+  let best = null, bd = 2.3;
+  for (const e of fight.enemies) { if (e.state !== 'walk') continue; const d = e.pos.distanceTo(fplayer); if (d < bd) { bd = d; best = e; } }
   fight.punchT = 0.18; fight.punchLeft = !fight.punchLeft;
   scratchSound(0.3); pop($('score'));
   if (best) {
     best.state = 'ko'; best.t = 0;
-    fight.faceYaw = Math.atan2(best.node.position.x, best.node.position.z);
+    fight.faceYaw = Math.atan2(best.pos.x - fight.px, best.pos.z - fight.pz);
     fight.kos++; state.stats.fightKos = (state.stats.fightKos || 0) + 1;
     fight.coins += 10; state.coins += 10; state.score++; state.stats.scratch++;
     fight.shake = 0.3;
@@ -1168,36 +1202,47 @@ function updateFight(dt, t) {
   fight.punchT = Math.max(0, fight.punchT - dt);
   fight.hurtT = Math.max(0, fight.hurtT - dt);
   fight.shake = Math.max(0, fight.shake - dt * 1.5);
+  // move the player around the arena
+  let mx = 0, mz = 0;
+  if (fkeys.has('l')) mx -= 1; if (fkeys.has('r')) mx += 1;
+  if (fkeys.has('u')) mz -= 1; if (fkeys.has('d')) mz += 1;
+  if (!fight.over && (mx || mz)) {
+    const L = Math.hypot(mx, mz) || 1, sp = 4.2 * dt;
+    fight.px = Math.max(-3.4, Math.min(3.4, fight.px + mx / L * sp));
+    fight.pz = Math.max(-3.0, Math.min(3.2, fight.pz + mz / L * sp));
+    fight.moveYaw = Math.atan2(mx, mz); fight.moving = 0.2;
+  }
+  fight.moving = Math.max(0, fight.moving - dt);
+  fplayer.set(fight.px, 0, fight.pz);
   if (!fight.over) {
     const speed = 0.9 + fight.wave * 0.07;
     for (const e of fight.enemies) {
       if (e.state === 'walk') {
         e.hitCd = Math.max(0, e.hitCd - dt);
-        e.rad -= speed * dt;
-        e.node.position.set(Math.sin(e.ang) * e.rad, 0, Math.cos(e.ang) * e.rad);
-        e.node.rotation.y = e.ang + Math.PI;
-        // little bob while walking
-        e.node.position.y = Math.abs(Math.sin(t * 8 + e.ang)) * 0.05;
-        if (e.rad <= 1.15 && e.hitCd <= 0) {
-          e.hitCd = 10; e.rad = 1.9; fight.hp--; fight.hurtT = 0.35; fight.shake = 0.35; fight.faceYaw = Math.atan2(e.node.position.x, e.node.position.z);
+        dvec.subVectors(fplayer, e.pos); const dist = dvec.length();
+        const dx = dist > 0 ? dvec.x / dist : 0, dz = dist > 0 ? dvec.z / dist : 0;
+        e.pos.x += dx * speed * dt; e.pos.z += dz * speed * dt;
+        e.node.position.set(e.pos.x, Math.abs(Math.sin(t * 8 + e.pos.x)) * 0.05, e.pos.z);
+        e.node.rotation.y = Math.atan2(fight.px - e.pos.x, fight.pz - e.pos.z);
+        if (dist <= 1.1 && e.hitCd <= 0) {
+          e.hitCd = 10; e.pos.x -= dx * 1.6; e.pos.z -= dz * 1.6;
+          fight.hp--; fight.hurtT = 0.35; fight.shake = 0.35; fight.faceYaw = Math.atan2(e.pos.x - fight.px, e.pos.z - fight.pz);
           tones([140, 90], 'sawtooth', 0.08); if (navigator.vibrate) navigator.vibrate(40);
-          fightInfo();
-          if (fight.hp <= 0) { fightOver(); }
+          fightInfo(); if (fight.hp <= 0) fightOver();
         }
       } else {
         e.t += dt;
         e.node.rotation.x = THREE.MathUtils.lerp(e.node.rotation.x, -1.35, 1 - Math.exp(-dt * 10));
         e.node.position.y = -Math.min(0.5, e.t * 0.6);
-        if (e.t > 0.9) { fightWorld.remove(e.node); }
+        if (e.t > 0.9) fightWorld.remove(e.node);
       }
     }
     fight.enemies = fight.enemies.filter((e) => !(e.state === 'ko' && e.t > 0.9));
   }
-  // player pose
   const pz = fight.hurtT > 0 ? poses.hurt : fight.punchT > 0 ? (fight.punchLeft ? poses.punchL : poses.punchR) : poses.fstance;
   setPose(char, pz, pz, 0, 1 - Math.exp(-dt * 16), 0);
-  const targetYaw = (fight.punchT > 0 || fight.hurtT > 0) ? fight.faceYaw : 0;
-  root.position.set(0, 0, 0);
+  const targetYaw = (fight.punchT > 0 || fight.hurtT > 0) ? fight.faceYaw : (fight.moving > 0 ? fight.moveYaw : 0);
+  root.position.set(fight.px, 0, fight.pz);
   root.rotation.y = THREE.MathUtils.lerp(root.rotation.y, targetYaw, 1 - Math.exp(-dt * 10));
 }
 $('fightBtn').addEventListener('click', () => (fight.active ? stopFight() : startFight()));
@@ -1473,8 +1518,8 @@ function frame() {
   const d = camera.userData.dist;
   if (fight.active) {
     const wide = camera.aspect > 1, sh = fight.shake;
-    camera.position.set(Math.sin(t * 0.25) * 0.3 + (Math.random() - 0.5) * sh, (wide ? 4.4 : 5.4) + (Math.random() - 0.5) * sh, wide ? 8.4 : 9.8);
-    camera.lookAt(0, 0.7, -1.2);
+    camera.position.set(fight.px + (Math.random() - 0.5) * sh, (wide ? 4.4 : 5.4) + (Math.random() - 0.5) * sh, fight.pz + (wide ? 8.4 : 9.8));
+    camera.lookAt(fight.px, 0.7, fight.pz - 1.2);
   } else if (sneak.active) {
     const wide = camera.aspect > 1;
     camera.position.set(0.5 + Math.sin(t * 0.3) * 0.15, wide ? 2.3 : 2.9, wide ? 5.7 : 7.0);

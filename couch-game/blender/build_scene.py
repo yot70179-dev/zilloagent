@@ -331,7 +331,8 @@ HEAD_C = Vector((0, 0.14, 1.52))
 
 def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="balding", mustache=False,
                     beard=False, glasses=False, chain=False, alien=False, socks=True, pecs=False,
-                    leg=None, foot=None, hat=False, shades=False):
+                    leg=None, foot=None, hat=False, shades=False, pacifier=False, crown=False,
+                    sash=False, medal=False):
     n = lambda s: f"{cid}_{s}"
     SKIN = mat(n("Skin"), skin, 0.6)
     SHIRT = mat(n("Shirt"), shirt, 0.9) if shirt else SKIN
@@ -417,6 +418,11 @@ def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="b
     if shirt:
         limb(n("StrapR"), (-0.13, 0.03, 1.2), (-0.15, 0.16, 1.31), 0.035, SHIRT, torso)
         limb(n("StrapL"), (0.13, 0.03, 1.2), (0.15, 0.16, 1.31), 0.035, SHIRT, torso)
+    if sash:
+        box(n("Sash"), (0, -0.05, 1.05), (0.09, 0.26, 0.5), mat(n("Sash"), (0.1, 0.25, 0.75), 0.6), torso, bevel=0.01, rot=(0, 0, 0.5))
+    if medal:
+        torus(n("MedalRibbon"), (0.12, -0.12, 1.18), 0.04, 0.012, RED, torso, rot=(0.4, 0, 0))
+        sphere(n("Medal"), (0.12, -0.16, 1.1), (0.045, 0.02, 0.05), GOLD, torso)
     sphere(n("Shoulders"), (0, 0.17, 1.22), (0.31, 0.15, 0.12), SKIN, torso)
     cyl(n("Neck"), (0, 0.17, 1.34), 0.07, 0.14, SKIN, torso)
     if chain:
@@ -461,8 +467,23 @@ def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="b
         limb(n("GlassBridge"), hc + Vector((-0.02, -0.178, 0.035)), hc + Vector((0.02, -0.178, 0.035)), 0.005, BLACK, head)
     if not alien:
         sphere(n("Nose"), hc + Vector((0, -0.18, -0.02)), (0.035, 0.04, 0.04), SKIN, head)
+    if pacifier:
+        torus(n("PaciRing"), hc + Vector((0, -0.2, -0.1)), 0.03, 0.008, mat(n("Paci"), (1.0, 0.6, 0.75), 0.4), head, rot=(math.pi / 2, 0, 0))
+        sphere(n("PaciTeat"), hc + Vector((0, -0.165, -0.1)), 0.022, mat(n("Teat"), (1.0, 0.85, 0.7), 0.5), head)
+    if crown:
+        cyl(n("CrownBand"), hc + Vector((0, 0.02, 0.17)), 0.15, 0.06, GOLD, head, verts=16)
+        for i in range(6):
+            a = i / 6 * math.tau
+            cone(n(f"CrownPt{i}"), hc + Vector((math.cos(a) * 0.14, math.sin(a) * 0.14, 0.23)), 0.03, 0.0, 0.08, GOLD, head)
+        sphere(n("CrownJewel"), hc + Vector((0, -0.14, 0.2)), 0.025, RED, head)
     if hair_style == "balding":
         sphere(n("HairBack"), hc + Vector((0, 0.1, 0.0)), (0.15, 0.1, 0.13), HAIR, head)
+    elif hair_style == "tuft":
+        sphere(n("Tuft"), hc + Vector((0, 0.0, 0.18)), 0.04, HAIR, head)
+    elif hair_style == "combover":
+        sphere(n("HairBack"), hc + Vector((0, 0.11, 0.0)), (0.14, 0.09, 0.1), HAIR, head)
+        for i in range(5):
+            box(n(f"Comb{i}"), hc + Vector((-0.08 + i * 0.04, -0.02, 0.165)), (0.02, 0.18, 0.012), HAIR, head, bevel=0.004)
     elif hair_style == "buzz":
         sphere(n("HairCap"), hc + Vector((0, 0.035, 0.045)), (0.17, 0.165, 0.16), HAIR, head)
     elif hair_style == "curly":
@@ -512,6 +533,14 @@ CHARS = {
                            leg=(0.06, 0.08, 0.25), foot=(0.03, 0.03, 0.03)),
     "alien": build_character("alien", (0.35, 0.8, 0.35), None, (0.2, 0.6, 0.2),
                              belly=0.85, hair_style="none", alien=True, socks=False),
+    "baby": build_character("baby", (0.98, 0.82, 0.74), (0.6, 0.85, 0.95), (0.25, 0.16, 0.1),
+                            belly=1.15, arm=0.85, hair_style="tuft", pacifier=True),
+    "king": build_character("king", (0.8, 0.58, 0.44), (0.5, 0.1, 0.55), (0.2, 0.15, 0.1),
+                            belly=1.05, hair_style="balding", beard=True, crown=True, chain=True),
+    "pm": build_character("pm", (0.82, 0.6, 0.46), (0.93, 0.93, 0.95), (0.35, 0.35, 0.37),
+                          belly=1.0, hair_style="combover", mustache=False, sash=True, medal=True, glasses=True),
+    "chef": build_character("chef", (0.78, 0.56, 0.42), (0.97, 0.97, 0.97), (0.1, 0.08, 0.06),
+                            belly=1.1, hair_style="balding", mustache=True, ),
 }
 
 
