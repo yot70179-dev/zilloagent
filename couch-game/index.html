@@ -120,6 +120,11 @@
   #runCard button { border: 0; border-radius: 14px; padding: 12px; font: inherit; font-weight: 900; font-size: 18px; cursor: pointer;
     background: #ffd84a; color: #3a1c00; }
   #runCard button.alt { background: rgba(255,255,255,.14); color: #fff; }
+  #commentary { position: fixed; top: calc(108px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%) translateY(-6px); max-width: min(560px, 90vw);
+    background: linear-gradient(180deg, #2b2440, #141022); color: #fff; border: 2px solid #8a7bff; border-radius: 16px;
+    padding: 9px 16px; font-weight: 700; font-size: clamp(14px, 3.8vw, 18px); text-align: center; pointer-events: none;
+    box-shadow: 0 6px 18px rgba(0,0,0,.45); opacity: 0; transition: opacity .25s, transform .25s; z-index: 4; }
+  #commentary.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #1b1410; font-size: 22px; font-weight: 700; z-index: 9; }
 
   /* shop */
@@ -178,6 +183,7 @@
 <button id="mute" class="chip" aria-label="השתקה">🔊</button>
 <div id="bubble"></div>
 <div id="banner"></div>
+<div id="commentary"></div>
 <div id="hint">לחצו / הקישו על רווח כדי לגרבץ</div>
 <div id="best"></div>
 <button id="shopBtn">🛒 חנות</button>
@@ -604,6 +610,7 @@ function scratch(x, y, auto = false) {
     const bn = $('banner'); bn.textContent = `+${levels * COINS_PER_LEVEL} 🪙 ${rankName()}!`;
     bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
     pop($('coins')); burst(); tones([392, 523, 659, 784]); talk('אהההההה… 😌', 2400); groan();
+    commentate(state.best >= 1000 ? 'milestone' : 'levelup');
   } else if (!auto && !run.active && !sneak.active && performance.now() - lastVoice > 4000 && Math.random() < 0.3) {
     lastVoice = performance.now();
     talk(LINES[Math.floor(Math.random() * LINES.length)]); groan();
@@ -1040,6 +1047,7 @@ function sneakCaught() {
   $('watch').textContent = '🚨 נתפסת!'; $('watch').className = 'danger';
   $('sneakStats').textContent = `ניקית ${sneak.cleared} חדרים והגעת לחדר ${sneak.stage}, ואספת ${sneak.coins} מטבעות — עד שתפסו אותך מגרבץ.`;
   setTimeout(() => { if (sneak.over) $('sneakOver').hidden = false; }, 900);
+  commentate('caught');
 }
 function sneakScratch(x, y) {
   if (sneak.over) return;
@@ -1159,6 +1167,7 @@ function fightOver() {
   talk('אוף… קיבלתי מכות', 2600);
   $('fightStats').textContent = `שרדת ${fight.wave} גלים והפלת ${fight.kos} ערסים, ואספת ${fight.coins} מטבעות — עד שהם גברו עליך.`;
   setTimeout(() => { if (fight.over) $('fightOver').hidden = false; }, 900);
+  commentate('fightlose');
 }
 function enemyScreenPos(node) {
   node.getWorldPosition(fv); fv.y += 1.9; fv.project(camera);
@@ -1195,6 +1204,7 @@ function nextWave() {
   bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
   tones([523, 659, 784]);
   setTimeout(() => { if (fight.active && !fight.over) spawnWave(); }, 700);
+  if (fight.wave % 3 === 0) commentate('wave');
   save(); updateHud();
 }
 function updateFight(dt, t) {
@@ -1252,7 +1262,8 @@ Object.assign(window.game, { fight, startFight, stopFight, fightPunch });
 
 
 // ---------- online: username, world leaderboard, friends, shared room ----------
-let DB = null, USER = null, ROOM = null, myId = null, myName = '';
+let DB = null, USER = null, ROOM = null, SAMPLE = null, myId = null, myName = '';
+let lastComment = 0, commentTimer = 0;
 let scoresSnap = [], lastSubmitted = -1, submitTimer = 0, scoresUnsub = null, socTab = 'world';
 const shared = { active: false, peers: new Map(), myPulse: 0, presT: 0 };
 const sharedWorld = new THREE.Group();
@@ -1270,6 +1281,7 @@ async function initOnline() {
   try { USER = await claude.use('user'); } catch { USER = null; }
   try { DB = await claude.use('db'); } catch { DB = null; }
   try { ROOM = await claude.use('room'); } catch { ROOM = null; }
+  try { SAMPLE = await claude.use('sample'); } catch { SAMPLE = null; }
   if (USER) { try { myId = await USER.id(); } catch {} }
   if (DB && myId) {
     try {
@@ -1435,6 +1447,30 @@ function updateTogether(dt, t) {
     } else o.lab.style.display = 'none';
   }
 }
+const COMMENT_CTX = {
+  levelup: 'השחקן בדיוק עלה רמה בגירבוץ וקיבל מלא מטבעות.',
+  caught: 'תפסו את השחקן מגרבץ כשאנשים הסתכלו עליו.',
+  fightlose: 'השחקן הפסיד בקרב מכות מול חבורת ערסים.',
+  wave: 'השחקן ניצח עוד גל של ערסים בקרב מכות.',
+  stage: 'השחקן ברח עוד שלב ממשטרת הגירבוצים.',
+  milestone: 'השחקן הגיע לשיא גירבוצים ענק.',
+};
+function showComment(line) {
+  const el = $('commentary'); el.textContent = '🎙️ ' + line; el.classList.add('show');
+  clearTimeout(commentTimer); commentTimer = setTimeout(() => el.classList.remove('show'), 5200);
+}
+async function commentate(kind) {
+  if (!SAMPLE || performance.now() - lastComment < 12000) return;
+  lastComment = performance.now();
+  try {
+    const prompt = 'אתה פרשן ספורט מצחיק בעברית למשחק טיפשי שבו דמות יושבת על הספה ומגרבצת (מתגרדת). '
+      + (COMMENT_CTX[kind] || 'משהו קרה במשחק.') + ' כתוב משפט פרשנות אחד קצר, מצחיק, בעברית בלבד, בלי מרכאות ובלי אימוג\'י.';
+    const res = await SAMPLE(prompt, { modelTier: 'quick', cache: false });
+    const line = String((res && res.text) || '').trim().split('\n')[0].replace(/^["\u201c]|["\u201d]$/g, '').slice(0, 90);
+    if (line) { showComment(line); speak(line); }
+  } catch {}
+}
+Object.assign(window.game, { commentate });
 $('togetherBtn').addEventListener('click', () => (shared.active ? stopTogether() : startTogether()));
 Object.assign(window.game, { shared, startTogether, stopTogether, openSocial });
 
@@ -1493,6 +1529,12 @@ function frame() {
     head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, -chill * 0.3 + Math.sin(t * 0.8) * 0.03, 0.08);
     head.rotation.z = Math.sin(t * 0.55) * 0.05 + w * 0.015;
     lamp.intensity = 3 + Math.sin(t * 9) * 0.06;
+    if (!run.active && !fight.active) {                 // toes tapping / feet wiggle
+      for (const sfx of ['R', 'L']) {
+        const f = nodes[`${char}_Foot${sfx}`];
+        if (f) { if (f.userData.brx === undefined) f.userData.brx = f.rotation.x; f.rotation.x = f.userData.brx + Math.sin(t * 3.2 + (sfx === 'L' ? 1.3 : 0)) * 0.16; }
+      }
+    }
 
     // speech bubble follows the head
     head.getWorldPosition(vTmp); vTmp.y += 0.42; vTmp.project(camera);
