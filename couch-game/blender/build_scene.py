@@ -344,7 +344,7 @@ def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="b
                     leg=None, foot=None, hat=False, shades=False, pacifier=False, crown=False,
                     sash=False, medal=False, clown=False, robot=False, ninja=False):
     n = lambda s: f"{cid}_{s}"
-    SKIN = mat(n("Skin"), skin, 0.4, 0.75) if robot else mat(n("Skin"), skin, 0.6)
+    SKIN = mat(n("Skin"), skin, 0.4, 0.75) if robot else mat(n("Skin"), skin, 0.48)
     SHIRT = mat(n("Shirt"), shirt, 0.9) if shirt else SKIN
     HAIR = mat(n("Hair"), hair, 0.9)
     LEGM = mat(n("Leg"), leg, 0.8) if leg else SKIN          # trousers (the cop) or bare legs
@@ -358,10 +358,13 @@ def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="b
     for side, sx in (("R", -1), ("L", 1)):
         s = empty(n(f"Thigh{side}"), parent=root)
         limb(n(f"Thigh{side}M"), (0, 0, 0), (0, 0, L_THIGH), 0.105, LEGM, s)
+        sphere(n(f"HipCap{side}"), (0, 0, 0), 0.112, LEGM, s)          # smooth hip joint
+        sphere(n(f"KneeTop{side}"), (0, 0, L_THIGH), 0.098, LEGM, s)   # smooth knee (thigh end)
         segs[f"Thigh{side}"] = s
 
         s = empty(n(f"Shin{side}"), parent=root)
         limb(n(f"Shin{side}M"), (0, 0, 0), (0, 0, L_SHIN), 0.075, LEGM, s)
+        sphere(n(f"KneeCap{side}"), (0, 0, 0), 0.084, LEGM, s)         # smooth knee (shin start)
         foot_mat = FOOT or (SOCK if socks else SKIN)
         if socks and not FOOT:
             limb(n(f"Sock{side}"), (0, 0, L_SHIN - 0.15), (0, 0, L_SHIN), 0.081, SOCK, s)
@@ -370,14 +373,21 @@ def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="b
 
         s = empty(n(f"UpperArm{side}"), parent=root)
         limb(n(f"UpperArm{side}M"), (0, 0, 0), (0, 0, L_UPPER), 0.068 * arm, SKIN, s)
+        sphere(n(f"ShoulderCap{side}"), (0, 0, 0), 0.078 * arm, SKIN, s)   # smooth shoulder
+        sphere(n(f"ElbowTop{side}"), (0, 0, L_UPPER), 0.064 * arm, SKIN, s)  # smooth elbow (upper end)
         segs[f"UpperArm{side}"] = s
 
         s = empty(n(f"Forearm{side}"), parent=root)
         limb(n(f"Forearm{side}M"), (0, 0, 0), (0, 0, L_FORE), 0.056 * arm, SKIN, s)
-        sphere(n(f"Palm{side}"), (0, 0, L_FORE + 0.045), (0.062, 0.045, 0.065), SKIN, s)
-        for i in range(4):
-            x = -0.04 + i * 0.027
-            limb(n(f"Finger{side}{i}"), (x, -0.005, L_FORE + 0.08), (x, -0.03, L_FORE + 0.135), 0.014, SKIN, s)
+        sphere(n(f"ElbowCap{side}"), (0, 0, 0), 0.06 * arm, SKIN, s)   # smooth elbow (forearm start)
+        # rounded cartoon hand: fat palm + thumb + mitten fingers
+        sphere(n(f"Palm{side}"), (0, -0.01, L_FORE + 0.05), (0.075, 0.055, 0.08), SKIN, s)
+        sphere(n(f"Thumb{side}"), (sx * 0.06, -0.01, L_FORE + 0.03), (0.028, 0.028, 0.04), SKIN, s,
+               rot=(0, sx * 0.5, 0))
+        sphere(n(f"Mitten{side}"), (0, -0.03, L_FORE + 0.12), (0.07, 0.04, 0.05), SKIN, s)
+        for i in range(3):
+            x = -0.035 + i * 0.035
+            sphere(n(f"Knuck{side}{i}"), (x, -0.045, L_FORE + 0.145), (0.02, 0.018, 0.022), SKIN, s)
         segs[f"Forearm{side}"] = s
 
     can = empty(n("Can"), parent=segs["ForearmL"])
@@ -416,9 +426,9 @@ def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="b
         sphere(n(f"ShawFill{i}"), (dx, -0.25, dz), (0.022, 0.012, 0.022), m, e)
 
     belly_n = empty(n("Belly"), (0, 0.04, 0.9), torso)
-    sphere(n("BellyMesh"), (0, 0.0, 0.93), (0.30 * belly, 0.28 * belly, 0.24), SHIRT, belly_n)
-    sphere(n("BellySkin"), (0, -0.03 * belly, 0.83), (0.27 * belly, 0.24 * belly, 0.13), SKIN, belly_n)
-    sphere(n("BellyButton"), (0, -0.262 * belly, 0.80), 0.014, MOUTH, belly_n)
+    sphere(n("BellyMesh"), (0, -0.02 * belly, 0.92), (0.33 * belly, 0.31 * belly, 0.26), SHIRT, belly_n)
+    sphere(n("BellySkin"), (0, -0.06 * belly, 0.80), (0.31 * belly, 0.28 * belly, 0.16), SKIN, belly_n)   # droopy belly
+    sphere(n("BellyButton"), (0, -0.30 * belly, 0.79), 0.016, MOUTH, belly_n)
     sphere(n("Chest"), (0, 0.13, 1.14), (0.28, 0.2, 0.2), SHIRT, torso)
     if pecs:
         for sx in (-1, 1):
@@ -444,7 +454,8 @@ def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="b
     sphere(n("HeadMesh"), hc, (0.165, 0.17, 0.18), SKIN, head)
     sphere(n("Jaw"), hc + Vector((0, -0.03, -0.09)), (0.14, 0.13, 0.1), SKIN, head)
     sphere(n("Chin"), hc + Vector((0, -0.11, -0.15)), (0.07, 0.06, 0.05), SKIN, head)
-    sphere(n("Mouth"), hc + Vector((0, -0.145, -0.105)), (0.04, 0.02, 0.014), MOUTH, head)
+    sphere(n("Mouth"), hc + Vector((0, -0.15, -0.1)), (0.055, 0.04, 0.035), MOUTH, head)   # big open "ohh"
+    sphere(n("Tongue"), hc + Vector((0, -0.14, -0.12)), (0.035, 0.02, 0.018), mat(n("Tongue"), (0.85, 0.3, 0.35), 0.5), head)
     for sx in (-1, 1):
         sphere(n(f"Ear{sx}"), hc + Vector((sx * 0.165, 0.02, -0.01)), (0.03, 0.04, 0.05), SKIN, head)
         if alien:
@@ -454,9 +465,11 @@ def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="b
                  0.012, SKIN, head)
             sphere(n(f"AntennaTip{sx}"), hc + Vector((sx * 0.13, -0.02, 0.34)), 0.03, YELLOW, head)
             continue
-        sphere(n(f"Eye{sx}"), hc + Vector((sx * 0.06, -0.145, 0.03)), (0.036, 0.022, 0.036), WHITE, head)
-        sphere(n(f"Pupil{sx}"), hc + Vector((sx * 0.06, -0.165, 0.022)), 0.014, BLACK, head)
-        sphere(n(f"Lid{sx}"), hc + Vector((sx * 0.06, -0.146, 0.046)), (0.04, 0.026, 0.026), SKIN, head)
+        sphere(n(f"Eye{sx}"), hc + Vector((sx * 0.062, -0.146, 0.032)), (0.048, 0.034, 0.046), WHITE, head)
+        sphere(n(f"Pupil{sx}"), hc + Vector((sx * 0.062, -0.172, 0.026)), 0.02, BLACK, head)
+        sphere(n(f"Glint{sx}"), hc + Vector((sx * 0.078, -0.19, 0.04)), 0.008,
+               mat(n(f"Glint{sx}"), (1, 1, 1), 0.1, emit=(1, 1, 1)), head)
+        sphere(n(f"Lid{sx}"), hc + Vector((sx * 0.062, -0.148, 0.058)), (0.052, 0.03, 0.03), SKIN, head)
         box(n(f"Brow{sx}"), hc + Vector((sx * 0.062, -0.158, 0.085)), (0.075, 0.02, 0.02), HAIR, head,
             bevel=0.006, rot=(0, sx * 0.15, 0))
         if mustache:
