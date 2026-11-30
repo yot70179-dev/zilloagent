@@ -97,6 +97,8 @@
   .item button.eq { background: #57e389; color: #0d3a1c; cursor: default; }
   .item button.poor { background: #6a5a50; color: #cbb; cursor: not-allowed; }
   button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .item .mbar { width: 100%; height: 8px; border-radius: 6px; background: rgba(0,0,0,.35); overflow: hidden; }
+  .item .mbar > i { display: block; height: 100%; background: linear-gradient(90deg, #57e389, #ffd84a); }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.min.js" } }
@@ -172,12 +174,16 @@ const CATALOG = {
     { id: 'wood', name: 'מקל עץ', ico: '🥢', price: 150, desc: '‎+1 לכל גירבוץ', bonus: 1 },
     { id: 'gold', name: 'מקל זהב', ico: '🏆', price: 500, desc: '‎+2 לכל גירבוץ', bonus: 2 },
     { id: 'robo', name: 'זרוע רובוטית', ico: '🦾', price: 900, desc: '‎+4 לכל גירבוץ', bonus: 4 },
+    { id: 'foam', name: 'אצבע ענק', ico: '👆', price: 700, desc: '‎+3 לכל גירבוץ', bonus: 3 },
   ] },
   pose: { title: 'תנוחות', items: [
     { id: 'classic', name: 'קלאסית', ico: '🛋️', price: 0, desc: 'ישיבה עם פחית ביד' },
     { id: 'stretch', name: 'המתוח', ico: '😎', price: 200, desc: 'רגליים קדימה, יד מאחורי הראש' },
     { id: 'lying', name: 'שכיבת מלך', ico: '🛌', price: 300, desc: 'שרוע על כל הספה' },
     { id: 'double', name: 'דאבל', ico: '🙌', price: 400, desc: 'שתי ידיים: כל לחיצה שווה 2', mult: 2 },
+    { id: 'perch', name: 'הסקרן', ico: '🧐', price: 250, desc: 'רכון קדימה' },
+    { id: 'lean', name: 'הנשיא', ico: '🕶️', price: 350, desc: 'שעון לאחור' },
+    { id: 'criss', name: 'רגל על רגל', ico: '🦵', price: 300, desc: 'בנחת מוחלטת' },
   ] },
   couch: { title: 'ספות', items: [
     { id: 'brown', name: 'ספה חומה', ico: '🟫', price: 0, desc: 'הישנה והטובה' },
@@ -196,9 +202,17 @@ const CATALOG = {
   ] },
 };
 const findItem = (cat, id) => CATALOG[cat].items.find((i) => i.id === id);
+const MISSIONS = [
+  { id: 'm1', name: '🥄 מתלמד גירבוץ', desc: 'גרבץ 200 פעמים', stat: 'scratch', goal: 200, reward: 150 },
+  { id: 'm2', name: '💪 מגרבץ רציני', desc: 'גרבץ 1000 פעמים', stat: 'scratch', goal: 1000, reward: 400 },
+  { id: 'm3', name: '🏃 בורח זריז', desc: 'ברח 300 מטר בבריחה אחת', stat: 'meters', goal: 300, reward: 300 },
+  { id: 'm4', name: '🚓 אויב המשטרה', desc: 'ברח 800 מטר בבריחה אחת', stat: 'meters', goal: 800, reward: 600 },
+  { id: 'm5', name: '🛒 קניין', desc: 'קנה 4 פריטים בחנות', stat: 'bought', goal: 4, reward: 250 },
+  { id: 'super', name: '🏆 סופר אלוף הגירבוץ', desc: 'השלם את כל המשימות', special: true, reward: 1000 },
+];
 
 // ---------- state ----------
-const state = { score: 0, coins: 0, best: 0, owned: {}, equip: {} };
+const state = { score: 0, coins: 0, best: 0, owned: {}, equip: {}, stats: { scratch: 0, meters: 0, runs: 0, bought: 0 }, claimed: {} };
 for (const cat in CATALOG) { state.owned[cat] = [CATALOG[cat].items[0].id]; state.equip[cat] = CATALOG[cat].items[0].id; }
 try {
   const saved = JSON.parse(localStorage.getItem('girbutzSave') || 'null');
@@ -208,13 +222,15 @@ try {
       for (const id of saved.owned?.[cat] || []) if (findItem(cat, id) && !state.owned[cat].includes(id)) state.owned[cat].push(id);
       if (state.owned[cat].includes(saved.equip?.[cat])) state.equip[cat] = saved.equip[cat];
     }
+    Object.assign(state.stats, saved.stats || {});
+    state.claimed = saved.claimed || {};
   }
 } catch {}
 function save() { try { localStorage.setItem('girbutzSave', JSON.stringify(state)); } catch {} }
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
-let chill = 0, scratchT = 0, lastScratch = 0, idleSaid = false, muted = false, autoT = 0;
+let chill = 0, scratchT = 0, lastScratch = 0, idleSaid = false, muted = false, autoT = 0, lastVoice = 0;
 
 // ---------- three ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -392,6 +408,31 @@ function scratchSound(vol = 0.35) {
   const g = a.createGain(); g.gain.value = vol;
   src.connect(f).connect(g).connect(a.destination); src.start();
 }
+let heVoice = null;
+function pickVoice() { try { heVoice = (speechSynthesis.getVoices() || []).find((v) => /he|iw/i.test(v.lang)) || null; } catch {} }
+if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function speak(text) {
+  if (muted || !window.speechSynthesis) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'he-IL'; u.rate = 0.95; u.pitch = 0.75; u.volume = 1;
+    if (heVoice) u.voice = heVoice;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch {}
+}
+function groan() {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime, o = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter();
+  o.type = 'sawtooth'; o2.type = 'sine';
+  const base = 95 + Math.random() * 40;
+  o.frequency.setValueAtTime(base * 1.3, t); o.frequency.linearRampToValueAtTime(base, t + 0.5);
+  o2.frequency.setValueAtTime(base * 2.6, t); o2.frequency.linearRampToValueAtTime(base * 2, t + 0.5);
+  f.type = 'bandpass'; f.frequency.value = 650; f.Q.value = 3.5;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.09);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+  o.connect(f); o2.connect(f); f.connect(g).connect(a.destination);
+  o.start(t); o2.start(t); o.stop(t + 0.65); o2.stop(t + 0.65);
+}
 function tones(list, type = 'triangle', gap = 0.11) {
   const a = audio(); if (!a) return;
   list.forEach((hz, i) => {
@@ -437,7 +478,7 @@ function scratch(x, y, auto = false) {
   state.best = Math.max(state.best, state.score);
   scratchT = 0.32;
   chill = Math.min(1, chill + (auto ? 0.03 : 0.07));
-  if (!auto) { lastScratch = performance.now(); idleSaid = false; if (!run.active) $('hint').hidden = true; if (navigator.vibrate) navigator.vibrate(8); }
+  if (!auto) { state.stats.scratch++; lastScratch = performance.now(); idleSaid = false; if (!run.active) $('hint').hidden = true; if (navigator.vibrate) navigator.vibrate(8); }
   pop($('score'));
   floatText((x ?? innerWidth / 2) + (Math.random() - 0.5) * 40, y ?? innerHeight * 0.6, `+${gain}`);
   scratchSound(auto ? 0.12 : 0.35);
@@ -446,9 +487,13 @@ function scratch(x, y, auto = false) {
     state.coins += levels * COINS_PER_LEVEL;
     const bn = $('banner'); bn.textContent = `+${levels * COINS_PER_LEVEL} 🪙 ${rankName()}!`;
     bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
-    pop($('coins')); burst(); tones([392, 523, 659, 784]); say('אהההההה… 😌', 2400);
-  } else if (!auto && state.score % 17 === 0) {
-    say(LINES[Math.floor(Math.random() * LINES.length)]);
+    pop($('coins')); burst(); tones([392, 523, 659, 784]); say('אהההההה… 😌', 2400); speak('אהההה כן'); groan();
+  } else if (!auto && !run.active && performance.now() - lastVoice > 4000 && Math.random() < 0.3) {
+    lastVoice = performance.now();
+    const line = LINES[Math.floor(Math.random() * LINES.length)];
+    say(line); speak(line); groan();
+  } else if (!auto && Math.random() < 0.14) {
+    groan();
   }
   save();
   updateHud();
@@ -483,13 +528,48 @@ $('mute').addEventListener('click', (e) => { muted = !muted; e.currentTarget.tex
 
 // ---------- shop ----------
 let tab = 'char';
+function missionGoal(m) { return m.special ? MISSIONS.filter((x) => !x.special).length : m.goal; }
+function missionProg(m) {
+  return m.special ? MISSIONS.filter((x) => !x.special && state.claimed[x.id]).length : Math.min(state.stats[m.stat] || 0, m.goal);
+}
+function missionDone(m) { return missionProg(m) >= missionGoal(m); }
+function claimMission(m) {
+  if (state.claimed[m.id] || !missionDone(m)) return;
+  state.claimed[m.id] = true; state.coins += m.reward;
+  tones([660, 880, 1320, 1760], 'square', 0.08); burst(); speak(m.special ? 'סופר אלוף' : 'משימה הושלמה');
+  const bn = $('banner'); bn.textContent = m.special ? `🏆 סופר אלוף! +${m.reward} 🪙` : `משימה הושלמה! +${m.reward} 🪙`;
+  bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
+  save(); renderShop();
+}
+function renderMissions() {
+  $('items').replaceChildren(...MISSIONS.map((m) => {
+    const prog = missionProg(m), goal = missionGoal(m), done = prog >= goal, claimed = state.claimed[m.id];
+    const el = document.createElement('div');
+    el.className = 'item' + (claimed ? ' equipped' : '');
+    el.innerHTML = `<div class="nm"></div><div class="ds"></div><div class="mbar"><i></i></div>`;
+    el.children[0].textContent = m.name; el.children[1].textContent = m.desc;
+    el.querySelector('.mbar > i').style.width = `${Math.min(100, prog / goal * 100)}%`;
+    const b = document.createElement('button');
+    if (claimed) { b.textContent = '✓ הושלם'; b.className = 'eq'; b.disabled = true; }
+    else if (done) { b.textContent = `אסוף · 🪙 ${m.reward}`; b.onclick = () => claimMission(m); }
+    else { b.textContent = `${prog}/${goal}`; b.className = 'poor'; }
+    el.appendChild(b);
+    return el;
+  }));
+}
 function renderShop() {
-  $('tabs').replaceChildren(...Object.entries(CATALOG).map(([cat, c]) => {
+  const tabsEl = $('tabs');
+  tabsEl.replaceChildren(...Object.entries(CATALOG).map(([cat, c]) => {
     const b = document.createElement('button');
     b.textContent = c.title; b.className = cat === tab ? 'on' : '';
     b.onclick = () => { tab = cat; renderShop(); };
     return b;
   }));
+  const mb = document.createElement('button');
+  mb.textContent = '🎯 משימות'; mb.className = tab === 'mission' ? 'on' : '';
+  mb.onclick = () => { tab = 'mission'; renderShop(); };
+  tabsEl.appendChild(mb);
+  if (tab === 'mission') { renderMissions(); updateHud(); return; }
   $('items').replaceChildren(...CATALOG[tab].items.map((it) => {
     const owned = state.owned[tab].includes(it.id), eq = state.equip[tab] === it.id;
     const el = document.createElement('div');
@@ -513,7 +593,7 @@ function equip(cat, id) {
 }
 function buy(cat, it) {
   if (state.coins < it.price || state.owned[cat].includes(it.id)) return;
-  state.coins -= it.price; state.owned[cat].push(it.id);
+  state.coins -= it.price; state.owned[cat].push(it.id); state.stats.bought++;
   tones([660, 880, 1320], 'square', 0.07);
   equip(cat, it.id);
 }
@@ -728,6 +808,24 @@ $('runAgain').addEventListener('click', startRun);
 $('runHome').addEventListener('click', stopRun);
 window.game = { state, equip, scratch, applyEquip, updateHud, openShop, closeShop, run, startRun, stopRun, runMove, runJump, runSlide };   // handy for testing
 
+// ---------- eyes: blink + glance ----------
+const eyeState = { blink: 0, nextBlink: 2, look: new THREE.Vector2(), lookT: new THREE.Vector2(), nextLook: 1.5 };
+function eyeNode(part) { return nodes[`${char}_${part}`]; }
+function updateEyes(dt, t) {
+  eyeState.nextLook -= dt;
+  if (eyeState.nextLook <= 0) { eyeState.nextLook = 0.7 + Math.random() * 2.2; eyeState.lookT.set((Math.random() - 0.5) * 0.045, (Math.random() - 0.5) * 0.03); }
+  eyeState.look.lerp(eyeState.lookT, 1 - Math.exp(-dt * 8));
+  eyeState.nextBlink -= dt; let bl = 0;
+  if (eyeState.nextBlink <= 0) { eyeState.blink = 0.13; eyeState.nextBlink = 1.4 + Math.random() * 3.5; }
+  if (eyeState.blink > 0) { eyeState.blink -= dt; bl = Math.sin(Math.max(0, eyeState.blink) / 0.13 * Math.PI); }
+  for (const part of ['PupilR', 'PupilL', 'EyeR', 'EyeL']) {
+    const n = eyeNode(part); if (!n) continue;
+    if (!n.userData.bp) { n.userData.bp = n.position.clone(); n.userData.bs = n.scale.clone(); }
+    n.position.set(n.userData.bp.x + eyeState.look.x, n.userData.bp.y, n.userData.bp.z + eyeState.look.y);
+    n.scale.set(n.userData.bs.x, n.userData.bs.y, n.userData.bs.z * (1 - bl * 0.92));
+  }
+}
+
 // ---------- loop ----------
 const clock = new THREE.Clock();
 let tvT = 0;
@@ -769,6 +867,8 @@ function frame() {
     b.style.left = `${Math.min(Math.max((vTmp.x * 0.5 + 0.5) * innerWidth, 110), innerWidth - 110)}px`;
     b.style.top = `${Math.max((-vTmp.y * 0.5 + 0.5) * innerHeight, 60)}px`;
   }
+
+  if (ready) updateEyes(dt, t);
 
   if (confLife > 0) {
     confLife -= dt;

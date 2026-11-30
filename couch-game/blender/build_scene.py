@@ -528,6 +528,14 @@ stick("wood", WOOD, WOOD, 0.2)
 stick("gold", GOLD, GOLD, 0.22, "gem")
 stick("robo", METAL, ROBO, 0.26, "robo")
 
+FOAM = mat("Foam", (0.93, 0.18, 0.2), 0.8)
+_fe = empty("Stick_foam")
+_z0 = L_FORE + 0.03
+limb("Stick_foam_Shaft", (0, -0.04, _z0), (0, -0.05, _z0 + 0.14), 0.02, FOAM, _fe)
+sphere("Stick_foam_Hand", (0, -0.05, _z0 + 0.2), (0.075, 0.05, 0.085), FOAM, _fe)
+box("Stick_foam_Finger", (0, -0.05, _z0 + 0.33), (0.05, 0.05, 0.13), FOAM, _fe, bevel=0.025)
+box("Stick_foam_Nail", (0, -0.05, _z0 + 0.4), (0.052, 0.052, 0.02), WHITE, _fe, bevel=0.008)
+
 # ---------- street pieces for the police chase (the game clones and scrolls them; the road runs along Y) ----------
 ASPHALT = mat("Asphalt", (0.2, 0.2, 0.23), 0.9)
 PAVE = mat("Pavement", (0.72, 0.72, 0.7), 0.9)
@@ -656,6 +664,21 @@ def run_pose(i, cop=False):
     )
 
 
+POSES["lean"] = dict(
+    pos=Vector((0, -0.1, 0.6)), rot=rot(("X", -0.45)), scratch=["R"], can=True,
+    wrist={"R": (T(SCRATCH["R"]), (-1, -0.4, 0.2)), "L": (T((0.12, 0.3, 0.98)), (1, 0.4, 0.2))},
+    ankle={"R": (W((-0.32, -1.0, 0.12)), UP, (-0.2, -0.6, 1)), "L": (W((0.32, -1.0, 0.12)), UP, (0.2, -0.6, 1))},
+)
+POSES["perch"] = dict(
+    pos=Vector((0, -0.04, 0.6)), rot=rot(("X", 0.32)), scratch=["R"], can=False,
+    wrist={"R": (T(SCRATCH["R"]), (-1, -0.3, 0.2)), "L": (W((0.44, -0.52, 0.64)), (1, -0.3, 0.1))},
+    ankle={"R": (W((-0.36, -0.52, 0.12)), UP, (-0.4, -1, 0)), "L": (W((0.36, -0.52, 0.12)), UP, (0.4, -1, 0))},
+)
+POSES["criss"] = dict(
+    pos=P0, rot=rot(), scratch=["R"], can=True,
+    wrist={"R": (T(SCRATCH["R"]), (-1, -0.4, 0.2)), "L": (W((0.47, -0.4, 0.8)), (0.7, 0.2, -0.6))},
+    ankle={"R": (W((0.12, -0.5, 0.42)), (0, 0, 1), (1, -0.6, 0)), "L": (W((0.34, -0.72, 0.12)), UP, (0.4, -1, 0))},
+)
 for i in range(8):
     POSES[f"run{i}"] = run_pose(i)
     POSES[f"crun{i}"] = run_pose(i, cop=True)
