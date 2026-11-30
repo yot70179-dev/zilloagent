@@ -274,6 +274,11 @@ const CATALOG = {
     { id: 'chef', name: 'השף', ico: '🧑‍🍳', price: 400, desc: 'מהמטבח לספה' },
     { id: 'king', name: 'המלך', ico: '👑', price: 1200, desc: 'כתר, זקן ושרשרת', bonus: 1 },
     { id: 'pm', name: 'ראש הממשלה', ico: '🎩', price: 1500, desc: 'סרט וגביע (דמות מומצאת)', bonus: 1 },
+    { id: 'grandma', name: 'סבתא', ico: '👵', price: 500, desc: 'קוקו ומשקפיים' },
+    { id: 'cowboy', name: 'הקאובוי', ico: '🤠', price: 700, desc: 'עם מגבעת' },
+    { id: 'clown', name: 'ליצן', ico: '🤡', price: 800, desc: 'אף אדום ושיער צבעוני' },
+    { id: 'robot', name: 'רובוט', ico: '🤖', price: 1000, desc: 'מתכת ואנטנה', bonus: 1 },
+    { id: 'ninja', name: 'נינג׳ה', ico: '🥷', price: 1300, desc: 'מסכה שחורה', bonus: 2 },
   ] },
   undies: { title: 'תחתונים', items: [
     { id: 'hero', name: 'גיבור־על', ico: '🦸', price: 0, desc: 'כחול־אדום עם סמל', main: 0x0d38bf, band: 0xd10d0f },
@@ -298,11 +303,25 @@ const CATALOG = {
     { id: 'lean', name: 'הנשיא', ico: '🕶️', price: 350, desc: 'שעון לאחור' },
     { id: 'criss', name: 'רגל על רגל', ico: '🦵', price: 300, desc: 'בנחת מוחלטת' },
   ] },
+  clothes: { title: 'בגדים', items: [
+    { id: 'default', name: 'מקורי', ico: '👕', price: 0, desc: 'הגופייה המקורית', color: null },
+    { id: 'red', name: 'גופייה אדומה', ico: '🔴', price: 100, desc: 'אדום בוער', color: 0xcc2222 },
+    { id: 'blue', name: 'גופייה כחולה', ico: '🔵', price: 100, desc: 'כחול קריר', color: 0x2255cc },
+    { id: 'black', name: 'גופייה שחורה', ico: '⚫', price: 150, desc: 'תמיד מתאים', color: 0x1a1a1a },
+    { id: 'green', name: 'גופייה ירוקה', ico: '🟢', price: 150, desc: 'ירוק דשא', color: 0x228b44 },
+    { id: 'pink', name: 'גופייה ורודה', ico: '🩷', price: 200, desc: 'ורוד בוטה', color: 0xff6fae },
+    { id: 'gold', name: 'גופיית זהב', ico: '🟡', price: 500, desc: 'לאלופים', color: 0xffc83a },
+  ] },
   couch: { title: 'ספות', items: [
     { id: 'brown', name: 'ספה חומה', ico: '🟫', price: 0, desc: 'הישנה והטובה' },
     { id: 'pink', name: 'ספה ורודה', ico: '🌸', price: 300, desc: 'רכה כמו ענן' },
     { id: 'gamer', name: 'ספת גיימרים', ico: '🎮', price: 400, desc: 'שחורה עם ניאון ירוק' },
     { id: 'royal', name: 'ספת מלכים', ico: '👑', price: 700, desc: 'סגול וזהב' },
+    { id: 'leather', name: 'ספת עור', ico: '🖤', price: 500, desc: 'שחורה מהודרת' },
+    { id: 'cloud', name: 'ספת ענן', ico: '☁️', price: 600, desc: 'לבנה ורכה' },
+    { id: 'rainbow', name: 'ספת קשת', ico: '🌈', price: 800, desc: 'כל הצבעים' },
+    { id: 'flower', name: 'ספת פרחים', ico: '🌻', price: 450, desc: 'ירוקה עם פרח' },
+    { id: 'camo', name: 'ספת צבא', ico: '🪖', price: 650, desc: 'הסוואה' },
   ] },
   tv: { title: 'טלוויזיה', items: [
     { id: 'none', name: 'בלי טלוויזיה', ico: '🚫', price: 0, desc: 'שקט בסלון' },
@@ -453,6 +472,13 @@ function applyEquip(snap) {
   nodes[`${char}_Can`].visible = pose.can;
   const root = nodes[`${char}_Root`];
   root.scale.setScalar(findItem('char', eq.char).scale || 1);
+  const clo = findItem('clothes', eq.clothes);
+  root.traverse((o) => {
+    if (o.isMesh && o.material && /Shirt$/.test(o.material.name)) {
+      if (o.material.userData.orig === undefined) o.material.userData.orig = o.material.color.getHex();
+      o.material.color.setHex(clo && clo.color != null ? clo.color : o.material.userData.orig, THREE.SRGBColorSpace);
+    }
+  });
   if (!run.active) { root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); }
   // the scratching stick hangs on the arm that scratches
   for (const it of CATALOG.stick.items) if (it.id !== 'none') {

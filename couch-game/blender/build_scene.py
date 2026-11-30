@@ -290,6 +290,16 @@ build_couch("gamer", mat("CouchGamer", (0.05, 0.05, 0.06), 0.5), mat("CushionGam
             mat("GamerPillow", (0.1, 0.9, 0.3), 0.6), mat("Neon", (0.1, 1.0, 0.3), 0.4, emit=(0.1, 1.0, 0.3)), "gamer")
 build_couch("royal", mat("CouchRoyal", (0.35, 0.08, 0.5), 0.6), mat("CushionRoyal", (0.55, 0.12, 0.2), 0.7),
             GOLD, GOLD, "royal")
+build_couch("leather", mat("CouchLeather", (0.11, 0.11, 0.13), 0.3, 0.2), mat("CushLeather", (0.17, 0.17, 0.19), 0.3, 0.1),
+            mat("LeatherPillow", (0.55, 0.1, 0.1), 0.6), BLACK)
+build_couch("cloud", mat("CouchCloud", (0.95, 0.96, 1.0), 1.0), mat("CushCloud", (0.98, 0.98, 1.0), 1.0),
+            mat("CloudPillow", (0.7, 0.85, 1.0), 1.0), WHITE)
+build_couch("rainbow", mat("CouchRainbow", (0.85, 0.2, 0.3), 0.85), mat("CushRainbow", (0.2, 0.5, 0.9), 0.85),
+            mat("RainPillow", (1.0, 0.8, 0.1), 0.8), mat("RainFeet", (0.2, 0.8, 0.3), 0.6))
+build_couch("flower", mat("CouchFlower", (0.42, 0.72, 0.42), 0.95), mat("CushFlower", (0.55, 0.82, 0.5), 0.95),
+            mat("FlowerPillow", (1.0, 0.5, 0.7), 0.9), WOOD)
+build_couch("camo", mat("CouchCamo", (0.33, 0.38, 0.22), 0.9), mat("CushCamo", (0.4, 0.44, 0.26), 0.9),
+            mat("CamoPillow", (0.25, 0.3, 0.16), 0.9), mat("CamoFeet", (0.2, 0.22, 0.14), 0.5))
 
 # ---------- TVs (built at the origin facing -Y; the game places them) ----------
 PLASTIC = mat("TVPlastic", (0.06, 0.06, 0.07), 0.4)
@@ -332,9 +342,9 @@ HEAD_C = Vector((0, 0.14, 1.52))
 def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="balding", mustache=False,
                     beard=False, glasses=False, chain=False, alien=False, socks=True, pecs=False,
                     leg=None, foot=None, hat=False, shades=False, pacifier=False, crown=False,
-                    sash=False, medal=False):
+                    sash=False, medal=False, clown=False, robot=False, ninja=False):
     n = lambda s: f"{cid}_{s}"
-    SKIN = mat(n("Skin"), skin, 0.6)
+    SKIN = mat(n("Skin"), skin, 0.4, 0.75) if robot else mat(n("Skin"), skin, 0.6)
     SHIRT = mat(n("Shirt"), shirt, 0.9) if shirt else SKIN
     HAIR = mat(n("Hair"), hair, 0.9)
     LEGM = mat(n("Leg"), leg, 0.8) if leg else SKIN          # trousers (the cop) or bare legs
@@ -467,6 +477,22 @@ def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="b
         limb(n("GlassBridge"), hc + Vector((-0.02, -0.178, 0.035)), hc + Vector((0.02, -0.178, 0.035)), 0.005, BLACK, head)
     if not alien:
         sphere(n("Nose"), hc + Vector((0, -0.18, -0.02)), (0.035, 0.04, 0.04), SKIN, head)
+    if clown:
+        sphere(n("ClownNose"), hc + Vector((0, -0.2, -0.02)), 0.045, RED, head)
+        for sx in (-1, 1):
+            sphere(n(f"ClownCheek{sx}"), hc + Vector((sx * 0.1, -0.16, -0.05)), (0.045, 0.035, 0.035), mat(n(f"Cheek{sx}"), (1.0, 0.4, 0.5), 0.6), head)
+    if robot:
+        for sx in (-1, 1):
+            box(n(f"Bolt{sx}"), hc + Vector((sx * 0.16, 0.0, -0.02)), (0.03, 0.05, 0.05), METAL, head, bevel=0.005)
+        limb(n("Antenna"), hc + Vector((0, 0, 0.17)), hc + Vector((0.05, -0.02, 0.34)), 0.012, METAL, head)
+        sphere(n("AntennaTip"), hc + Vector((0.05, -0.02, 0.35)), 0.03, RED, head)
+        sphere(n("ChestLight"), (0, -0.26, 1.1), (0.045, 0.02, 0.045), mat(n("Light"), (0.2, 1.0, 0.45), 0.3, emit=(0.2, 1.0, 0.45)), torso)
+    if ninja:
+        NJ = mat(n("Mask"), (0.1, 0.1, 0.12), 0.7)
+        sphere(n("MaskHead"), hc + Vector((0, 0.02, 0.03)), (0.173, 0.176, 0.186), NJ, head)
+        box(n("MaskBand"), hc + Vector((0, 0.0, 0.1)), (0.37, 0.37, 0.05), RED, head, bevel=0.006)
+        for sx in (-1, 1):
+            sphere(n(f"NEye{sx}"), hc + Vector((sx * 0.06, -0.176, 0.04)), (0.032, 0.016, 0.026), WHITE, head)
     if pacifier:
         torus(n("PaciRing"), hc + Vector((0, -0.2, -0.1)), 0.03, 0.008, mat(n("Paci"), (1.0, 0.6, 0.75), 0.4), head, rot=(math.pi / 2, 0, 0))
         sphere(n("PaciTeat"), hc + Vector((0, -0.165, -0.1)), 0.022, mat(n("Teat"), (1.0, 0.85, 0.7), 0.5), head)
@@ -499,7 +525,15 @@ def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="b
                     y = -0.1                       # keep curls off the face
                 sphere(n(f"Curl{k}"), hc + Vector((math.cos(a) * rad, y, z)), 0.058, HAIR, head)
                 k += 1
-    if hat:
+    elif hair_style == "bun":
+        sphere(n("HairBack"), hc + Vector((0, 0.08, 0.02)), (0.16, 0.12, 0.14), HAIR, head)
+        sphere(n("Bun"), hc + Vector((0, 0.07, 0.2)), 0.06, HAIR, head)
+    if hat == "cowboy":
+        CH = mat(n("Hat"), (0.45, 0.3, 0.15), 0.6)
+        cyl(n("HatBrim"), hc + Vector((0, -0.02, 0.13)), 0.3, 0.02, CH, head, verts=20)
+        cyl(n("HatCrown"), hc + Vector((0, -0.02, 0.22)), 0.15, 0.16, CH, head)
+        box(n("HatBandC"), hc + Vector((0, -0.02, 0.16)), (0.32, 0.32, 0.03), BLACK, head, bevel=0.005)
+    elif hat:
         HAT = mat(n("Hat"), (0.05, 0.08, 0.3), 0.6)
         cyl(n("HatBand"), hc + Vector((0, 0.02, 0.15)), 0.178, 0.08, HAT, head)
         cyl(n("HatTop"), hc + Vector((0, 0.02, 0.21)), 0.21, 0.05, HAT, head)
@@ -541,6 +575,16 @@ CHARS = {
                           belly=1.0, hair_style="combover", mustache=False, sash=True, medal=True, glasses=True),
     "chef": build_character("chef", (0.78, 0.56, 0.42), (0.97, 0.97, 0.97), (0.1, 0.08, 0.06),
                             belly=1.1, hair_style="balding", mustache=True, ),
+    "grandma": build_character("grandma", (0.9, 0.72, 0.64), (0.7, 0.4, 0.6), (0.92, 0.92, 0.95),
+                               belly=1.05, hair_style="bun", glasses=True),
+    "cowboy": build_character("cowboy", (0.8, 0.56, 0.4), (0.6, 0.35, 0.2), (0.1, 0.08, 0.06),
+                              hair_style="balding", mustache=True, hat="cowboy"),
+    "clown": build_character("clown", (0.98, 0.9, 0.86), (0.9, 0.2, 0.3), (1.0, 0.3, 0.1),
+                             belly=1.1, hair_style="curly", clown=True),
+    "robot": build_character("robot", (0.62, 0.64, 0.68), (0.5, 0.52, 0.56), (0.3, 0.3, 0.3),
+                             hair_style="none", robot=True, socks=False),
+    "ninja": build_character("ninja", (0.8, 0.58, 0.44), (0.1, 0.1, 0.12), (0.05, 0.05, 0.05),
+                             hair_style="none", ninja=True),
 }
 
 
