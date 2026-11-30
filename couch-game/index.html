@@ -66,6 +66,43 @@
     font-size: 19px; padding: 12px 18px; box-shadow: 0 5px 0 #8a1717, 0 8px 16px rgba(0,0,0,.4); }
   #fightBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #8a1717; }
   #fightInfo { font-size: clamp(15px, 4.4vw, 22px); font-weight: 800; letter-spacing: 1px; }
+  #nameChip { position: fixed; top: calc(60px + env(safe-area-inset-top, 0px)); right: 10px; max-width: 46vw;
+    font-size: 14px; font-weight: 800; color: #ffd84a; text-shadow: 0 2px 5px rgba(0,0,0,.7); pointer-events: none;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
+  #onlineChip { position: fixed; top: calc(84px + env(safe-area-inset-top, 0px)); right: 10px; font-size: 13px; font-weight: 700;
+    color: #7fe39a; text-shadow: 0 2px 5px rgba(0,0,0,.7); pointer-events: none; }
+  #togetherBtn { position: fixed; bottom: calc(184px + env(safe-area-inset-bottom, 0px)); left: 14px; border: 0; border-radius: 18px; cursor: pointer;
+    background: linear-gradient(180deg, #67e0a3, #1aa36a); color: #073a22; font: inherit; font-weight: 900;
+    font-size: 19px; padding: 12px 18px; box-shadow: 0 5px 0 #0c6b43, 0 8px 16px rgba(0,0,0,.4); }
+  #togetherBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #0c6b43; }
+  #socialBtn { position: fixed; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); right: 14px; border: 0; border-radius: 18px; cursor: pointer;
+    background: linear-gradient(180deg, #ffd84a, #ff9a2a); color: #3a1c00; font: inherit; font-weight: 900;
+    font-size: 17px; padding: 10px 16px; box-shadow: 0 5px 0 #b3560a, 0 8px 16px rgba(0,0,0,.4); }
+  #socialBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #b3560a; }
+  .peerLabel { position: fixed; transform: translate(-50%, -100%); pointer-events: none; text-align: center;
+    font-weight: 800; font-size: 13px; color: #fff; text-shadow: 0 2px 5px rgba(0,0,0,.85); white-space: nowrap; direction: rtl; }
+  .peerLabel b { color: #ffd84a; }
+  #login, #social { position: fixed; inset: 0; z-index: 7; display: grid; place-items: center; background: rgba(10,6,4,.68); padding: 16px; }
+  #login[hidden], #social[hidden] { display: none; }
+  .card { background: #2a1d15; border-radius: 22px; padding: 22px 20px; width: min(420px, 100%); display: flex; flex-direction: column; gap: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .card h2 { margin: 0; font-size: 24px; text-align: center; }
+  .card p { margin: 0; font-size: 15px; opacity: .9; text-align: center; }
+  .card input { border: 2px solid rgba(255,255,255,.25); background: #1b1410; color: #fff; border-radius: 12px; padding: 12px; font: inherit; font-size: 17px; text-align: center; direction: rtl; }
+  .card button.primary { border: 0; border-radius: 14px; padding: 12px; font: inherit; font-weight: 900; font-size: 18px; cursor: pointer; background: #ffd84a; color: #3a1c00; }
+  .card button.ghost { border: 0; border-radius: 12px; padding: 10px; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; background: rgba(255,255,255,.12); color: #fff; }
+  #socTabs { display: flex; gap: 6px; }
+  #socTabs button { flex: 1; border: 0; border-radius: 12px; padding: 9px; font: inherit; font-weight: 800; font-size: 15px; background: rgba(255,255,255,.1); color: #fff; cursor: pointer; }
+  #socTabs button.on { background: #ffd84a; color: #3a1c00; }
+  #socList { max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .lbRow { display: flex; align-items: center; gap: 10px; background: #3a2a1f; border-radius: 12px; padding: 9px 12px; }
+  .lbRow.me { border: 2px solid #57e389; }
+  .lbRow .rk { font-weight: 900; color: #ffd84a; min-width: 2.2em; font-variant-numeric: tabular-nums; }
+  .lbRow .nm { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lbRow .sc { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .lbRow .rm { border: 0; background: rgba(255,90,74,.25); color: #ff9a8a; border-radius: 8px; padding: 4px 8px; font: inherit; font-weight: 800; cursor: pointer; }
+  .addRow { display: flex; gap: 6px; }
+  .addRow input { flex: 1; }
+  .muted { text-align: center; opacity: .7; font-size: 14px; padding: 14px; }
   #watch { position: fixed; top: 28%; left: 0; right: 0; text-align: center; pointer-events: none; padding: 0 12px;
     font-size: clamp(24px, 7.5vw, 48px); font-weight: 900; text-shadow: 0 3px 0 rgba(0,0,0,.4), 0 6px 14px rgba(0,0,0,.6);
     transition: color .15s, transform .15s; }
@@ -135,6 +172,9 @@
 </div>
 <div id="watch" hidden></div>
 <div id="coins" class="chip">🪙 <span id="coinsN">0</span></div>
+<div id="nameChip" hidden></div>
+<div id="onlineChip" hidden></div>
+<div id="peerLabels"></div>
 <button id="mute" class="chip" aria-label="השתקה">🔊</button>
 <div id="bubble"></div>
 <div id="banner"></div>
@@ -144,6 +184,8 @@
 <button id="modeBtn">🚓 בריחה</button>
 <button id="sneakBtn">😳 בסתר</button>
 <button id="fightBtn">🥊 מכות</button>
+<button id="togetherBtn">👫 ביחד</button>
+<button id="socialBtn">🏆 שיאים</button>
 <div id="runOver" hidden>
   <div id="runCard" role="dialog" aria-label="נתפסת">
     <h2>🚓 נתפסת!</h2>
@@ -177,6 +219,29 @@
     </div>
     <div id="tabs"></div>
     <div id="items"></div>
+  </div>
+</div>
+<div id="login" hidden>
+  <div class="card" role="dialog" aria-label="שם שחקן">
+    <h2>👋 איך קוראים לך?</h2>
+    <p>השם יופיע בטבלת השיאים העולמית ובסלון המשותף</p>
+    <input id="loginName" maxlength="16" placeholder="שם השחקן" autocomplete="off">
+    <button id="loginGo" class="primary">כניסה</button>
+  </div>
+</div>
+<div id="social" hidden>
+  <div class="card" role="dialog" aria-label="שיאים וחברים">
+    <h2 id="socTitle">🏆 שיא עולם</h2>
+    <div id="socTabs">
+      <button data-t="world" class="on">🌍 שיא עולם</button>
+      <button data-t="friends">👥 חברים</button>
+    </div>
+    <div id="socList"></div>
+    <div id="socAdd" class="addRow" hidden>
+      <input id="friendName" maxlength="16" placeholder="שם חבר להוספה" autocomplete="off">
+      <button id="friendAdd" class="primary" style="flex:none;padding:12px 16px">הוסף</button>
+    </div>
+    <button id="socClose" class="ghost">סגירה</button>
   </div>
 </div>
 <div id="loading">טוען את הסלון…</div>
@@ -348,6 +413,7 @@ function onLoad(gltf) {
   applyEquip(true);
   resize();
   $('loading').remove();
+  initOnline();
 }
 const onErr = (e) => { $('loading').textContent = 'שגיאה בטעינת הסצנה'; console.error(e); };
 new GLTFLoader().load('./assets/scene.glb', onLoad, undefined, onErr);
@@ -539,6 +605,8 @@ function scratch(x, y, auto = false) {
   } else if (!auto && Math.random() < 0.14) {
     groan();
   }
+  if (state.best > lastSubmitted) submitScoreSoon();
+  if (shared.active) { shared.myPulse++; sharedPresence(); }
   save();
   updateHud();
 }
@@ -742,6 +810,7 @@ function showRunInfo() {
 function startRun() {
   if (!ready) return;
   closeShop();
+  if (sneak.active) stopSneak(); if (fight.active) stopFight(); if (shared.active) stopTogether();
   Object.assign(run, { active: true, over: false, lane: 0, x: 0, y: 0, vy: 0, slideT: 0, speed: 9, dist: 0, stage: 1,
     phase: 0, copNear: 0, copZ: 8, copX: 0, next: -30, coins: 0, scratches0: state.score, stumble: 0 });
   clearObjs();
@@ -900,7 +969,7 @@ function sneakInfo() { $('sneakInfo').textContent = `🥷 חדר ${sneak.stage} 
 
 function startSneak() {
   if (!ready) return;
-  closeShop(); if (run.active) stopRun();
+  closeShop(); if (run.active) stopRun(); if (shared.active) stopTogether();
   Object.assign(sneak, { active: true, over: false, stage: 1, room: 0, phase: 'safe', timer: sneakDur().safe, prog: 0, coins: 0, cleared: 0 });
   sneakWorld.visible = true;
   showSneakRoom(); spawnNPCs(); applyEquip(true);
@@ -1023,7 +1092,7 @@ function spawnWave() {
 }
 function startFight() {
   if (!ready) return;
-  closeShop(); if (run.active) stopRun(); if (sneak.active) stopSneak();
+  closeShop(); if (run.active) stopRun(); if (sneak.active) stopSneak(); if (shared.active) stopTogether();
   Object.assign(fight, { active: true, over: false, wave: 1, hp: 5, kos: 0, coins: 0, room: 0, punchT: 0, hurtT: 0, shake: 0, faceYaw: 0, flashT: 0 });
   fight.enemies.length = 0;
   fightWorld.visible = true;
@@ -1136,6 +1205,194 @@ $('fightAgain').addEventListener('click', startFight);
 $('fightHome').addEventListener('click', stopFight);
 Object.assign(window.game, { fight, startFight, stopFight, fightPunch });
 
+
+// ---------- online: username, world leaderboard, friends, shared room ----------
+let DB = null, USER = null, ROOM = null, myId = null, myName = '';
+let scoresSnap = [], lastSubmitted = -1, submitTimer = 0, scoresUnsub = null, socTab = 'world';
+const shared = { active: false, peers: new Map(), myPulse: 0, presT: 0 };
+const sharedWorld = new THREE.Group();
+scene.add(sharedWorld);
+const peerLabels = $('peerLabels');
+
+try { myName = localStorage.getItem('girbutzName') || ''; } catch {}
+function setNameChip() {
+  const c = $('nameChip');
+  if (myName) { c.textContent = '👤 ' + myName; c.hidden = false; } else c.hidden = true;
+}
+setNameChip();
+
+async function initOnline() {
+  try { USER = await claude.use('user'); } catch { USER = null; }
+  try { DB = await claude.use('db'); } catch { DB = null; }
+  try { ROOM = await claude.use('room'); } catch { ROOM = null; }
+  if (USER) { try { myId = await USER.id(); } catch {} }
+  if (DB && myId) {
+    try {
+      const snap = await DB.doc('data/users/' + myId + '/profile').get();
+      const d = snap.exists ? snap.data() : null;
+      if (d && d.name) { myName = String(d.name).slice(0, 16); try { localStorage.setItem('girbutzName', myName); } catch {} setNameChip(); }
+    } catch {}
+  }
+  subscribeScores();
+  if (ROOM) ROOM.onPeers(onPeers, () => {});
+}
+
+function subscribeScores() {
+  if (!DB || scoresUnsub) return;
+  try {
+    scoresUnsub = DB.collection('scores').orderBy('best', 'desc').limit(25).onSnapshot((q) => {
+      scoresSnap = q.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
+      if (!$('social').hidden) renderSocial();
+    }, () => {});
+  } catch {}
+}
+function submitScore() {
+  if (!DB || !myId || !myName || state.best <= lastSubmitted) return;
+  lastSubmitted = state.best;
+  try { DB.doc('scores/' + myId).set({ name: myName, best: state.best, ts: Date.now() }); } catch {}
+}
+function submitScoreSoon() {
+  if (!DB || !myId || !myName) return;
+  clearTimeout(submitTimer); submitTimer = setTimeout(submitScore, 2500);
+}
+
+// ---- login ----
+let afterLogin = null;
+function needName(then) {
+  if (myName) { then && then(); return; }
+  afterLogin = then || null;
+  $('login').hidden = false;
+  setTimeout(() => $('loginName').focus(), 50);
+}
+async function doLogin() {
+  const v = $('loginName').value.trim().slice(0, 16);
+  if (!v) return;
+  myName = v; try { localStorage.setItem('girbutzName', myName); } catch {}
+  setNameChip();
+  $('login').hidden = true;
+  if (DB && myId) { try { await DB.doc('data/users/' + myId + '/profile').set({ name: myName }); } catch {} }
+  lastSubmitted = -1; submitScore();
+  const f = afterLogin; afterLogin = null; if (f) f();
+}
+$('loginGo').addEventListener('click', doLogin);
+$('loginName').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+
+// ---- social overlay (leaderboard + friends) ----
+function friendsList() { try { return JSON.parse(localStorage.getItem('girbutzFriends') || '[]'); } catch { return []; } }
+function saveFriends(a) { try { localStorage.setItem('girbutzFriends', JSON.stringify(a)); } catch {} if (DB && myId) { try { DB.doc('data/users/' + myId + '/profile').update({ friends: a }); } catch {} } }
+function row(rank, name, best, me, onRemove) {
+  const el = document.createElement('div'); el.className = 'lbRow' + (me ? ' me' : '');
+  el.innerHTML = `<div class="rk"></div><div class="nm"></div><div class="sc"></div>`;
+  el.children[0].textContent = rank ? '#' + rank : '';
+  el.children[1].textContent = name; el.children[2].textContent = (best ?? 0).toLocaleString('en-US');
+  if (onRemove) { const b = document.createElement('button'); b.className = 'rm'; b.textContent = '✕'; b.onclick = onRemove; el.appendChild(b); }
+  return el;
+}
+function renderSocial() {
+  $('socTitle').textContent = socTab === 'world' ? '🏆 שיא עולם' : '👥 חברים';
+  for (const b of $('socTabs').children) b.className = b.dataset.t === socTab ? 'on' : '';
+  $('socAdd').hidden = socTab !== 'friends';
+  const list = $('socList'); list.replaceChildren();
+  if (!DB) { const m = document.createElement('div'); m.className = 'muted'; m.textContent = 'טבלת השיאים עובדת כשפותחים את המשחק דרך הקישור המשותף (באתר של Claude).'; list.appendChild(m); return; }
+  if (socTab === 'world') {
+    if (!scoresSnap.length) { const m = document.createElement('div'); m.className = 'muted'; m.textContent = 'עדיין אין שיאים — תהיה הראשון!'; list.appendChild(m); return; }
+    scoresSnap.forEach((r, i) => list.appendChild(row(i + 1, r.name || 'מישהו', r.best, r.id === myId)));
+  } else {
+    const fr = friendsList();
+    if (!fr.length) { const m = document.createElement('div'); m.className = 'muted'; m.textContent = 'הוסיפו חברים לפי השם שלהם כדי לראות את השיאים שלהם.'; list.appendChild(m); }
+    fr.forEach((fn) => {
+      const hit = scoresSnap.find((r) => (r.name || '').toLowerCase() === fn.toLowerCase());
+      list.appendChild(row(0, fn, hit ? hit.best : 0, false, () => { saveFriends(friendsList().filter((x) => x !== fn)); renderSocial(); }));
+    });
+  }
+}
+function openSocial() { needName(() => { $('social').hidden = false; socTab = 'world'; renderSocial(); }); }
+$('socialBtn').addEventListener('click', openSocial);
+$('socClose').addEventListener('click', () => { $('social').hidden = true; });
+$('social').addEventListener('pointerdown', (e) => { if (e.target === $('social')) $('social').hidden = true; });
+for (const b of $('socTabs').children) b.addEventListener('click', () => { socTab = b.dataset.t; renderSocial(); });
+$('friendAdd').addEventListener('click', () => {
+  const v = $('friendName').value.trim().slice(0, 16); if (!v) return;
+  const fr = friendsList(); if (!fr.some((x) => x.toLowerCase() === v.toLowerCase())) fr.push(v);
+  saveFriends(fr); $('friendName').value = ''; renderSocial();
+});
+
+// ---- shared living room (room capability) ----
+const PEER_SLOTS = [[-2.0, 0, 0.6], [2.0, 0, 0.6], [-2.6, 0, -1.2], [2.6, 0, -1.2]];
+function onPeers() { if (shared.active) refreshPeers(); }
+function refreshPeers() {
+  if (!ROOM) return;
+  const live = ROOM.peers().filter((pe) => !pe.isMe && pe.presence && pe.presence.active);
+  const seen = new Set();
+  live.slice(0, PEER_SLOTS.length).forEach((pe, i) => {
+    seen.add(pe.peer);
+    let o = shared.peers.get(pe.peer);
+    const pc = (pe.presence.char && nodes[pe.presence.char + '_Root']) ? pe.presence.char : 'shmulik';
+    if (!o || o.char !== pc) {
+      if (o) { sharedWorld.remove(o.node); o.lab.remove(); }
+      const node = nodes[pc + '_Root'].clone(true);
+      node.visible = true;
+      const lab = document.createElement('div'); lab.className = 'peerLabel'; peerLabels.appendChild(lab);
+      o = { node, char: pc, lab, pulse: 0, lastS: -1, name: '', score: 0 };
+      o.fore = node.getObjectByName(pc + '_ForearmR');
+      if (o.fore) o.foreBase = o.fore.quaternion.clone();
+      o.belly = node.getObjectByName(pc + '_Belly');
+      sharedWorld.add(node);
+      shared.peers.set(pe.peer, o);
+    }
+    const slot = PEER_SLOTS[i];
+    o.node.position.set(slot[0], 0, slot[2]);
+    o.node.rotation.y = Math.atan2(-slot[0], -slot[2]);   // face the centre (you)
+    o.name = pe.presence.name || 'מישהו'; o.score = pe.presence.score || 0;
+    if (typeof pe.presence.s === 'number' && pe.presence.s !== o.lastS) { o.lastS = pe.presence.s; o.pulse = 0.35; }
+  });
+  for (const [k, o] of shared.peers) if (!seen.has(k)) { sharedWorld.remove(o.node); o.lab.remove(); shared.peers.delete(k); }
+  $('onlineChip').textContent = `👫 ${live.length + 1} מחוברים`;
+}
+function sharedPresence() {
+  if (!ROOM || !shared.active) return;
+  try { ROOM.presence({ active: true, name: myName || 'מישהו', char: state.equip.char, score: state.best, s: shared.myPulse }); } catch {}
+}
+function startTogether() {
+  needName(() => {
+    if (run.active) stopRun(); if (sneak.active) stopSneak(); if (fight.active) stopFight();
+    shared.active = true; sharedWorld.visible = true;
+    $('togetherBtn').textContent = '🚪 יציאה'; $('onlineChip').hidden = false;
+    applyEquip(true);
+    if (!ROOM) { $('onlineChip').textContent = '👫 פתח דרך הקישור המשותף'; talk('פה משחקים ביחד!', 2000); return; }
+    sharedPresence(); refreshPeers(); talk('בואו נגרבץ ביחד!', 2200);
+  });
+}
+function stopTogether() {
+  shared.active = false; sharedWorld.visible = false;
+  for (const [, o] of shared.peers) { sharedWorld.remove(o.node); o.lab.remove(); }
+  shared.peers.clear();
+  $('togetherBtn').textContent = '👫 ביחד'; $('onlineChip').hidden = true;
+  if (ROOM) { try { ROOM.presence({ active: false }); } catch {} }
+}
+function updateTogether(dt, t) {
+  shared.presT += dt;
+  if (shared.presT > 0.2) { shared.presT = 0; sharedPresence(); }
+  for (const [, o] of shared.peers) {
+    o.pulse = Math.max(0, o.pulse - dt);
+    if (o.fore && o.foreBase) {
+      const w = o.pulse > 0 ? Math.sin(t * 42) * (o.pulse / 0.35) * 0.3 : 0;
+      o.fore.quaternion.copy(o.foreBase).multiply(qWob.setFromAxisAngle(X, w));
+    }
+    if (o.belly) { const br = 1 + Math.sin(t * 1.6 + 1) * 0.02; o.belly.scale.set(br, br, 1 + (br - 1) * 2.5); }
+    o.node.getWorldPosition(vTmp); vTmp.y += 2.0; vTmp.project(camera);
+    if (vTmp.z < 1) {
+      o.lab.style.left = `${(vTmp.x * 0.5 + 0.5) * innerWidth}px`;
+      o.lab.style.top = `${(-vTmp.y * 0.5 + 0.5) * innerHeight}px`;
+      o.lab.innerHTML = ''; const nb = document.createElement('div'); nb.textContent = o.name;
+      const sb = document.createElement('b'); sb.textContent = '🪙 ' + (o.score || 0);
+      o.lab.append(nb, sb); o.lab.style.display = 'block';
+    } else o.lab.style.display = 'none';
+  }
+}
+$('togetherBtn').addEventListener('click', () => (shared.active ? stopTogether() : startTogether()));
+Object.assign(window.game, { shared, startTogether, stopTogether, openSocial });
+
 // ---------- eyes: blink + glance ----------
 const eyeState = { blink: 0, nextBlink: 2, look: new THREE.Vector2(), lookT: new THREE.Vector2(), nextLook: 1.5 };
 function eyeNode(part) { return nodes[`${char}_${part}`]; }
@@ -1183,6 +1440,7 @@ function frame() {
     else if (fight.active) updateFight(dt, t);
     else setPose(char, pose, pose, 0, 1 - Math.exp(-dt * 9), w);
     if (sneak.active) updateSneak(dt, t);
+    if (shared.active) updateTogether(dt, t);
     const breathe = 1 + Math.sin(t * 1.6) * 0.018;
     nodes[`${char}_Belly`].scale.set(breathe, breathe, 1 + (breathe - 1) * 2.5);
     // the happier he is, the further the head tips back
@@ -1221,6 +1479,10 @@ function frame() {
     const wide = camera.aspect > 1;
     camera.position.set(0.5 + Math.sin(t * 0.3) * 0.15, wide ? 2.3 : 2.9, wide ? 5.7 : 7.0);
     camera.lookAt(0, 1.0, -0.7);
+  } else if (shared.active) {
+    const wide = camera.aspect > 1;
+    camera.position.set(Math.sin(t * 0.22) * 0.25, wide ? 2.6 : 3.4, wide ? 6.4 : 8.0);
+    camera.lookAt(0, 0.8, -0.3);
   } else if (!run.active) {
     // in the classroom look down a little more so the table and the ball stay in view
     const inClass = state.equip.place === 'class';
