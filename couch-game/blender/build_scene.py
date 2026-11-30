@@ -129,6 +129,10 @@ WOOD = mat("Wood", (0.30, 0.18, 0.09), 0.5)
 METAL = mat("Metal", (0.75, 0.75, 0.78), 0.3, 1.0)
 CAN = mat("Can", (0.1, 0.6, 0.25), 0.3, 0.6)
 MOUTH = mat("Mouth", (0.35, 0.08, 0.08), 0.6)
+PITA = mat("Pita", (0.9, 0.78, 0.5), 0.75)
+FOIL = mat("Foil", (0.86, 0.87, 0.9), 0.3, 0.7)
+MEAT = mat("Meat", (0.6, 0.3, 0.12), 0.6)
+VEG = mat("Veg", (0.3, 0.6, 0.25), 0.7)
 PILLOW = mat("Pillow", (0.85, 0.65, 0.2), 0.95)
 SCREEN = mat("Screen", (0.1, 0.3, 0.15), 0.3, emit=(0.1, 0.4, 0.2))
 
@@ -392,6 +396,13 @@ def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="b
                                 (-0.15, 0.68), (0.15, 0.68))):
         y = -0.238 + abs(x) * 0.35
         sphere(n(f"Dot{i}"), (x, y, z), (0.018, 0.008, 0.018), RED, e)
+
+    e = empty(n("Emblem_shawarma"), parent=torso)
+    cone(n("ShawPita"), (0, -0.248, 0.625), 0.055, 0.016, 0.12, PITA, e)
+    cone(n("ShawFoil"), (0, -0.242, 0.565), 0.04, 0.058, 0.055, FOIL, e)
+    for i, (dx, dz, m) in enumerate(((-0.02, 0.69, MEAT), (0.02, 0.70, MEAT), (0, 0.72, MEAT),
+                                     (-0.03, 0.70, VEG), (0.03, 0.70, RED), (0, 0.685, VEG))):
+        sphere(n(f"ShawFill{i}"), (dx, -0.25, dz), (0.022, 0.012, 0.022), m, e)
 
     belly_n = empty(n("Belly"), (0, 0.04, 0.9), torso)
     sphere(n("BellyMesh"), (0, 0.0, 0.93), (0.30 * belly, 0.28 * belly, 0.24), SHIRT, belly_n)
