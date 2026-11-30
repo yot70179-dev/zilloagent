@@ -585,6 +585,12 @@ CHARS = {
                              hair_style="none", robot=True, socks=False),
     "ninja": build_character("ninja", (0.8, 0.58, 0.44), (0.1, 0.1, 0.12), (0.05, 0.05, 0.05),
                              hair_style="none", ninja=True),
+    "leader1": build_character("leader1", (0.82, 0.6, 0.46), (0.9, 0.9, 0.92), (0.3, 0.3, 0.33),
+                               belly=1.05, hair_style="combover", glasses=True, sash=True, medal=True),
+    "leader2": build_character("leader2", (0.78, 0.56, 0.42), (0.95, 0.95, 0.97), (0.12, 0.1, 0.08),
+                               belly=1.15, hair_style="balding", mustache=True, sash=True, medal=True),
+    "leader3": build_character("leader3", (0.8, 0.58, 0.44), (0.9, 0.92, 0.95), (0.6, 0.6, 0.62),
+                               belly=1.0, hair_style="buzz", beard=True, glasses=True, sash=True, medal=True),
     "ari": build_character("ari", (0.78, 0.56, 0.42), (0.1, 0.1, 0.12), (0.05, 0.04, 0.03),
                            hair_style="curly", shades=True, chain=True),
     "eli": build_character("eli", (0.74, 0.52, 0.4), (0.2, 0.4, 0.7), (0.06, 0.05, 0.04),
@@ -980,6 +986,16 @@ POSES["criss"] = dict(
     pos=P0, rot=rot(), scratch=["R"], can=True,
     wrist={"R": (T(SCRATCH["R"]), (-1, -0.4, 0.2)), "L": (W((0.47, -0.4, 0.8)), (0.7, 0.2, -0.6))},
     ankle={"R": (W((0.12, -0.5, 0.42)), (0, 0, 1), (1, -0.6, 0)), "L": (W((0.34, -0.72, 0.12)), UP, (0.4, -1, 0))},
+)
+POSES["slouch"] = dict(
+    pos=Vector((0, -0.08, 0.52)), rot=rot(("X", -0.5)), scratch=["R"], can=True,
+    wrist={"R": (T(SCRATCH["R"]), (-1, -0.4, 0.2)), "L": (W((0.5, -0.28, 0.72)), (1, 0, -0.4))},
+    ankle={"R": (W((-0.3, -1.0, 0.12)), UP, (-0.2, -0.6, 1)), "L": (W((0.3, -1.0, 0.12)), UP, (0.2, -0.6, 1))},
+)
+POSES["spread"] = dict(
+    pos=P0, rot=rot(), scratch=["R"], can=False,
+    wrist={"R": (T(SCRATCH["R"]), (-1, -0.4, 0.2)), "L": (W((0.55, -0.2, 1.1)), (1, 0.3, 0.2))},
+    ankle={"R": (W((-0.72, -0.5, 0.12)), UP, (-0.6, -1, 0)), "L": (W((0.72, -0.5, 0.12)), UP, (0.6, -1, 0))},
 )
 for i in range(8):
     POSES[f"run{i}"] = run_pose(i)

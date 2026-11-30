@@ -352,7 +352,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '2.1';
+const VERSION = '2.2';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -376,6 +376,9 @@ const CATALOG = {
     { id: 'clown', name: 'ליצן', ico: '🤡', price: 800, desc: 'אף אדום ושיער צבעוני' },
     { id: 'robot', name: 'רובוט', ico: '🤖', price: 1000, desc: 'מתכת ואנטנה', bonus: 1 },
     { id: 'ninja', name: 'נינג׳ה', ico: '🥷', price: 1300, desc: 'מסכה שחורה', bonus: 2 },
+    { id: 'leader1', name: 'ראש ממשלה', ico: '🎩', price: 1600, desc: 'חליפה, סרט וגביע (מומצא)', bonus: 1 },
+    { id: 'leader2', name: 'שר האוצר', ico: '💼', price: 1700, desc: 'עם שפם וסרט (מומצא)', bonus: 1 },
+    { id: 'leader3', name: 'הנשיא', ico: '🏛️', price: 2000, desc: 'מכובד עם זקן (מומצא)', bonus: 2 },
     { id: 'ari', name: 'ארי לסרי', ico: '😎', price: 1800, desc: 'סקין נדיר', bonus: 1 },
     { id: 'eli', name: 'אלי שור', ico: '💪', price: 2200, desc: 'סקין נדיר מאוד', bonus: 2 },
     { id: 'yotam', name: 'יותם רז 👑', ico: '🌟', price: 4000, desc: 'הסקין הכי נדיר במשחק!', bonus: 3 },
@@ -411,6 +414,8 @@ const CATALOG = {
     { id: 'perch', name: 'הסקרן', ico: '🧐', price: 250, desc: 'רכון קדימה' },
     { id: 'lean', name: 'הנשיא', ico: '🕶️', price: 350, desc: 'שעון לאחור' },
     { id: 'criss', name: 'רגל על רגל', ico: '🦵', price: 300, desc: 'בנחת מוחלטת' },
+    { id: 'slouch', name: 'המתרווח', ico: '🫠', price: 300, desc: 'שקוע בספה' },
+    { id: 'spread', name: 'הפיסוק', ico: '🧘', price: 350, desc: 'רגליים לצדדים' },
   ] },
   clothes: { title: 'בגדים', items: [
     { id: 'default', name: 'מקורי', ico: '👕', price: 0, desc: 'הגופייה המקורית', color: null },
@@ -481,7 +486,7 @@ try {
 } catch {}
 function save() { try { localStorage.setItem('girbutzSave', JSON.stringify(state)); } catch {} if (typeof saveAccountSoon === 'function') saveAccountSoon(); }
 function grantAll() {
-  state.coins = Math.max(state.coins || 0, 100000);
+  state.coins = Math.max(state.coins || 0, 600000);
   for (const cat in CATALOG) for (const it of CATALOG[cat].items) if (!state.owned[cat].includes(it.id)) state.owned[cat].push(it.id);
 }
 grantAll();
@@ -656,6 +661,7 @@ function applyEquip(snap) {
   if (sneak.active) nodes.SneakRoom_super && showSneakRoom();
   if (fight.active) showFightRoom();
   nodes[`${char}_Can`].visible = pose.can;
+  if (!nodes[`${char}_Root`]) { char = 'oren'; eq.char = 'oren'; }
   const root = nodes[`${char}_Root`];
   root.scale.setScalar(findItem('char', eq.char).scale || 1);
   const clo = findItem('clothes', eq.clothes);
