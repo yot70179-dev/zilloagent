@@ -369,7 +369,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '2.5';
+const VERSION = '2.6';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -1780,14 +1780,17 @@ $('friendAdd').addEventListener('click', () => {
 // ---- shared living room (room capability) ----
 const PEER_SLOTS = [[-2.0, 0, 0.6], [2.0, 0, 0.6], [-2.6, 0, -1.2], [2.6, 0, -1.2]];
 function onPeers() { if (shared.active) refreshPeers(); }
-function refreshPeers() {
+function refreshPeers() {   // Claude room source
   if (!ROOM) return;
-  const live = ROOM.peers().filter((pe) => !pe.isMe && pe.presence && pe.presence.active);
+  renderPeers(ROOM.peers().filter((pe) => !pe.isMe && pe.presence && pe.presence.active)
+    .map((pe) => ({ key: pe.peer, char: pe.presence.char, name: pe.presence.name, score: pe.presence.score, s: pe.presence.s })));
+}
+function renderPeers(entries) {   // shared across Claude-room and Firebase sources
   const seen = new Set();
-  live.slice(0, PEER_SLOTS.length).forEach((pe, i) => {
-    seen.add(pe.peer);
-    let o = shared.peers.get(pe.peer);
-    const pc = (pe.presence.char && nodes[pe.presence.char + '_Root']) ? pe.presence.char : 'shmulik';
+  entries.slice(0, PEER_SLOTS.length).forEach((en, i) => {
+    seen.add(en.key);
+    let o = shared.peers.get(en.key);
+    const pc = (en.char && nodes[en.char + '_Root']) ? en.char : 'shmulik';
     if (!o || o.char !== pc) {
       if (o) { sharedWorld.remove(o.node); o.lab.remove(); }
       const node = nodes[pc + '_Root'].clone(true);
@@ -1798,16 +1801,42 @@ function refreshPeers() {
       if (o.fore) o.foreBase = o.fore.quaternion.clone();
       o.belly = node.getObjectByName(pc + '_Belly');
       sharedWorld.add(node);
-      shared.peers.set(pe.peer, o);
+      shared.peers.set(en.key, o);
     }
     const slot = PEER_SLOTS[i];
     o.node.position.set(slot[0], 0, slot[2]);
-    o.node.rotation.y = Math.atan2(-slot[0], -slot[2]);   // face the centre (you)
-    o.name = pe.presence.name || 'מישהו'; o.score = pe.presence.score || 0;
-    if (typeof pe.presence.s === 'number' && pe.presence.s !== o.lastS) { o.lastS = pe.presence.s; o.pulse = 0.35; }
+    o.node.rotation.y = Math.atan2(-slot[0], -slot[2]);
+    o.name = en.name || 'מישהו'; o.score = en.score || 0;
+    if (typeof en.s === 'number' && en.s !== o.lastS) { o.lastS = en.s; o.pulse = 0.35; }
   });
   for (const [k, o] of shared.peers) if (!seen.has(k)) { sharedWorld.remove(o.node); o.lab.remove(); shared.peers.delete(k); }
-  $('onlineChip').textContent = `👫 ${live.length + 1} מחוברים`;
+  $('onlineChip').textContent = `👫 ${entries.length + 1} מחוברים`;
+}
+// ---- Firebase presence: everyone online sees everyone, on the standalone site ----
+let fbOnlineUnsub = null, fbPresTimer = 0;
+function fbPresenceWrite() {
+  if (!FB || !shared.active) return;
+  try { FB.setDoc(FB.doc(FB.db, 'online', FB.uid), { name: myName || 'מישהו', char: state.equip.char, score: state.best, s: shared.myPulse, t: Date.now() }, { merge: true }); } catch {}
+}
+function fbPresenceStart() {
+  if (!FB) return;
+  fbPresenceWrite();
+  try {
+    fbOnlineUnsub = FB.onSnapshot(FB.collection(FB.db, 'online'), (q) => {
+      if (!shared.active) return;
+      const now = Date.now();
+      const entries = q.docs.map((d) => ({ key: d.id, ...(d.data() || {}) }))
+        .filter((e) => e.key !== FB.uid && typeof e.t === 'number' && e.t > now - 15000)
+        .map((e) => ({ key: e.key, char: e.char, name: e.name, score: e.score, s: e.s }));
+      renderPeers(entries);
+    }, () => {});
+  } catch {}
+  fbPresTimer = setInterval(fbPresenceWrite, 1500);
+}
+function fbPresenceStop() {
+  if (fbOnlineUnsub) { try { fbOnlineUnsub(); } catch {} fbOnlineUnsub = null; }
+  if (fbPresTimer) { clearInterval(fbPresTimer); fbPresTimer = 0; }
+  if (FB) { try { FB.setDoc(FB.doc(FB.db, 'online', FB.uid), { t: 0 }, { merge: true }); } catch {} }
 }
 function sharedPresence() {
   if (!ROOM || !shared.active) return;
@@ -1819,8 +1848,9 @@ function startTogether() {
     shared.active = true; sharedWorld.visible = true;
     $('togetherBtn').textContent = '🚪 יציאה'; $('onlineChip').hidden = false;
     applyEquip(true);
-    if (!ROOM) { $('onlineChip').textContent = '👫 פתח דרך הקישור המשותף'; talk('פה משחקים ביחד!', 2000); return; }
-    sharedPresence(); refreshPeers(); talk('בואו נגרבץ ביחד!', 2200);
+    if (!ROOM && !FB) { $('onlineChip').textContent = '👫 פתח דרך הקישור המשותף'; talk('פה משחקים ביחד!', 2000); return; }
+    if (!ROOM && FB) { fbPresenceStart(); talk('בואו נגרבץ ביחד!', 2200); return; }
+    sharedPresence(); refreshPeers(); fbPresenceStart(); talk('בואו נגרבץ ביחד!', 2200);
   });
 }
 function stopTogether() {
@@ -1829,6 +1859,7 @@ function stopTogether() {
   shared.peers.clear();
   $('togetherBtn').textContent = '👫 ביחד'; $('onlineChip').hidden = true;
   if (ROOM) { try { ROOM.presence({ active: false }); } catch {} }
+  fbPresenceStop();
 }
 function updateTogether(dt, t) {
   shared.presT += dt;
