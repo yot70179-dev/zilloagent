@@ -140,6 +140,8 @@
   #dailyBtn { background: linear-gradient(180deg, #ffd84a, #ff9a2a); color: #3a1c00; }
   #autoBtn { background: rgba(255,255,255,.12); color: #fff; }
   #autoBtn.on { background: linear-gradient(180deg, #67e0a3, #1aa36a); color: #073a22; }
+  #gfxBtn { background: rgba(255,255,255,.12); color: #fff; }
+  #gfxBtn.on { background: linear-gradient(180deg, #b58bff, #7a2ae0); color: #fff; }
   #dailyBtn:disabled { background: #4a3a2a; color: #9a8a7a; cursor: default; }
   #resetBtn { background: rgba(255,90,74,.25); color: #ff9a8a; }
   #confirmWrap { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(10,6,4,.7); padding: 16px; }
@@ -231,6 +233,7 @@
     <div id="shopTools">
       <button id="dailyBtn">🎁 מתנה יומית</button>
       <button id="autoBtn">🤖 אוטו</button>
+      <button id="gfxBtn">✨ גרפיקה</button>
       <button id="resetBtn">🔄 איפוס נקודות</button>
     </div>
     <div id="tabs"></div>
@@ -274,8 +277,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js';
+import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/SSAOPass.js';
+import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '1.7';
+const VERSION = '1.8';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -447,6 +455,24 @@ scene.add(lamp);
 const tvLight = new THREE.PointLight(0x7fd0ff, 0, 5);
 scene.add(tvLight);
 
+// ---------- high-quality render pipeline (SSAO + bloom) ----------
+let hiGfx = true;
+try { const g = localStorage.getItem('girbutzGfx'); hiGfx = g === null ? !matchMedia('(pointer: coarse)').matches : g === '1'; } catch { hiGfx = true; }
+let composer = null, ssaoPass = null, bloomPass = null;
+function buildComposer() {
+  try {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    ssaoPass = new SSAOPass(scene, camera, innerWidth, innerHeight);
+    ssaoPass.kernelRadius = 0.4; ssaoPass.minDistance = 0.0015; ssaoPass.maxDistance = 0.08;
+    composer.addPass(ssaoPass);
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.12, 0.35, 1.2);
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+  } catch (e) { composer = null; hiGfx = false; }
+}
+buildComposer();
+
 // TV picture: a tiny football match drawn on a canvas
 const tvCanvas = document.createElement('canvas');
 tvCanvas.width = 128; tvCanvas.height = 72;
@@ -563,6 +589,7 @@ function placeTV() {
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
+  if (composer) { composer.setSize(w, h); if (ssaoPass) ssaoPass.setSize(w, h); if (bloomPass) bloomPass.setSize(w, h); }
   camera.aspect = w / h;
   // keep the whole couch in frame on narrow (portrait) screens
   camera.userData.dist = Math.max(4.6, 2.5 / Math.tan(THREE.MathUtils.degToRad(20)) / camera.aspect * 0.52);
@@ -888,7 +915,14 @@ setInterval(() => {
 }, 480);
 // keep open players from losing anything when a new version is published
 try { window.claude?.hot?.snapshot?.(() => { save(); if (typeof saveAccountNow === 'function') saveAccountNow(); return {}; }); } catch {}
-function openShop() { $('shop').hidden = false; refreshDaily(); refreshAuto(); renderShop(); }
+function refreshGfx() { const b = $('gfxBtn'); b.className = hiGfx && composer ? 'on' : ''; b.textContent = (hiGfx && composer) ? '✨ גרפיקה: גבוהה' : '✨ גרפיקה: רגילה'; if (!composer) b.disabled = true; }
+$('gfxBtn').addEventListener('click', () => {
+  if (!composer) return;
+  hiGfx = !hiGfx;
+  try { localStorage.setItem('girbutzGfx', hiGfx ? '1' : '0'); } catch {}
+  refreshGfx();
+});
+function openShop() { $('shop').hidden = false; refreshDaily(); refreshAuto(); refreshGfx(); renderShop(); }
 function closeShop() { $('shop').hidden = true; }
 $('shopBtn').addEventListener('click', openShop);
 $('shopClose').addEventListener('click', closeShop);
@@ -1817,7 +1851,7 @@ function frame() {
     camera.position.set(Math.sin(t * 0.25) * 0.18, (inClass ? 2.1 : 1.5) + Math.sin(t * 0.4) * 0.03, d);
     camera.lookAt(0, camera.userData.lookY - (inClass ? 0.4 : 0), 0);
   }
-  renderer.render(scene, camera);
+  if (hiGfx && composer) composer.render(); else renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 frame();
