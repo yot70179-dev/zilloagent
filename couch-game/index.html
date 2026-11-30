@@ -372,7 +372,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '2.7';
+const VERSION = '2.8';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -1979,11 +1979,11 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "818376445319",
   appId: "1:818376445319:web:d69f7a07fbeec26c7c5722"
 };
-let FB = null, fbSaveTimer = 0, fbStatus = 'off';
+let FB = null, fbSaveTimer = 0, fbStatus = 'off', fbCount = 0;
 function updateFbChip() {
   const el = $('fbStatus'); if (!el) return;
   if (DB) { el.hidden = true; return; }
-  if (fbStatus === 'connected') { el.hidden = false; el.textContent = '🟢 שרת מחובר'; el.style.color = '#7fe39a'; }
+  if (fbStatus === 'connected') { el.hidden = false; el.textContent = `🟢 מחובר · ${fbCount} שחקנים`; el.style.color = '#7fe39a'; }
   else if (fbStatus === 'connecting' || fbStatus === 'off') { el.hidden = false; el.textContent = '🟡 מתחבר לשרת…'; el.style.color = '#ffd84a'; }
   else { el.hidden = false; el.textContent = '🔴 שרת: ' + fbStatus; el.style.color = '#ff8a7a'; }
 }
@@ -2028,8 +2028,9 @@ async function initFirebase() {
     try {
       onSnapshot(query(collection(db, 'players'), orderBy('best', 'desc'), limit(30)), (q) => {
         scoresSnap = q.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
+        fbCount = scoresSnap.length; if (fbStatus === 'connected') updateFbChip();
         if (!$('social').hidden) renderSocial();
-      }, () => {});
+      }, (err) => { fbStatus = 'read:' + (err && (err.code || err.message) || '?').slice(0, 24); updateFbChip(); });
     } catch {}
     fbStatus = 'connected'; updateFbChip();
     fbSaveNow();                                   // register this player right away
@@ -2046,8 +2047,8 @@ function fbSaveNow() {
     FB.setDoc(FB.doc(FB.db, 'players', FB.uid), {
       name: myName || 'שחקן', best: state.best, score: state.score, coins: state.coins,
       owned: state.owned, equip: state.equip, stats: state.stats, lastSeen: Date.now(),
-    }, { merge: true });
-  } catch {}
+    }, { merge: true }).catch((e) => { fbStatus = 'write:' + String(e && (e.code || e.message) || '?').slice(0, 24); updateFbChip(); });
+  } catch (e) { fbStatus = 'write:' + String(e && (e.code || e.message) || '?').slice(0, 24); updateFbChip(); }
 }
 function fbSaveSoon() { if (!FB) return; clearTimeout(fbSaveTimer); fbSaveTimer = setTimeout(fbSaveNow, 2500); }
 addEventListener('pagehide', () => { if (FB) fbSaveNow(); });
