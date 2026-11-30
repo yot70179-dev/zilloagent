@@ -530,14 +530,26 @@ function scratchSound(vol = 0.35) {
 let heVoice = null;
 function pickVoice() { try { heVoice = (speechSynthesis.getVoices() || []).find((v) => /he|iw/i.test(v.lang)) || null; } catch {} }
 if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-function speak(text) {
-  if (muted || !window.speechSynthesis) return;
+function speak(text, who) {
+  if (muted || !text) return;
+  if (TTS) { try { TTS.speak(text, { voice: who === 'enemy' ? 'glassy' : 'buttery', rate: who === 'enemy' ? 1.05 : 0.98 }).catch(() => {}); return; } catch {} }
+  if (!window.speechSynthesis) return;
   try {
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'he-IL'; u.rate = 0.95; u.pitch = 0.75; u.volume = 1;
+    u.lang = 'he-IL'; u.rate = 0.98; u.pitch = who === 'enemy' ? 0.55 : 0.8; u.volume = 1;
     if (heVoice) u.voice = heVoice;
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   } catch {}
+}
+let lastEnemyVoice = 0;
+function shoutTaunt(sx, sy, ultra) {
+  const tnt = TAUNTS[Math.floor(Math.random() * TAUNTS.length)];
+  const el = document.createElement('div'); el.className = 'float';
+  el.textContent = ultra ? tnt + '!!!' : tnt;
+  el.style.left = `${sx - 14}px`; el.style.top = `${sy - 30}px`;
+  el.style.fontSize = ultra ? '34px' : '24px'; el.style.color = ultra ? '#ff5a4a' : '#ffd84a';
+  document.body.appendChild(el); setTimeout(() => el.remove(), 850);
+  if (performance.now() - lastEnemyVoice > (ultra ? 900 : 1600)) { lastEnemyVoice = performance.now(); speak(tnt, 'enemy'); }
 }
 function groan() {
   const a = audio(); if (!a) return;
@@ -1117,16 +1129,21 @@ function fightInfo() {
 }
 function spawnWave() {
   const count = Math.min(9, 2 + fight.wave);
+  const ultras = Math.min(3, 1 + Math.floor(fight.wave / 3));
+  const um = findItem('undies', state.equip.undies);
+  const scarfMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(um.main), roughness: 0.85, metalness: um.metal || 0 });
   for (let i = 0; i < count; i++) {
-    const type = ARS[i % ARS.length];
-    const node = nodes[`NPC_${type}_Root`].clone();
+    const isU = i < ultras;
+    const type = isU ? 'ultra' : ARS[i % ARS.length];
+    const node = nodes[`NPC_${type}_Root`].clone(true);
     node.visible = true;
+    if (isU) node.traverse((o) => { if (o.isMesh && o.material && /_Scarf$/.test(o.material.name)) o.material = scarfMat; });
     const ang = (i / count) * Math.PI * 2 + Math.random() * 0.4;
     const rad = 3.2 + Math.random() * 1.6;
     const pos = new THREE.Vector3(fight.px + Math.sin(ang) * rad, 0, fight.pz + Math.cos(ang) * rad);
     node.position.copy(pos);
     fightWorld.add(node);
-    fight.enemies.push({ node, pos, state: 'walk', t: 0, hitCd: 0.5 + Math.random() });
+    fight.enemies.push({ node, pos, state: 'walk', t: 0, hitCd: 0.5 + Math.random(), ultra: isU, hp: isU ? 2 : 1 });
   }
   fightInfo();
 }
@@ -1146,7 +1163,7 @@ function startFight() {
   const h = $('hint'); h.hidden = false;
   h.textContent = matchMedia('(pointer: coarse)').matches ? 'גרור כדי לזוז · הקש כדי להרביץ' : 'חצים / WASD כדי לזוז · רווח / הקשה להרביץ';
   setTimeout(() => { if (fight.active) h.hidden = true; }, 5000);
-  fightInfo(); talk(FIGHT_ROOMS[0].line, 2200);
+  fightInfo(); talk('זהירות — האולטראס באים עם צעיפים שלך וצועקים חזק!', 2600);
 }
 function stopFight() {
   fight.active = false; fight.over = false; fkeys.clear();
@@ -1182,16 +1199,25 @@ function fightPunch(x, y) {
   fight.punchT = 0.18; fight.punchLeft = !fight.punchLeft;
   scratchSound(0.3); pop($('score'));
   if (best) {
-    best.state = 'ko'; best.t = 0;
     fight.faceYaw = Math.atan2(best.pos.x - fight.px, best.pos.z - fight.pz);
+    const [sx, sy] = enemyScreenPos(best.node);
+    best.hp = (best.hp || 1) - 1;
+    if (best.hp > 0) {                                   // ultra shrugs off the first hit
+      best.pos.x += (best.pos.x - fight.px) * 0.35; best.pos.z += (best.pos.z - fight.pz) * 0.35;
+      fight.shake = 0.25; tones([260, 160], 'square', 0.05); floatText(sx, sy, '😤');
+      shoutTaunt(sx, sy, true); if (navigator.vibrate) navigator.vibrate(12);
+      return;
+    }
+    best.state = 'ko'; best.t = 0;
     fight.kos++; state.stats.fightKos = (state.stats.fightKos || 0) + 1;
-    fight.coins += 10; state.coins += 10; state.score++; state.stats.scratch++;
-    fight.shake = 0.3;
-    tones([320, 180], 'square', 0.05);
+    const pay = best.ultra ? 25 : 10;
+    fight.coins += pay; state.coins += pay; state.score++; state.stats.scratch++;
+    fight.shake = best.ultra ? 0.5 : 0.3;
+    tones(best.ultra ? [360, 220, 140] : [320, 180], 'square', 0.05);
     pop($('coins'));
-    const [sx, sy] = enemyScreenPos(best.node); floatText(sx, sy, '💥');
-    if (Math.random() < 0.4) { const tnt = TAUNTS[Math.floor(Math.random() * TAUNTS.length)]; floatText(sx, sy - 30, tnt); speak(tnt); }
-    if (navigator.vibrate) navigator.vibrate(15);
+    floatText(sx, sy, best.ultra ? '💥🔥' : '💥');
+    shoutTaunt(sx, sy, best.ultra);
+    if (navigator.vibrate) navigator.vibrate(best.ultra ? 30 : 15);
     if (!fight.enemies.some((e) => e.state === 'walk')) nextWave();
     save(); updateHud();
   }
@@ -1236,8 +1262,10 @@ function updateFight(dt, t) {
         e.node.rotation.y = Math.atan2(fight.px - e.pos.x, fight.pz - e.pos.z);
         if (dist <= 1.1 && e.hitCd <= 0) {
           e.hitCd = 10; e.pos.x -= dx * 1.6; e.pos.z -= dz * 1.6;
-          fight.hp--; fight.hurtT = 0.35; fight.shake = 0.35; fight.faceYaw = Math.atan2(e.pos.x - fight.px, e.pos.z - fight.pz);
-          tones([140, 90], 'sawtooth', 0.08); if (navigator.vibrate) navigator.vibrate(40);
+          fight.hp--; fight.hurtT = 0.35; fight.shake = e.ultra ? 0.55 : 0.35; fight.faceYaw = Math.atan2(e.pos.x - fight.px, e.pos.z - fight.pz);
+          tones([140, 90], 'sawtooth', 0.08); if (navigator.vibrate) navigator.vibrate(e.ultra ? 70 : 40);
+          e.node.getWorldPosition(fv); fv.y += 2; fv.project(camera);
+          if (fv.z < 1) shoutTaunt((fv.x * 0.5 + 0.5) * innerWidth, (-fv.y * 0.5 + 0.5) * innerHeight, e.ultra);
           fightInfo(); if (fight.hp <= 0) fightOver();
         }
       } else {
@@ -1262,7 +1290,7 @@ Object.assign(window.game, { fight, startFight, stopFight, fightPunch });
 
 
 // ---------- online: username, world leaderboard, friends, shared room ----------
-let DB = null, USER = null, ROOM = null, SAMPLE = null, myId = null, myName = '';
+let DB = null, USER = null, ROOM = null, SAMPLE = null, TTS = null, myId = null, myName = '';
 let lastComment = 0, commentTimer = 0;
 let scoresSnap = [], lastSubmitted = -1, submitTimer = 0, scoresUnsub = null, socTab = 'world';
 const shared = { active: false, peers: new Map(), myPulse: 0, presT: 0 };
@@ -1282,6 +1310,7 @@ async function initOnline() {
   try { DB = await claude.use('db'); } catch { DB = null; }
   try { ROOM = await claude.use('room'); } catch { ROOM = null; }
   try { SAMPLE = await claude.use('sample'); } catch { SAMPLE = null; }
+  try { TTS = await claude.use('tts'); } catch { TTS = null; }
   if (USER) { try { myId = await USER.id(); } catch {} }
   if (DB && myId) {
     try {

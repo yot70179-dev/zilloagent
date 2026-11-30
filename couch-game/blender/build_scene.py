@@ -646,7 +646,7 @@ cyl("Run_Coin_Inner", (0, 0, 0), 0.15, 0.06, YELLOW, c, rot=(math.pi / 2, 0, 0),
 
 # ---------- standing NPCs for the "sneak" mode (built facing -Y -> +Z in-game, toward the player) ----------
 def build_npc(nid, skin, shirt, pants, hair, scale=1.0, hat=None, apron=None, stripes=False, cross=False,
-               tank=False, shades=False, chain=False, pstripe=False, gel=False):
+               tank=False, shades=False, chain=False, pstripe=False, gel=False, scarf=False):
     n = lambda t: f"NPC_{nid}_{t}"
     SK = mat(n("Skin"), skin, 0.6)
     SH = mat(n("Shirt"), shirt, 0.9)
@@ -677,6 +677,11 @@ def build_npc(nid, skin, shirt, pants, hair, scale=1.0, hat=None, apron=None, st
     if chain:
         torus(n("Chain"), (0, -0.05, 1.5), 0.11, 0.013, GOLD, e, rot=(0.5, 0, 0))
         sphere(n("Pendant"), (0, -0.16, 1.44), (0.03, 0.015, 0.04), GOLD, e)
+    if scarf:
+        SC = mat(n("Scarf"), (0.82, 0.08, 0.1), 0.85)      # recoloured at runtime to your underwear
+        torus(n("Scarf"), (0, -0.02, 1.56), 0.135, 0.045, SC, e, rot=(0.35, 0, 0))
+        box(n("ScarfEndA"), (0.1, -0.13, 1.28), (0.11, 0.05, 0.42), SC, e, bevel=0.01, rot=(0.1, 0, -0.12))
+        box(n("ScarfEndB"), (0.02, -0.14, 1.26), (0.11, 0.05, 0.38), SC, e, bevel=0.01, rot=(0.1, 0, 0.1))
     cyl(n("Neck"), (0, 0, 1.62), 0.06, 0.1, SK, e)
     hc = Vector((0, 0, 1.78))
     sphere(n("Head"), hc, (0.15, 0.16, 0.17), SK, e)
@@ -721,6 +726,8 @@ build_npc("ars2", (0.66, 0.46, 0.34), (0.08, 0.08, 0.1), (0.07, 0.07, 0.08), (0.
           tank=True, shades=True, chain=True, pstripe=True, gel=True)
 build_npc("ars3", (0.72, 0.5, 0.38), (0.8, 0.1, 0.12), (0.08, 0.08, 0.09), (0.05, 0.04, 0.03),
           tank=True, shades=True, chain=True, pstripe=True, hat="cap")
+build_npc("ultra", (0.64, 0.44, 0.33), (0.07, 0.07, 0.08), (0.06, 0.06, 0.07), (0.04, 0.03, 0.03),
+          scale=1.18, tank=True, shades=True, chain=True, pstripe=True, gel=True, scarf=True)
 
 # ---------- sneak-mode rooms (each group placed at the origin by the game) ----------
 SHELF = mat("Shelf", (0.6, 0.6, 0.62), 0.6)
