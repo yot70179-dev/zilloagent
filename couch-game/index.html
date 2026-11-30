@@ -61,6 +61,8 @@
     font-size: clamp(15px, 4.2vw, 20px); font-weight: 700; text-shadow: 0 2px 6px rgba(0,0,0,.8);
     animation: blink 1.4s ease-in-out infinite; }
   @keyframes blink { 50% { opacity: .45; } }
+  #fbStatus { position: fixed; bottom: calc(6px + env(safe-area-inset-bottom,0px)); right: 10px; font-size: 12px; font-weight: 700;
+    pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.8); z-index: 4; }
   #best { position: fixed; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 12px; opacity: .8; pointer-events: none; }
   .float { position: fixed; pointer-events: none; font-weight: 900; font-size: 26px; color: #ffd84a;
     text-shadow: 0 2px 4px rgba(0,0,0,.8); animation: floatUp .8s ease-out forwards; }
@@ -257,6 +259,7 @@
 <div id="commentary"></div>
 <div id="hint">לחצו / הקישו על רווח כדי לגרבץ</div>
 <div id="best"></div>
+<div id="fbStatus" hidden></div>
 <button id="shopBtn">🛒 חנות</button>
 <button id="modeBtn">🚓 בריחה</button>
 <button id="sneakBtn">😳 בסתר</button>
@@ -369,7 +372,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '2.6';
+const VERSION = '2.7';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -1976,8 +1979,16 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "818376445319",
   appId: "1:818376445319:web:d69f7a07fbeec26c7c5722"
 };
-let FB = null, fbSaveTimer = 0;
+let FB = null, fbSaveTimer = 0, fbStatus = 'off';
+function updateFbChip() {
+  const el = $('fbStatus'); if (!el) return;
+  if (DB) { el.hidden = true; return; }
+  if (fbStatus === 'connected') { el.hidden = false; el.textContent = '🟢 שרת מחובר'; el.style.color = '#7fe39a'; }
+  else if (fbStatus === 'connecting' || fbStatus === 'off') { el.hidden = false; el.textContent = '🟡 מתחבר לשרת…'; el.style.color = '#ffd84a'; }
+  else { el.hidden = false; el.textContent = '🔴 שרת: ' + fbStatus; el.style.color = '#ff8a7a'; }
+}
 async function initFirebase() {
+  fbStatus = 'connecting'; updateFbChip();
   try {
     const V = '10.12.5';
     const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
@@ -2020,9 +2031,14 @@ async function initFirebase() {
         if (!$('social').hidden) renderSocial();
       }, () => {});
     } catch {}
+    fbStatus = 'connected'; updateFbChip();
     fbSaveNow();                                   // register this player right away
     if (!myName) needName(() => fbSaveNow());       // everyone picks a name, no sign-in needed
-  } catch (e) { FB = null; }                        // blocked (e.g. Claude CSP) -> fall back to Claude db / local
+  } catch (e) {
+    FB = null;
+    fbStatus = (e && (e.code || e.message)) ? String(e.code || e.message).slice(0, 40) : 'blocked';
+    updateFbChip();
+  }
 }
 function fbSaveNow() {
   if (!FB) return;
