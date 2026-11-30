@@ -30,6 +30,17 @@
     font-weight: 900; font-size: clamp(20px, 6vw, 34px); color: #ff6a2a; pointer-events: none;
     text-shadow: 0 2px 0 #7a2500, 0 4px 10px rgba(0,0,0,.5); }
   #combo.pop { animation: pop .18s ease-out; }
+  #challenge { position: fixed; top: calc(150px + env(safe-area-inset-top,0px)); left: 50%; transform: translateX(-50%);
+    background: linear-gradient(180deg, #ffd84a, #ff8a2a); color: #3a1c00; font-weight: 900; font-size: clamp(15px,4.2vw,20px);
+    padding: 7px 16px; border-radius: 16px; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,.4); white-space: nowrap; }
+  #boostHud { position: fixed; top: calc(186px + env(safe-area-inset-top,0px)); left: 50%; transform: translateX(-50%);
+    background: linear-gradient(180deg,#b58bff,#7a2ae0); color:#fff; font-weight:900; font-size: clamp(14px,4vw,18px);
+    padding:6px 14px; border-radius:14px; pointer-events:none; box-shadow:0 4px 12px rgba(0,0,0,.4); white-space:nowrap; }
+  #partner { position: fixed; bottom: calc(90px + env(safe-area-inset-bottom,0px)); right: -220px; display:flex; align-items:flex-end; gap:6px;
+    pointer-events:none; transition: right .5s cubic-bezier(.3,1.3,.5,1); z-index:3; }
+  #partner.in { right: max(14px, env(safe-area-inset-right,0px)); }
+  #partnerBody { font-size: 72px; line-height:1; filter: drop-shadow(0 4px 8px rgba(0,0,0,.4)); }
+  #partnerBubble { background:#fff; color:#222; font-weight:800; font-size:15px; padding:8px 12px; border-radius:16px; max-width:150px; text-align:center; box-shadow:0 4px 12px rgba(0,0,0,.35); }
   #tvCh { position: fixed; top: calc(60px + env(safe-area-inset-top,0px)); left: calc(10px + env(safe-area-inset-left,0px));
     height: 38px; border-radius: 19px; border: 0; background: rgba(0,0,0,.55); color: #fff; font: inherit; font-weight: 800;
     font-size: 14px; padding: 0 14px; cursor: pointer; }
@@ -184,6 +195,8 @@
   #dailyBtn { background: linear-gradient(180deg, #ffd84a, #ff9a2a); color: #3a1c00; }
   #autoBtn { background: rgba(255,255,255,.12); color: #fff; }
   #autoBtn.on { background: linear-gradient(180deg, #67e0a3, #1aa36a); color: #073a22; }
+  #boostBtn { background: linear-gradient(180deg,#c58bff,#7a2ae0); color:#fff; }
+  #boostBtn:disabled { background:#4a3a5a; color:#aa9ac0; }
   #gfxBtn { background: rgba(255,255,255,.12); color: #fff; }
   #gfxBtn.on { background: linear-gradient(180deg, #b58bff, #7a2ae0); color: #fff; }
   #dailyBtn:disabled { background: #4a3a2a; color: #9a8a7a; cursor: default; }
@@ -231,6 +244,9 @@
 <div id="watch" hidden></div>
 <div id="coins" class="chip">🪙 <span id="coinsN">0</span></div>
 <div id="combo" hidden></div>
+<div id="challenge" hidden></div>
+<div id="boostHud" hidden></div>
+<div id="partner" hidden><div id="partnerBubble"></div><div id="partnerBody">👩</div></div>
 <button id="tvCh" hidden>📺 ערוץ</button>
 <div id="nameChip" hidden></div>
 <div id="onlineChip" hidden></div>
@@ -282,6 +298,7 @@
     <div id="shopTools">
       <button id="dailyBtn">🎁 מתנה יומית</button>
       <button id="autoBtn">🤖 אוטו</button>
+      <button id="boostBtn">⚡ בוסט</button>
       <button id="gfxBtn">✨ גרפיקה</button>
       <button id="resetBtn">🔄 איפוס נקודות</button>
     </div>
@@ -352,7 +369,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '2.3';
+const VERSION = '2.5';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -470,6 +487,9 @@ const MISSIONS = [
   { id: 'm13', name: '🔥 בלתי נלאה', desc: 'גרבץ 2500 פעמים', stat: 'scratch', goal: 2500, reward: 900 },
   { id: 'm14', name: '🥷 מלך הבסתר', desc: 'נקה 6 חדרים במצב בסתר', stat: 'sneakBest', goal: 6, reward: 700 },
   { id: 'm15', name: '🚓 נמלט אגדי', desc: 'ברח 4000 מטר בבריחה אחת', stat: 'meters', goal: 4000, reward: 1500 },
+  { id: 'm16', name: '⚡ ספרינטר', desc: 'גרבץ 800 פעמים', stat: 'scratch', goal: 800, reward: 400 },
+  { id: 'm17', name: '🏆 אלוף־על', desc: 'גרבץ 10000 פעמים', stat: 'scratch', goal: 10000, reward: 3000 },
+  { id: 'm18', name: '🥊 בריון שכונה', desc: 'הפל 250 ערסים', stat: 'fightKos', goal: 250, reward: 2500 },
   { id: 'super', name: '🏆 סופר אלוף הגירבוץ', desc: 'השלם את כל המשימות', special: true, reward: 1000 },
 ];
 
@@ -489,16 +509,16 @@ try {
   }
 } catch {}
 function save() { try { localStorage.setItem('girbutzSave', JSON.stringify(state)); } catch {} if (typeof saveAccountSoon === 'function') saveAccountSoon(); if (typeof fbSaveSoon === 'function') fbSaveSoon(); }
-function grantAll() {
-  state.coins = Math.max(state.coins || 0, 600000);
-  for (const cat in CATALOG) for (const it of CATALOG[cat].items) if (!state.owned[cat].includes(it.id)) state.owned[cat].push(it.id);
-}
-grantAll();
+function grantAll() { /* disabled: shop now costs coins again, nothing is auto-unlocked */ }
+// small starting gift so new players can buy a first item
+if (state.coins === 0 && state.best === 0) state.coins = 300;
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
 let chill = 0, scratchT = 0, lastScratch = 0, idleSaid = false, muted = false, autoT = 0, lastVoice = 0;
 let combo = 0, comboExpiry = 0, comboMult = 1;
+const challenge = { active: false, target: 0, got: 0, endsAt: 0, reward: 0, next: 12 };
+let boostUntil = 0, boostCooldown = 0, partnerNext = 25;
 
 // ---------- three ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -833,6 +853,10 @@ function scratch(x, y, auto = false) {
   if (!auto && !run.active && !sneak.active && !fight.active) {
     combo++; comboExpiry = performance.now() + 1600; comboMult = Math.min(5, 1 + Math.floor(combo / 12));
     gain *= comboMult;
+    if (challenge.active) { challenge.got++; if (challenge.got >= challenge.target) endChallenge(true); }
+  }
+  if (!auto && performance.now() < boostUntil) gain *= 3;
+  {
   }
   const before = Math.floor(state.score / PER_LEVEL);
   state.score += gain;
@@ -863,6 +887,46 @@ function scratch(x, y, auto = false) {
   updateHud();
 }
 
+function startChallenge() {
+  const target = 15 + Math.floor(Math.random() * 20);
+  challenge.active = true; challenge.target = target; challenge.got = 0; challenge.reward = target * 6;
+  challenge.endsAt = performance.now() + (8 + Math.random() * 4) * 1000;
+  say(`⚡ אתגר! ${target} גירבוצים מהר!`, 2000); speak('אתגר מהירות!'); tones([880, 1040], 'square', 0.06);
+}
+function endChallenge(win) {
+  if (win) {
+    state.coins += challenge.reward;
+    const bn = $('banner'); bn.textContent = `⚡ אתגר הושלם! +${challenge.reward} 🪙`;
+    bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
+    tones([523, 659, 784, 1046]); pop($('coins')); burst(); talk('מהיר! הרווחת מטבעות!', 1800);
+    save(); updateHud();
+  }
+  challenge.active = false; challenge.next = 14 + Math.random() * 12;
+  $('challenge').hidden = true;
+}
+function activateBoost() {
+  if (performance.now() < boostCooldown) return;
+  boostUntil = performance.now() + 30000; boostCooldown = performance.now() + 90000;
+  talk('בוסט! ×3 לחצי דקה! ⚡', 2200); tones([784, 988, 1175], 'square', 0.06); burst();
+  refreshBoost();
+}
+function refreshBoost() {
+  const b = $('boostBtn'); if (!b) return;
+  const now = performance.now();
+  if (now < boostUntil) { b.disabled = true; b.textContent = '⚡ בוסט פעיל'; }
+  else if (now < boostCooldown) { b.disabled = true; b.textContent = `⚡ ${Math.ceil((boostCooldown - now) / 1000)}ש׳`; }
+  else { b.disabled = false; b.textContent = '⚡ בוסט ×3'; }
+}
+const PARTNER_LINES = ['זה מה שאתה עושה?!', 'שוב מגרבץ?!', 'קום מהספה!', 'מצאת עבודה כבר?', 'תתבייש לך!', 'כל היום ככה?!'];
+let partnerTimer = 0;
+function showPartner() {
+  const line = PARTNER_LINES[Math.floor(Math.random() * PARTNER_LINES.length)];
+  $('partnerBubble').textContent = line;
+  const w = $('partner'); w.hidden = false; void w.offsetWidth; w.classList.add('in');
+  speak(line, 'enemy');
+  clearTimeout(partnerTimer);
+  partnerTimer = setTimeout(() => { w.classList.remove('in'); setTimeout(() => { w.hidden = true; }, 600); }, 3200);
+}
 let down = null;
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
@@ -913,6 +977,7 @@ addEventListener('keyup', (e) => {
   else if (e.code === 'ArrowDown' || e.code === 'KeyS') fkeys.delete('d');
 });
 $('mute').addEventListener('click', (e) => { muted = !muted; e.currentTarget.textContent = muted ? '🔇' : '🔊'; e.currentTarget.blur(); });
+$('boostBtn').addEventListener('click', activateBoost);
 $('tvCh').addEventListener('click', (e) => {
   tvChannel = (tvChannel + 1) % TV_CHANNELS.length;
   try { localStorage.setItem('girbutzTvCh', tvChannel); } catch {}
@@ -1047,7 +1112,7 @@ $('gfxBtn').addEventListener('click', () => {
   try { localStorage.setItem('girbutzGfx', hiGfx ? '1' : '0'); } catch {}
   refreshGfx();
 });
-function openShop() { $('shop').hidden = false; refreshDaily(); refreshAuto(); refreshGfx(); renderShop(); }
+function openShop() { $('shop').hidden = false; refreshDaily(); refreshAuto(); refreshGfx(); refreshBoost(); renderShop(); }
 function closeShop() { $('shop').hidden = true; }
 $('shopBtn').addEventListener('click', openShop);
 $('shopClose').addEventListener('click', closeShop);
@@ -2086,6 +2151,7 @@ function updateLife(dt) {
 }
 $('lifeBtn').addEventListener('click', () => (life.active ? stopLife() : startLife(0)));
 Object.assign(window.game, { combo: () => comboMult });
+Object.assign(window.game, { startChallenge, endChallenge, challenge });
 $('lifeNext').addEventListener('click', () => { const won = $('lifeOverTitle').textContent.includes('שרדת'); startLife(won ? life.level + 1 : life.level); });
 $('lifeQuit').addEventListener('click', stopLife);
 Object.assign(window.game, { life, startLife, stopLife });
@@ -2165,6 +2231,23 @@ function frame() {
   if (comboMult > 1 && performance.now() > comboExpiry) { combo = 0; comboMult = 1; }
   const cb = $('combo');
   if (comboMult > 1) { cb.hidden = false; cb.textContent = `🔥 גירבוץ x${comboMult}`; } else cb.hidden = true;
+  // timed scratch challenges (lounge only)
+  const inLounge = ready && !run.active && !sneak.active && !fight.active && !life.active;
+  if (inLounge) {
+    if (!challenge.active) { challenge.next -= dt; if (challenge.next <= 0) startChallenge(); }
+    else {
+      const left = (challenge.endsAt - performance.now()) / 1000;
+      if (left <= 0) endChallenge(false);
+      else { const ch = $('challenge'); ch.hidden = false; ch.textContent = `⚡ ${challenge.got}/${challenge.target} · ${left.toFixed(1)}ש׳`; }
+    }
+  } else if (challenge.active) { endChallenge(false); }
+  // boost indicator
+  const bh = $('boostHud');
+  if (performance.now() < boostUntil) { bh.hidden = false; bh.textContent = `⚡ בוסט ×3 · ${Math.ceil((boostUntil - performance.now()) / 1000)}ש׳`; }
+  else bh.hidden = true;
+  if (!$('shop').hidden) refreshBoost();
+  // nagging partner walks by
+  if (inLounge) { partnerNext -= dt; if (partnerNext <= 0) { showPartner(); partnerNext = 30 + Math.random() * 35; } }
   // TV channel button visible only with a TV equipped, in the lounge
   const showTv = ready && state.equip.tv !== 'none' && !run.active && !sneak.active && !fight.active && !life.active && !shared.active;
   $('tvCh').hidden = !showTv;
