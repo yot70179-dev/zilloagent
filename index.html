@@ -23,6 +23,13 @@
     color: #fff; font: inherit; font-weight: 800; font-size: 17px; display: flex; align-items: center; gap: 6px;
     padding: 0 14px; }
   #coins { right: 10px; pointer-events: none; font-variant-numeric: tabular-nums; }
+  #combo { position: fixed; top: calc(108px + env(safe-area-inset-top,0px)); left: 50%; transform: translateX(-50%);
+    font-weight: 900; font-size: clamp(20px, 6vw, 34px); color: #ff6a2a; pointer-events: none;
+    text-shadow: 0 2px 0 #7a2500, 0 4px 10px rgba(0,0,0,.5); }
+  #combo.pop { animation: pop .18s ease-out; }
+  #tvCh { position: fixed; top: calc(60px + env(safe-area-inset-top,0px)); left: calc(10px + env(safe-area-inset-left,0px));
+    height: 38px; border-radius: 19px; border: 0; background: rgba(0,0,0,.55); color: #fff; font: inherit; font-weight: 800;
+    font-size: 14px; padding: 0 14px; cursor: pointer; }
   #coins.pop { animation: pop .3s ease-out; }
   #mute { left: 10px; width: 42px; padding: 0; justify-content: center; cursor: pointer; }
   #shopBtn { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); right: 14px; border: 0; border-radius: 18px; cursor: pointer;
@@ -218,6 +225,8 @@
 </div>
 <div id="watch" hidden></div>
 <div id="coins" class="chip">🪙 <span id="coinsN">0</span></div>
+<div id="combo" hidden></div>
+<button id="tvCh" hidden>📺 ערוץ</button>
 <div id="nameChip" hidden></div>
 <div id="onlineChip" hidden></div>
 <div id="peerLabels"></div>
@@ -338,7 +347,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '1.9';
+const VERSION = '2.1';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -466,10 +475,16 @@ try {
   }
 } catch {}
 function save() { try { localStorage.setItem('girbutzSave', JSON.stringify(state)); } catch {} if (typeof saveAccountSoon === 'function') saveAccountSoon(); }
+function grantAll() {
+  state.coins = Math.max(state.coins || 0, 100000);
+  for (const cat in CATALOG) for (const it of CATALOG[cat].items) if (!state.owned[cat].includes(it.id)) state.owned[cat].push(it.id);
+}
+grantAll();
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
 let chill = 0, scratchT = 0, lastScratch = 0, idleSaid = false, muted = false, autoT = 0, lastVoice = 0;
+let combo = 0, comboExpiry = 0, comboMult = 1;
 
 // ---------- three ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -535,18 +550,49 @@ const tvCtx = tvCanvas.getContext('2d');
 const tvTex = new THREE.CanvasTexture(tvCanvas);
 tvTex.colorSpace = THREE.SRGBColorSpace;
 const tvMat = new THREE.MeshBasicMaterial({ map: tvTex });
+const TV_CHANNELS = ['⚽ ספורט', '📺 קרטון', '📰 חדשות', '🌅 טבע', '📊 מוזיקה', '❄️ שלג'];
+let tvChannel = 0;
+try { tvChannel = +localStorage.getItem('girbutzTvCh') || 0; } catch {}
 function drawTV(t) {
-  const c = tvCtx;
-  for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#2f9e44' : '#37b24d'; c.fillRect(i * 16, 0, 16, 72); }
-  c.strokeStyle = '#fff'; c.lineWidth = 1.5;
-  c.strokeRect(3, 3, 122, 66); c.beginPath(); c.moveTo(64, 3); c.lineTo(64, 69); c.stroke();
-  c.beginPath(); c.arc(64, 36, 10, 0, 7); c.stroke();
-  for (let i = 0; i < 10; i++) {
-    c.fillStyle = i % 2 ? '#e03131' : '#1c7ed6';
-    c.fillRect(64 + Math.sin(t * 0.7 + i * 1.9) * 50 - 2, 36 + Math.cos(t * 0.9 + i * 2.7) * 26 - 3, 4, 6);
+  const c = tvCtx, W = 128, H = 72;
+  const ch = tvChannel % TV_CHANNELS.length;
+  if (ch === 0) {                                   // football
+    for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#2f9e44' : '#37b24d'; c.fillRect(i * 16, 0, 16, H); }
+    c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(3, 3, 122, 66);
+    c.beginPath(); c.moveTo(64, 3); c.lineTo(64, 69); c.stroke();
+    c.beginPath(); c.arc(64, 36, 10, 0, 7); c.stroke();
+    for (let i = 0; i < 10; i++) { c.fillStyle = i % 2 ? '#e03131' : '#1c7ed6'; c.fillRect(64 + Math.sin(t * 0.7 + i * 1.9) * 50 - 2, 36 + Math.cos(t * 0.9 + i * 2.7) * 26 - 3, 4, 6); }
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(64 + Math.sin(t * 1.3) * 52, 36 + Math.sin(t * 2.1) * 24, 2.2, 0, 7); c.fill();
+  } else if (ch === 1) {                            // cartoon: bouncing smiley
+    c.fillStyle = '#7cc6ff'; c.fillRect(0, 0, W, H);
+    const bx = 64 + Math.sin(t * 2) * 36, by = 44 - Math.abs(Math.sin(t * 4)) * 22;
+    c.fillStyle = '#ffd43b'; c.beginPath(); c.arc(bx, by, 14, 0, 7); c.fill();
+    c.fillStyle = '#222'; c.beginPath(); c.arc(bx - 5, by - 3, 2, 0, 7); c.arc(bx + 5, by - 3, 2, 0, 7); c.fill();
+    c.strokeStyle = '#222'; c.lineWidth = 2; c.beginPath(); c.arc(bx, by + 2, 7, 0.2, Math.PI - 0.2); c.stroke();
+  } else if (ch === 2) {                            // news: anchor + ticker
+    c.fillStyle = '#1b2a4a'; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#d9c2a3'; c.beginPath(); c.arc(44, 40, 13, 0, 7); c.fill();
+    c.fillStyle = '#333'; c.fillRect(31, 46, 26, 26);
+    c.fillStyle = '#c92a2a'; c.fillRect(70, 20, 46, 28);
+    c.fillStyle = '#fff'; for (let i = 0; i < 3; i++) c.fillRect(74, 26 + i * 7, 38 - i * 8, 3);
+    c.fillStyle = '#e03131'; c.fillRect(0, 60, W, 12);
+    c.fillStyle = '#fff'; const tx = (W - (t * 40) % (W + 60));
+    for (let i = 0; i < 6; i++) c.fillRect(tx + i * 20, 64, 12, 4);
+  } else if (ch === 3) {                            // nature
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#8fd0ff'); g.addColorStop(1, '#e7f6ff');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#ffdf5a'; c.beginPath(); c.arc(100, 20, 10, 0, 7); c.fill();
+    c.fillStyle = '#6ab04c'; c.beginPath(); c.moveTo(0, 72); c.quadraticCurveTo(64, 40, 128, 72); c.fill();
+    c.strokeStyle = '#333'; c.lineWidth = 1.5; const bx = (t * 20) % 140 - 10;
+    c.beginPath(); c.arc(bx, 22, 4, 2.6, 4.2); c.arc(bx + 7, 22, 4, 5.2, 6.8); c.stroke();
+  } else if (ch === 4) {                            // music equalizer
+    c.fillStyle = '#120a1e'; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 16; i++) { const h = 8 + (Math.sin(t * 6 + i) * 0.5 + 0.5) * 56; c.fillStyle = `hsl(${(i * 22 + t * 60) % 360},90%,60%)`; c.fillRect(4 + i * 7.6, H - h, 6, h); }
+  } else {                                          // static noise
+    const img = c.getImageData(0, 0, W, H), d = img.data;
+    for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+    c.putImageData(img, 0, 0);
   }
-  c.fillStyle = '#fff'; c.beginPath();
-  c.arc(64 + Math.sin(t * 1.3) * 52, 36 + Math.sin(t * 2.1) * 24, 2.2, 0, 7); c.fill();
   tvTex.needsUpdate = true;
 }
 
@@ -771,8 +817,12 @@ function scratch(x, y, auto = false) {
   if (!ready || life.active) return;
   if (sneak.active && !auto) { sneakScratch(x, y); return; }
   if (fight.active && !auto) { fightPunch(x, y); return; }
-  const gain = auto ? 1 : ((run.active ? 1 : findItem('pose', state.equip.pose).mult || 1)
+  let gain = auto ? 1 : ((run.active ? 1 : findItem('pose', state.equip.pose).mult || 1)
     + (findItem('stick', state.equip.stick).bonus || 0) + (findItem('char', state.equip.char).bonus || 0));
+  if (!auto && !run.active && !sneak.active && !fight.active) {
+    combo++; comboExpiry = performance.now() + 1600; comboMult = Math.min(5, 1 + Math.floor(combo / 12));
+    gain *= comboMult;
+  }
   const before = Math.floor(state.score / PER_LEVEL);
   state.score += gain;
   state.best = Math.max(state.best, state.score);
@@ -780,6 +830,7 @@ function scratch(x, y, auto = false) {
   chill = Math.min(1, chill + (auto ? 0.03 : 0.07));
   if (!auto) { state.stats.scratch++; lastScratch = performance.now(); idleSaid = false; if (!run.active) $('hint').hidden = true; if (navigator.vibrate) navigator.vibrate(8); }
   pop($('score'));
+  if (!auto && comboMult > 1) pop($('combo'));
   floatText((x ?? innerWidth / 2) + (Math.random() - 0.5) * 40, y ?? innerHeight * 0.6, `+${gain}`);
   scratchSound(auto ? 0.12 : 0.35);
   const levels = Math.floor(state.score / PER_LEVEL) - before;
@@ -851,6 +902,13 @@ addEventListener('keyup', (e) => {
   else if (e.code === 'ArrowDown' || e.code === 'KeyS') fkeys.delete('d');
 });
 $('mute').addEventListener('click', (e) => { muted = !muted; e.currentTarget.textContent = muted ? '🔇' : '🔊'; e.currentTarget.blur(); });
+$('tvCh').addEventListener('click', (e) => {
+  tvChannel = (tvChannel + 1) % TV_CHANNELS.length;
+  try { localStorage.setItem('girbutzTvCh', tvChannel); } catch {}
+  e.currentTarget.textContent = TV_CHANNELS[tvChannel];
+  setTimeout(() => { if ($('tvCh')) $('tvCh').textContent = '📺 ערוץ'; }, 1400);
+  e.currentTarget.blur();
+});
 
 // ---------- shop ----------
 let tab = 'char';
@@ -949,6 +1007,7 @@ function resetProgress() {
   state.claimed = {};
   for (const cat in CATALOG) { state.owned[cat] = [CATALOG[cat].items[0].id]; state.equip[cat] = CATALOG[cat].items[0].id; }
   lastSubmitted = -1;
+  grantAll();
   save(); applyEquip(true); updateHud(); renderShop();
 }
 $('dailyBtn').addEventListener('click', claimDaily);
@@ -1763,7 +1822,7 @@ async function loadAccount() {
       applyEquip(true); updateHud();
     }
     accountLoaded = true;
-    saveAccountNow();
+    grantAll(); applyEquip(true); updateHud(); save(); saveAccountNow();
   } catch {}
 }
 function saveAccountNow() {
@@ -1943,6 +2002,7 @@ function updateLife(dt) {
   $('lifeStrikes').textContent = '💔'.repeat(life.strikes) + '🤍'.repeat(Math.max(0, 3 - life.strikes));
 }
 $('lifeBtn').addEventListener('click', () => (life.active ? stopLife() : startLife(0)));
+Object.assign(window.game, { combo: () => comboMult });
 $('lifeNext').addEventListener('click', () => { const won = $('lifeOverTitle').textContent.includes('שרדת'); startLife(won ? life.level + 1 : life.level); });
 $('lifeQuit').addEventListener('click', stopLife);
 Object.assign(window.game, { life, startLife, stopLife });
@@ -2018,6 +2078,13 @@ function frame() {
 
   if (ready) updateEyes(dt, t);
   if (life.active) updateLife(dt);
+  // scratch-combo decay
+  if (comboMult > 1 && performance.now() > comboExpiry) { combo = 0; comboMult = 1; }
+  const cb = $('combo');
+  if (comboMult > 1) { cb.hidden = false; cb.textContent = `🔥 גירבוץ x${comboMult}`; } else cb.hidden = true;
+  // TV channel button visible only with a TV equipped, in the lounge
+  const showTv = ready && state.equip.tv !== 'none' && !run.active && !sneak.active && !fight.active && !life.active && !shared.active;
+  $('tvCh').hidden = !showTv;
 
   if (confLife > 0) {
     confLife -= dt;
