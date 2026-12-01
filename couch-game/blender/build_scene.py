@@ -623,6 +623,15 @@ CHARS = {
     # exclusive grumpy character — original design
     "johnny": build_character("johnny", (0.76, 0.54, 0.42), (0.17, 0.19, 0.24), (0.07, 0.06, 0.05),
                               belly=1.05, hair_style="buzz", beard=True, mustache=True, grumpy=True, chain=True),
+    # --- more original characters ---
+    "rapper": build_character("rapper", (0.5, 0.34, 0.24), (0.08, 0.08, 0.1), (0.04, 0.03, 0.03),
+                              belly=0.95, hair_style="buzz", beard=True, shades=True, chain=True),
+    "hipster": build_character("hipster", (0.82, 0.6, 0.46), (0.12, 0.5, 0.5), (0.3, 0.18, 0.08),
+                               belly=0.9, hair_style="curly", beard=True, glasses=True),
+    "coach": build_character("coach", (0.74, 0.5, 0.36), None, (0.05, 0.04, 0.03),
+                             belly=0.7, arm=1.6, hair_style="buzz", pecs=True),
+    "prof": build_character("prof", (0.86, 0.66, 0.56), (0.93, 0.93, 0.95), (0.9, 0.9, 0.92),
+                            belly=1.05, hair_style="combover", beard=True, glasses=True),
 }
 
 
