@@ -372,7 +372,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '2.8';
+const VERSION = '2.9';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -529,7 +529,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
@@ -542,10 +542,11 @@ const sun = new THREE.DirectionalLight(0xfff4e0, 2.3);
 sun.position.set(-2.5, 4.5, 4);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.radius = 4;
-Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3, bottom: -1, near: 0.5, far: 14 });
-sun.shadow.bias = -0.0004;
-sun.shadow.normalBias = 0.025;
+sun.shadow.radius = 6;
+sun.shadow.blurSamples = 20;
+Object.assign(sun.shadow.camera, { left: -3.2, right: 3.2, top: 3, bottom: -1, near: 0.5, far: 14 });
+sun.shadow.bias = -0.00035;
+sun.shadow.normalBias = 0.03;
 scene.add(sun);
 const rim = new THREE.DirectionalLight(0xbfd8ff, 0.9);     // cool rim light for depth
 rim.position.set(3.5, 2.5, -4);
@@ -554,7 +555,7 @@ scene.add(rim);
 try {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = 0.85;
 } catch (e) { /* older three: skip IBL */ }
 const lamp = new THREE.PointLight(0xffb060, 3, 4);
 lamp.position.set(1.9, 1.2, -0.3);
@@ -568,12 +569,17 @@ try { const g = localStorage.getItem('girbutzGfx'); hiGfx = g === null ? !matchM
 let composer = null, ssaoPass = null, bloomPass = null;
 function buildComposer() {
   try {
-    composer = new EffectComposer(renderer);
+    // HDR + MSAA render target → crisp anti-aliased edges and correct bloom highlights
+    const dpr = Math.min(devicePixelRatio, 2);
+    const rt = new THREE.WebGLRenderTarget(Math.max(2, innerWidth * dpr), Math.max(2, innerHeight * dpr), {
+      type: THREE.HalfFloatType, samples: matchMedia('(pointer: coarse)').matches ? 2 : 4,
+    });
+    composer = new EffectComposer(renderer, rt);
     composer.addPass(new RenderPass(scene, camera));
     ssaoPass = new SSAOPass(scene, camera, innerWidth, innerHeight);
-    ssaoPass.kernelRadius = 0.4; ssaoPass.minDistance = 0.0015; ssaoPass.maxDistance = 0.08;
+    ssaoPass.kernelRadius = 0.5; ssaoPass.minDistance = 0.001; ssaoPass.maxDistance = 0.09;
     composer.addPass(ssaoPass);
-    bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.12, 0.35, 1.2);
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.14, 0.4, 1.1);
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
   } catch (e) { composer = null; hiGfx = false; }
@@ -643,6 +649,10 @@ function onLoad(gltf) {
   gltf.scene.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = true; o.receiveShadow = true;
+      if (o.material && o.material.isMeshStandardMaterial) {
+        o.material.envMapIntensity = 1.15;            // catch the environment → realistic reflections
+        o.material.needsUpdate = true;
+      }
       if (o.material.name === 'BriefsMain') brief.main = o.material;
       if (o.material.name === 'BriefsBand') brief.band = o.material;
       if (o.material.name === 'Screen') { o.material = tvMat; o.castShadow = false; }
