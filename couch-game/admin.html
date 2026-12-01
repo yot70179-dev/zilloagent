@@ -82,6 +82,27 @@
   </div>
 
   <div class="card">
+    <h2>⚡ באסט כוח (נקודות לכל לחיצה)</h2>
+    <label>שמות (מופרדים בפסיק)</label>
+    <input id="buffNames" placeholder="בר, גוני">
+    <div class="row" style="margin-top:6px">
+      <div><label>נקודות לכל לחיצה</label><input id="buffMult" value="1000000"></div>
+      <div><label>דקות</label><input id="buffMin" value="5"></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="buffOn">⚡ הפעל באסט</button>
+      <button id="buffOff" class="alt">בטל באסט</button>
+    </div>
+    <div id="buffMsg" class="sub"></div>
+  </div>
+
+  <div class="card">
+    <h2>📋 כל השחקנים</h2>
+    <button id="loadAll">טען רשימה (50 מובילים)</button>
+    <div id="allList"></div>
+  </div>
+
+  <div class="card">
     <h2>💬 פקודה מהירה</h2>
     <div class="sub">דוגמאות: "תן לדוד 5 מיליון" · "ענבר ניקוד 1000000" · "אירוע כפול" · "הודעה: ברוכים הבאים"</div>
     <div id="chatlog" class="chatlog"></div>
@@ -170,26 +191,53 @@ async function findPlayers(name) {
   snap.forEach((d) => out.push({ id: d.id, ...(d.data() || {}) }));
   return out;
 }
-async function setPlayer(id, best) {
-  await FB.updateDoc(FB.doc(FB.db, 'players', id), { best, score: best, lastSeen: Date.now() });
+const ALL_CHARS = ['oren','shmulik','saba','tzachi','alien','lihu','baby','chef','king','pm','grandma','cowboy','clown','robot','ninja','leader1','leader2','leader3','ari','eli','yotam','johnny'];
+async function setPlayer(id, best) { await FB.updateDoc(FB.doc(FB.db, 'players', id), { best, score: best, lastSeen: Date.now() }); }
+async function setCoins(id, coins) { await FB.updateDoc(FB.doc(FB.db, 'players', id), { coins, lastSeen: Date.now() }); }
+async function grantSkin(id, skin) { await FB.updateDoc(FB.doc(FB.db, 'players', id), { 'owned.char': FB.arrayUnion(skin) }); }
+async function grantAllSkins(id) { await FB.updateDoc(FB.doc(FB.db, 'players', id), { 'owned.char': FB.arrayUnion(...ALL_CHARS) }); }
+
+function mkBtn(label, cls, fn) { const b = document.createElement('button'); b.textContent = label; b.style.flex = 'none'; b.style.padding = '8px 10px'; b.style.fontSize = '13px'; if (cls) b.className = cls; b.onclick = () => fn(b); return b; }
+async function act(b, label, fn, note) { const o = b.textContent; b.disabled = true; b.textContent = '…'; try { await fn(); b.textContent = '✅'; if (note) logAudit(note); setTimeout(() => { b.textContent = o; b.disabled = false; }, 1200); } catch (e) { b.textContent = '❌'; alert('שגיאה: ' + (e.code || e.message)); b.disabled = false; } }
+
+function playerRow(p) {
+  const row = document.createElement('div'); row.className = 'pl'; row.style.flexWrap = 'wrap';
+  const head = document.createElement('div'); head.style.flexBasis = '100%';
+  head.innerHTML = `<b>${p.name || '?'}</b> <span class="sub">· שיא ${(+p.best||0).toLocaleString('en-US')} · 🪙 ${(+p.coins||0).toLocaleString('en-US')}</span>`;
+  row.appendChild(head);
+  const sInp = document.createElement('input'); sInp.placeholder = 'ניקוד'; sInp.style.maxWidth = '120px';
+  row.append(sInp, mkBtn('ניקוד', '', (b) => { const a = parseAmount(sInp.value); if (a == null) { sInp.style.borderColor = '#ff8a7a'; return; } act(b, '', () => setPlayer(p.id, a), `ניקוד ${p.name} → ${a.toLocaleString('en-US')}`); }));
+  const cInp = document.createElement('input'); cInp.placeholder = 'מטבעות'; cInp.style.maxWidth = '120px';
+  row.append(cInp, mkBtn('מטבעות', '', (b) => { const a = parseAmount(cInp.value); if (a == null) { cInp.style.borderColor = '#ff8a7a'; return; } act(b, '', () => setCoins(p.id, a), `מטבעות ${p.name} → ${a.toLocaleString('en-US')}`); }));
+  row.append(mkBtn('🔄 אפס', 'alt', (b) => { if (confirm(`לאפס את ${p.name} ל-0?`)) act(b, '', () => setPlayer(p.id, 0), `אפס ${p.name}`); }));
+  row.append(mkBtn("😠 ג'וני", 'alt', (b) => act(b, '', () => grantSkin(p.id, 'johnny'), `ג'וני → ${p.name}`)));
+  row.append(mkBtn('🎭 כל הדמויות', 'alt', (b) => act(b, '', () => grantAllSkins(p.id), `כל הדמויות → ${p.name}`)));
+  return row;
 }
 function renderPlayers(list, name) {
   const box = $('pResults'); box.replaceChildren();
   if (!list.length) { box.innerHTML = `<div class="sub">לא נמצא שחקן בשם "${name}". (הוא צריך להיכנס למשחק פעם אחת כדי להירשם.)</div>`; return; }
-  list.forEach((p) => {
-    const row = document.createElement('div'); row.className = 'pl';
-    const left = document.createElement('div'); left.innerHTML = `<b>${p.name || '?'}</b><br><span class="sub">שיא נוכחי: ${(+p.best||0).toLocaleString('en-US')}</span>`;
-    const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = 'ניקוד חדש (למשל 5 מיליון)'; inp.style.maxWidth = '150px';
-    const btn = document.createElement('button'); btn.textContent = 'עדכן'; btn.style.flex = 'none';
-    btn.onclick = async () => {
-      const amt = parseAmount(inp.value); if (amt == null) { inp.style.borderColor = '#ff8a7a'; return; }
-      btn.disabled = true; btn.textContent = '…';
-      try { await setPlayer(p.id, amt); btn.textContent = '✅'; logAudit(`עדכן ${p.name} → ${amt.toLocaleString('en-US')}`); }
-      catch (e) { btn.textContent = '❌'; alert('שגיאה: ' + (e.code || e.message)); btn.disabled = false; }
-    };
-    const right = document.createElement('div'); right.className = 'row'; right.style.flex = '1.3'; right.append(inp, btn);
-    row.append(left, right); box.appendChild(row);
-  });
+  list.forEach((p) => box.appendChild(playerRow(p)));
+}
+async function loadAllPlayers() {
+  const box = $('allList'); box.innerHTML = '<div class="sub">טוען…</div>';
+  try {
+    const snap = await FB.getDocs(FB.query(FB.collection(FB.db, 'players'), FB.orderBy('best', 'desc'), FB.limit(50)));
+    const list = []; snap.forEach((d) => list.push({ id: d.id, ...(d.data() || {}) }));
+    box.replaceChildren(); list.forEach((p) => box.appendChild(playerRow(p)));
+  } catch (e) { box.innerHTML = '<div class="sub err">שגיאה: ' + (e.code || e.message) + '</div>'; }
+}
+async function activateBuff(on) {
+  const names = $('buffNames').value.split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
+  const mult = parseAmount($('buffMult').value) || 1000000;
+  const min = parseFloat($('buffMin').value) || 5;
+  const buff = on ? { names, mult, until: Date.now() + min * 60000 } : { names: [], mult: 0, until: 0 };
+  try {
+    await FB.setDoc(FB.doc(FB.db, 'config', 'global'), { buff }, { merge: true });
+    $('buffMsg').textContent = on ? `⚡ באסט פעיל ל-${names.join(', ')} (${mult.toLocaleString('en-US')}/לחיצה, ${min} דק')` : 'הבאסט בוטל';
+    $('buffMsg').className = 'sub ok';
+    logAudit(on ? `באסט: ${names.join(', ')} ×${mult} ל-${min} דק'` : 'ביטל באסט');
+  } catch (e) { $('buffMsg').textContent = '❌ ' + (e.code || e.message); $('buffMsg').className = 'sub err'; }
 }
 
 // ---- quick command ----
@@ -240,6 +288,9 @@ $('loginBtn').addEventListener('click', doLogin);
 $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
 $('cfgSave').addEventListener('click', () => saveConfig(false));
 $('cfgClear').addEventListener('click', () => saveConfig(true));
+$('buffOn').addEventListener('click', () => activateBuff(true));
+$('buffOff').addEventListener('click', () => activateBuff(false));
+$('loadAll').addEventListener('click', loadAllPlayers);
 $('pSearch').addEventListener('click', async () => { const n = $('pName').value.trim(); if (!n) return; $('pResults').innerHTML = '<div class="sub">מחפש…</div>'; try { renderPlayers(await findPlayers(n), n); } catch (e) { $('pResults').innerHTML = '<div class="sub err">שגיאה: ' + (e.code || e.message) + '</div>'; } });
 $('pName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pSearch').click(); });
 $('cmdSend').addEventListener('click', () => { const v = $('cmd').value; $('cmd').value = ''; runCommand(v); });
