@@ -372,7 +372,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '3.1';
+const VERSION = '3.2';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -727,6 +727,7 @@ function onLoad(gltf) {
         o.material.envMapIntensity = 1.15;            // catch the environment → realistic reflections
         const nm = o.material.name || '';
         if (/WindowSky|WindowLit/.test(nm)) applyWindow(o.material);
+        else if (/Floor|Terrazzo|CourtFloor|Parquet|Tile/.test(nm)) applyFloorGloss(o.material);
         else if (/Skin|Belly|Pec|_Ab|Shoulder|Neck|Nose|Jaw|Chin|Palm|Mitten|Thumb|Knuck|Cap|Foot/.test(nm)) applySkin(o.material);
         else if (/Shirt|Brief|Sock|Sash|Leg|Strap|Beard|Hair|Mustache|Curl|Tuft|Bun|Comb/.test(nm)) applyFabric(o.material);
         o.material.needsUpdate = true;
@@ -1430,15 +1431,33 @@ const sneakWorld = new THREE.Group();
 scene.add(sneakWorld);
 let sneakRoomNode = null;
 
+// floating state tag above each person (💤 safe / 👀 turning / ❗ looking)
+function makeTag() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false }));
+  sp.scale.set(0.55, 0.55, 0.55); sp.renderOrder = 999; sp._cv = cv; sp._tx = tx; sp._cur = '';
+  return sp;
+}
+function setTag(sp, emoji, color) {
+  if (sp._cur === emoji) return; sp._cur = emoji;
+  const c = sp._cv.getContext('2d'); c.clearRect(0, 0, 128, 128);
+  if (color) { c.beginPath(); c.arc(64, 66, 54, 0, 7); c.fillStyle = color; c.fill(); c.lineWidth = 6; c.strokeStyle = 'rgba(255,255,255,.85)'; c.stroke(); }
+  c.font = '82px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText(emoji, 64, 70);
+  sp._tx.needsUpdate = true;
+}
+function sneakAnyLooking() { return sneak.npcs.some((o) => o.state === 'looking'); }
+function sneakAnyTurning() { return sneak.npcs.some((o) => o.state === 'turning'); }
+
 function showSneakRoom() {
   for (const r of SNEAK_ROOMS) if (nodes[r.node]) nodes[r.node].visible = false;
   nodes.Room.visible = false; nodes.Classroom.visible = false;
   const r = SNEAK_ROOMS[sneak.room % SNEAK_ROOMS.length];
   sneakRoomNode = nodes[r.node]; sneakRoomNode.visible = true;
 }
+function clearNpcs() { for (const o of sneak.npcs) { sneakWorld.remove(o.node); if (o.tag) sneakWorld.remove(o.tag); } sneak.npcs.length = 0; }
 function spawnNPCs() {
-  for (const o of sneak.npcs) sneakWorld.remove(o.node);
-  sneak.npcs.length = 0;
+  clearNpcs();
   const r = SNEAK_ROOMS[sneak.room % SNEAK_ROOMS.length];
   const count = Math.min(NPC_SLOTS.length, 2 + sneak.stage);
   for (let i = 0; i < count; i++) {
@@ -1448,7 +1467,9 @@ function spawnNPCs() {
     node.position.fromArray(NPC_SLOTS[i]);
     node.rotation.y = Math.PI;                 // back turned (safe)
     sneakWorld.add(node);
-    sneak.npcs.push({ node, yaw: Math.PI });
+    const tag = makeTag(); tag.position.set(node.position.x, node.position.y + 2.05, node.position.z); sneakWorld.add(tag);
+    const o = { node, tag, state: 'away', yaw: Math.PI, timer: 0.6 + Math.random() * (sneakAwayBase() + i * 0.3) };
+    sneak.npcs.push(o); applyNpcTag(o);
   }
 }
 function sneakDur() {
@@ -1456,9 +1477,17 @@ function sneakDur() {
 }
 function setWatch() {
   const w = $('watch');
-  if (sneak.phase === 'safe') { w.textContent = '😌 גרבץ עכשיו!'; w.className = 'safe'; }
-  else if (sneak.phase === 'warn') { w.textContent = '👀 נזהרים…'; w.className = 'warn'; }
-  else { w.textContent = '🛑 אל תזוז!'; w.className = 'danger'; }
+  if (sneakAnyLooking()) { w.textContent = '🛑 אל תזוז!'; w.className = 'danger'; }
+  else if (sneakAnyTurning()) { w.textContent = '👀 מסתובבים…'; w.className = 'warn'; }
+  else { w.textContent = '😌 גרבץ עכשיו!'; w.className = 'safe'; }
+}
+function sneakAwayBase() { return Math.max(0.9, 2.8 - sneak.stage * 0.16); }
+function sneakLookDur() { return 0.8 + Math.min(1.1, sneak.stage * 0.07); }
+function sneakTurnDur() { return Math.max(0.3, 0.65 - sneak.stage * 0.025); }
+function applyNpcTag(o) {
+  if (o.state === 'away') setTag(o.tag, '💤', null);
+  else if (o.state === 'turning') setTag(o.tag, '👀', '#d98a1a');
+  else setTag(o.tag, '❗', '#e23a2a');
 }
 function sneakInfo() { $('sneakInfo').textContent = `🥷 חדר ${sneak.stage} · ${SNEAK_ROOMS[sneak.room % SNEAK_ROOMS.length].id === 'living' ? 'סלון' : SNEAK_ROOMS[sneak.room % SNEAK_ROOMS.length].id === 'super' ? 'סופר' : SNEAK_ROOMS[sneak.room % SNEAK_ROOMS.length].id === 'hospital' ? 'בית חולים' : 'מגרש'}`; }
 
@@ -1480,8 +1509,7 @@ function startSneak() {
 }
 function stopSneak() {
   sneak.active = false; sneak.over = false;
-  for (const o of sneak.npcs) sneakWorld.remove(o.node);
-  sneak.npcs.length = 0; sneakWorld.visible = false;
+  clearNpcs(); sneakWorld.visible = false;
   if (sneakRoomNode) sneakRoomNode.visible = false;
   $('sneakOver').hidden = true; $('shopBtn').hidden = false; $('modeBtn').hidden = false;
   $('sneakInfo').hidden = true; $('watch').hidden = true; $('hint').hidden = true;
@@ -1510,7 +1538,7 @@ function sneakCaught() {
 }
 function sneakScratch(x, y) {
   if (sneak.over) return;
-  if (sneak.phase === 'watch') { sneakCaught(); return; }
+  if (sneakAnyLooking()) { sneakCaught(); return; }
   state.score++; state.stats.scratch++; state.coins += 2; sneak.coins += 2;
   sneak.prog += 100 / 24;
   scratchT = 0.32; lastScratch = performance.now();
@@ -1524,18 +1552,19 @@ function sneakScratch(x, y) {
 }
 function updateSneak(dt, t) {
   if (!sneak.over) {
-    sneak.timer -= dt;
-    if (sneak.timer <= 0) {
-      const d = sneakDur();
-      sneak.phase = sneak.phase === 'safe' ? 'warn' : sneak.phase === 'warn' ? 'watch' : 'safe';
-      sneak.timer = d[sneak.phase];
-      setWatch();
+    for (const o of sneak.npcs) {
+      o.timer -= dt;
+      if (o.timer <= 0) {
+        if (o.state === 'away') { o.state = 'turning'; o.timer = sneakTurnDur(); }
+        else if (o.state === 'turning') { o.state = 'looking'; o.timer = sneakLookDur(); }
+        else { o.state = 'away'; o.timer = 0.6 + Math.random() * sneakAwayBase(); }
+        applyNpcTag(o);
+      }
+      const target = o.state === 'away' ? Math.PI : 0;   // face player while turning/looking
+      o.yaw += (target - o.yaw) * Math.min(1, dt * 8);
+      o.node.rotation.y = o.yaw;
     }
-  }
-  const target = (sneak.phase === 'safe' && !sneak.over) ? Math.PI : 0;   // face player while warning/watching
-  for (const o of sneak.npcs) {
-    o.yaw += (target - o.yaw) * Math.min(1, dt * 7);
-    o.node.rotation.y = o.yaw;
+    setWatch();
   }
   $('sneakInfo').textContent = `🥷 חדר ${sneak.stage} · ${Math.floor(sneak.prog)}%`;
 }
@@ -1817,6 +1846,16 @@ $('loginName').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLog
 
 // ---- social overlay (leaderboard + friends) ----
 function friendsList() { try { return JSON.parse(localStorage.getItem('girbutzFriends') || '[]'); } catch { return []; } }
+async function friendLookup(name) {   // find a friend's record on the server, even outside the top-30
+  if (!FB || !FB.getDocs) return null;
+  try {
+    const q = FB.query(FB.collection(FB.db, 'players'), FB.where('name', '==', name), FB.limit(5));
+    const snap = await FB.getDocs(q);
+    let best = null;
+    snap.forEach((d) => { const v = d.data() || {}; if (!best || (+v.best || 0) > (best.best || 0)) best = { best: +v.best || 0, lastSeen: +v.lastSeen || 0 }; });
+    return best;
+  } catch { return null; }
+}
 function saveFriends(a) { try { localStorage.setItem('girbutzFriends', JSON.stringify(a)); } catch {} if (DB && myId) { try { DB.doc('data/users/' + myId + '/profile').update({ friends: a }); } catch {} } }
 function relTime(ts) {
   if (!ts) return '';
@@ -1839,7 +1878,7 @@ function renderSocial() {
   for (const b of $('socTabs').children) b.className = b.dataset.t === socTab ? 'on' : '';
   $('socAdd').hidden = socTab !== 'friends';
   const list = $('socList'); list.replaceChildren();
-  if (!DB) { const m = document.createElement('div'); m.className = 'muted'; m.textContent = 'טבלת השיאים עובדת כשפותחים את המשחק דרך הקישור המשותף (באתר של Claude).'; list.appendChild(m); return; }
+  if (!DB && !FB) { const m = document.createElement('div'); m.className = 'muted'; m.textContent = fbStatus === 'connecting' ? 'מתחבר לשרת…' : 'אין חיבור לשרת כרגע — נסו שוב בעוד רגע.'; list.appendChild(m); return; }
   if (socTab === 'world') {
     if (!scoresSnap.length) { const m = document.createElement('div'); m.className = 'muted'; m.textContent = 'עדיין אין שיאים — תהיה הראשון!'; list.appendChild(m); return; }
     if (new Date().getHours() >= RAFFLE_HOUR && raffleWinner) {
@@ -1854,7 +1893,17 @@ function renderSocial() {
     if (!fr.length) { const m = document.createElement('div'); m.className = 'muted'; m.textContent = 'הוסיפו חברים לפי השם שלהם כדי לראות את השיאים שלהם.'; list.appendChild(m); }
     fr.forEach((fn) => {
       const hit = scoresSnap.find((r) => (r.name || '').toLowerCase() === fn.toLowerCase());
-      list.appendChild(row(0, fn, hit ? hit.best : 0, false, () => { saveFriends(friendsList().filter((x) => x !== fn)); renderSocial(); }));
+      const r = row(0, fn, hit ? hit.best : 0, false, () => { saveFriends(friendsList().filter((x) => x !== fn)); renderSocial(); }, hit ? hit.lastSeen : 0);
+      list.appendChild(r);
+      // not in the top-30 snapshot? look the friend up directly on the server
+      if (!hit && FB && FB.getDocs) {
+        r.children[2].textContent = '…';
+        friendLookup(fn).then((res) => {
+          if (!res) { r.children[2].textContent = '—'; r.children[1].firstChild && (r.children[1].childNodes[0].textContent = fn + ' '); const sp = document.createElement('span'); sp.className = 'seen'; sp.textContent = 'לא נמצא'; r.children[1].appendChild(sp); return; }
+          r.children[2].textContent = (res.best || 0).toLocaleString('en-US');
+          const sp = document.createElement('span'); sp.className = 'seen'; sp.textContent = relTime(res.lastSeen); r.children[1].appendChild(sp);
+        }).catch(() => { r.children[2].textContent = '—'; });
+      }
     });
   }
 }
@@ -2083,7 +2132,7 @@ async function initFirebase() {
     const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
     const { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence } =
       await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
-    const { getFirestore, doc, getDoc, setDoc, collection, query, orderBy, limit, onSnapshot } =
+    const { getFirestore, doc, getDoc, setDoc, collection, query, orderBy, limit, onSnapshot, where, getDocs } =
       await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
     const app = initializeApp(FIREBASE_CONFIG);
     const auth = getAuth(app);
@@ -2094,7 +2143,7 @@ async function initFirebase() {
       onAuthStateChanged(auth, (u) => { if (u) { clearTimeout(t); res(u.uid); } });
     });
     const db = getFirestore(app);
-    FB = { db, uid, doc, getDoc, setDoc, collection, query, orderBy, limit, onSnapshot };
+    FB = { db, uid, doc, getDoc, setDoc, collection, query, orderBy, limit, onSnapshot, where, getDocs };
     myId = myId || uid;
     // load this player's cloud save
     try {
