@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>מלך הגירבוץ — ניהול</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; background: #15100c; color: #fff; padding: 16px; max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 6px 0 2px; }
+  .sub { color: #b7a99a; font-size: 13px; margin-bottom: 14px; }
+  .card { background: #241a12; border: 1px solid #3a2a1c; border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+  .card h2 { font-size: 16px; margin: 0 0 10px; }
+  label { display: block; font-size: 13px; color: #cdbfb0; margin: 8px 0 4px; }
+  input, select, button, textarea { font: inherit; }
+  input, select, textarea { width: 100%; background: #120d0a; color: #fff; border: 2px solid #3a2a1c; border-radius: 10px; padding: 10px; }
+  button { cursor: pointer; border: 0; border-radius: 10px; padding: 11px 16px; font-weight: 800; background: #ffd84a; color: #3a1c00; }
+  button.alt { background: rgba(255,255,255,.12); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row > * { flex: 1; min-width: 120px; }
+  .pill { display: inline-block; background: #3a2a1c; border-radius: 20px; padding: 4px 10px; font-size: 12px; margin: 2px; }
+  #status { font-size: 13px; }
+  .ok { color: #7fe39a; } .err { color: #ff8a7a; } .warn { color: #ffd84a; }
+  .pl { background: #1b130d; border: 1px solid #3a2a1c; border-radius: 10px; padding: 8px 10px; margin: 6px 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .pl b { color: #ffd84a; }
+  #log { max-height: 160px; overflow-y: auto; font-size: 12px; color: #cdbfb0; }
+  #log div { padding: 3px 0; border-bottom: 1px solid #2a1f16; }
+  .hide { display: none; }
+  .chatlog { max-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .cmsg { max-width: 88%; padding: 7px 10px; border-radius: 12px; font-size: 14px; }
+  .cmsg.me { align-self: flex-start; background: #ffd84a; color: #3a1c00; }
+  .cmsg.bot { align-self: flex-end; background: #332518; }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <h1>🔐 כניסת עובדים</h1>
+  <div class="sub">פאנל הניהול של "מלך הגירבוץ". רק לעובדים מורשים.</div>
+  <div class="card">
+    <label>קוד עובד</label>
+    <input id="code" type="password" placeholder="הקוד שקיבלת" autocomplete="off">
+    <div style="height:10px"></div>
+    <button id="loginBtn">כניסה</button>
+    <div id="loginMsg" class="sub" style="margin-top:8px"></div>
+  </div>
+</div>
+
+<div id="app" class="hide">
+  <h1>🎮 ניהול מלך הגירבוץ</h1>
+  <div class="sub">מחובר כ: <b id="who"></b> · שרת: <span id="status">מתחבר…</span></div>
+
+  <div class="card">
+    <h2>📣 אירוע והודעה גלובלית (לכל השחקנים)</h2>
+    <label>כפל מטבעות (אירוע)</label>
+    <select id="coinMult">
+      <option value="1">רגיל (×1)</option>
+      <option value="2">×2 מטבעות</option>
+      <option value="3">×3 מטבעות</option>
+      <option value="5">×5 מטבעות</option>
+    </select>
+    <label>הודעה שתופיע לכל השחקנים</label>
+    <input id="announce" maxlength="140" placeholder="למשל: אירוע סוף שבוע! מטבעות כפולים 🎉">
+    <div class="row" style="margin-top:8px">
+      <button id="cfgSave">עדכן לכולם</button>
+      <button id="cfgClear" class="alt">נקה הודעה</button>
+    </div>
+    <div id="cfgMsg" class="sub"></div>
+  </div>
+
+  <div class="card">
+    <h2>👤 עריכת שחקן</h2>
+    <label>שם השחקן</label>
+    <div class="row">
+      <input id="pName" placeholder="שם לחיפוש">
+      <button id="pSearch" style="flex:none">חפש</button>
+    </div>
+    <div id="pResults"></div>
+  </div>
+
+  <div class="card">
+    <h2>💬 פקודה מהירה</h2>
+    <div class="sub">דוגמאות: "תן לדוד 5 מיליון" · "ענבר ניקוד 1000000" · "אירוע כפול" · "הודעה: ברוכים הבאים"</div>
+    <div id="chatlog" class="chatlog"></div>
+    <div class="row">
+      <input id="cmd" placeholder="כתוב פקודה…">
+      <button id="cmdSend" style="flex:none">שלח</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📜 יומן פעולות</h2>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script type="module">
+// ===== EMPLOYEES: add a line per employee -> 'their secret code': 'their name' =====
+const EMPLOYEES = {
+  '7070': 'מנהל ראשי',
+  '2468': 'עובד 1',
+  '1357': 'עובד 2',
+};
+// ================================================================================
+
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyANL-xMtBYv7XE9y54IRhJXLT0Gpz9vikk",
+  authDomain: "king-girbutz.firebaseapp.com",
+  projectId: "king-girbutz",
+  storageBucket: "king-girbutz.firebasestorage.app",
+  messagingSenderId: "818376445319",
+  appId: "1:818376445319:web:d69f7a07fbeec26c7c5722"
+};
+const $ = (id) => document.getElementById(id);
+const HE_MULT = [['טריליון',1e12],['מיליארד',1e9],['ביליון',1e9],['מיליון',1e6],['אלף',1e3]];
+function parseAmount(t){ const dm=t.replace(/[,\s](?=\d)/g,'').match(/\d[\d,]*/); let b=dm?+dm[0].replace(/,/g,''):null; for(const [w,m] of HE_MULT) if(t.includes(w)){ b=(b||1)*m; break; } return b; }
+
+let me_name = '';
+try { me_name = localStorage.getItem('girbutzEmp') || ''; } catch {}
+if (me_name) { $('code').value = ''; }
+
+let FB = null;
+async function connect() {
+  const V = '10.12.5';
+  const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+  const { getAuth, signInAnonymously } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+  const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+  const app = initializeApp(FIREBASE_CONFIG);
+  await signInAnonymously(getAuth(app));
+  const db = fs.getFirestore(app);
+  FB = { db, ...fs };
+  $('status').textContent = 'מחובר'; $('status').className = 'ok';
+}
+
+function logAudit(action) {
+  if (!FB) return;
+  try { FB.addDoc(FB.collection(FB.db, 'admin_log'), { who: me_name, action, ts: Date.now() }); } catch {}
+}
+function renderLog(rows) {
+  const el = $('log'); el.replaceChildren();
+  rows.forEach((r) => { const d = document.createElement('div'); const t = new Date(r.ts || 0); d.textContent = `${t.toLocaleString('he-IL')} · ${r.who || '?'}: ${r.action || ''}`; el.appendChild(d); });
+}
+function watchLog() {
+  try { FB.onSnapshot(FB.query(FB.collection(FB.db, 'admin_log'), FB.orderBy('ts', 'desc'), FB.limit(30)), (q) => renderLog(q.docs.map((d) => d.data() || {}))); } catch {}
+}
+
+// ---- global config ----
+async function loadConfig() {
+  try { const d = await FB.getDoc(FB.doc(FB.db, 'config', 'global')); const c = d.exists() ? d.data() : {}; $('coinMult').value = String(c.coinMult || 1); $('announce').value = (c.announceOn ? (c.announce || '') : ''); } catch {}
+}
+async function saveConfig(clear) {
+  const coinMult = +$('coinMult').value || 1;
+  const announce = clear ? '' : $('announce').value.trim();
+  try {
+    await FB.setDoc(FB.doc(FB.db, 'config', 'global'), { coinMult, announce, announceOn: !!announce, updatedBy: me_name, updatedAt: Date.now() }, { merge: true });
+    $('cfgMsg').textContent = '✅ עודכן לכל השחקנים'; $('cfgMsg').className = 'sub ok';
+    logAudit(`אירוע: ×${coinMult}${announce ? ' · הודעה: ' + announce : ' · ללא הודעה'}`);
+    if (clear) $('announce').value = '';
+  } catch (e) { $('cfgMsg').textContent = '❌ שגיאה: ' + (e.code || e.message); $('cfgMsg').className = 'sub err'; }
+}
+
+// ---- player editing ----
+async function findPlayers(name) {
+  const q = FB.query(FB.collection(FB.db, 'players'), FB.where('name', '==', name), FB.limit(10));
+  const snap = await FB.getDocs(q); const out = [];
+  snap.forEach((d) => out.push({ id: d.id, ...(d.data() || {}) }));
+  return out;
+}
+async function setPlayer(id, best) {
+  await FB.updateDoc(FB.doc(FB.db, 'players', id), { best, score: best, lastSeen: Date.now() });
+}
+function renderPlayers(list, name) {
+  const box = $('pResults'); box.replaceChildren();
+  if (!list.length) { box.innerHTML = `<div class="sub">לא נמצא שחקן בשם "${name}". (הוא צריך להיכנס למשחק פעם אחת כדי להירשם.)</div>`; return; }
+  list.forEach((p) => {
+    const row = document.createElement('div'); row.className = 'pl';
+    const left = document.createElement('div'); left.innerHTML = `<b>${p.name || '?'}</b><br><span class="sub">שיא נוכחי: ${(+p.best||0).toLocaleString('en-US')}</span>`;
+    const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = 'ניקוד חדש (למשל 5 מיליון)'; inp.style.maxWidth = '150px';
+    const btn = document.createElement('button'); btn.textContent = 'עדכן'; btn.style.flex = 'none';
+    btn.onclick = async () => {
+      const amt = parseAmount(inp.value); if (amt == null) { inp.style.borderColor = '#ff8a7a'; return; }
+      btn.disabled = true; btn.textContent = '…';
+      try { await setPlayer(p.id, amt); btn.textContent = '✅'; logAudit(`עדכן ${p.name} → ${amt.toLocaleString('en-US')}`); }
+      catch (e) { btn.textContent = '❌'; alert('שגיאה: ' + (e.code || e.message)); btn.disabled = false; }
+    };
+    const right = document.createElement('div'); right.className = 'row'; right.style.flex = '1.3'; right.append(inp, btn);
+    row.append(left, right); box.appendChild(row);
+  });
+}
+
+// ---- quick command ----
+function chat(who, text){ const l=$('chatlog'); const d=document.createElement('div'); d.className='cmsg '+who; d.textContent=text; l.appendChild(d); l.scrollTop=l.scrollHeight; }
+async function runCommand(raw) {
+  const t = (raw || '').trim(); if (!t) return; chat('me', t);
+  // announcement
+  const am = t.match(/הודעה\s*[:：]?\s*(.+)/);
+  if (am) { $('announce').value = am[1].trim(); await saveConfig(false); chat('bot', '📣 ההודעה פורסמה לכל השחקנים.'); return; }
+  if (/אירוע|כפול|מטבעות כפול/.test(t)) {
+    const m = /×?\s*([235])/.exec(t); const mult = m ? +m[1] : 2; $('coinMult').value = String(mult); await saveConfig(false);
+    chat('bot', `🎉 אירוע ×${mult} מטבעות הופעל לכולם!`); return;
+  }
+  if (/בטל אירוע|ללא אירוע|רגיל/.test(t)) { $('coinMult').value = '1'; await saveConfig(false); chat('bot', 'האירוע בוטל (×1).'); return; }
+  // give points to a named player: "<name> <amount>" or "תן ל<name> <amount>"
+  const amt = parseAmount(t);
+  if (amt != null) {
+    // extract a name: strip keywords & numbers
+    let name = t.replace(/תן\s*ל?|ל\s|ניקוד|נקודות|שיא|מטבעות|מיליון|מיליארד|טריליון|אלף|ביליון|[\d,]+/g, '').trim();
+    if (name.length >= 1) {
+      try {
+        const list = await findPlayers(name);
+        if (!list.length) { chat('bot', `לא נמצא שחקן "${name}". שיכנס למשחק פעם אחת כדי להירשם.`); return; }
+        for (const p of list) await setPlayer(p.id, amt);
+        logAudit(`פקודה: ${name} → ${amt.toLocaleString('en-US')} (${list.length})`);
+        chat('bot', `✅ עדכנתי ${list.length} שחקן/ים בשם "${name}" ל-${amt.toLocaleString('en-US')}.`);
+      } catch (e) { chat('bot', '❌ שגיאה: ' + (e.code || e.message)); }
+      return;
+    }
+  }
+  chat('bot', 'לא הבנתי. נסה: "תן לדוד 5 מיליון" · "ענבר 1000000" · "אירוע כפול" · "הודעה: טקסט".');
+}
+
+// ---- login ----
+async function doLogin() {
+  const code = $('code').value.trim();
+  const name = EMPLOYEES[code];
+  if (!name) { $('loginMsg').textContent = 'קוד שגוי ❌'; $('loginMsg').className = 'sub err'; return; }
+  me_name = name; try { localStorage.setItem('girbutzEmp', name); } catch {}
+  $('loginMsg').textContent = 'מתחבר לשרת…'; $('loginMsg').className = 'sub warn';
+  try {
+    await connect();
+    $('login').classList.add('hide'); $('app').classList.remove('hide'); $('who').textContent = me_name;
+    await loadConfig(); watchLog();
+  } catch (e) { $('loginMsg').textContent = 'שגיאת חיבור: ' + (e.code || e.message); $('loginMsg').className = 'sub err'; }
+}
+$('loginBtn').addEventListener('click', doLogin);
+$('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+$('cfgSave').addEventListener('click', () => saveConfig(false));
+$('cfgClear').addEventListener('click', () => saveConfig(true));
+$('pSearch').addEventListener('click', async () => { const n = $('pName').value.trim(); if (!n) return; $('pResults').innerHTML = '<div class="sub">מחפש…</div>'; try { renderPlayers(await findPlayers(n), n); } catch (e) { $('pResults').innerHTML = '<div class="sub err">שגיאה: ' + (e.code || e.message) + '</div>'; } });
+$('pName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pSearch').click(); });
+$('cmdSend').addEventListener('click', () => { const v = $('cmd').value; $('cmd').value = ''; runCommand(v); });
+$('cmd').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const v = $('cmd').value; $('cmd').value = ''; runCommand(v); } });
+</script>
+</body>
+</html>

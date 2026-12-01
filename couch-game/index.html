@@ -68,6 +68,8 @@
   #chatSend { border: 0; border-radius: 12px; padding: 0 18px; font: inherit; font-weight: 900; background: #ffd84a; color: #3a1c00; cursor: pointer; }
   .fx { position: fixed; top: -30px; z-index: 6; pointer-events: none; animation: fall linear forwards; }
   @keyframes fall { to { transform: translateY(110vh) rotate(360deg); opacity: .15; } }
+  #announce { position: fixed; top: calc(150px + env(safe-area-inset-top,0)); left: 50%; transform: translateX(-50%); z-index: 4; max-width: 90vw; background: linear-gradient(180deg,#ffd84a,#ff9a2a); color: #3a1c00; font-weight: 900; font-size: 15px; padding: 8px 16px; border-radius: 20px; box-shadow: 0 4px 14px rgba(0,0,0,.4); text-align: center; pointer-events: none; }
+  #announce[hidden] { display: none; }
   #shopBtn { position: fixed; bottom: 16px; right: 14px; border: 0; border-radius: 18px; cursor: pointer;
     background: linear-gradient(180deg, #ffd84a, #ff9a2a); color: #3a1c00; font: inherit; font-weight: 900;
     font-size: 19px; padding: 12px 20px; box-shadow: 0 5px 0 #b3560a, 0 8px 16px rgba(0,0,0,.4); }
@@ -288,18 +290,13 @@
     <button id="storyClose" class="ghost">סגור</button>
   </div>
 </div>
-<button id="ownerBtn" class="chip" aria-label="שליטה במשחק">💬</button>
-<div id="chatPanel" hidden>
-  <div id="chatHead"><span>💬 שליטה במשחק (בעלים)</span><button id="chatClose">✕</button></div>
-  <div id="chatLog"></div>
-  <div id="chatRow"><input id="chatInput" placeholder="תגיד מה לשנות… למשל: תן 5 מיליון מטבעות" maxlength="90"><button id="chatSend">שלח</button></div>
-</div>
 <div id="bubble"></div>
 <div id="banner"></div>
 <div id="commentary"></div>
 <div id="hint">לחצו / הקישו על רווח כדי לגרבץ</div>
 <div id="best"></div>
 <div id="fbStatus" hidden></div>
+<div id="announce" hidden></div>
 <button id="shopBtn">🛒 חנות</button>
 <button id="modeBtn">🚓 בריחה</button>
 <button id="sneakBtn">😳 בסתר</button>
@@ -412,7 +409,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '3.4';
+const VERSION = '3.5';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -1004,8 +1001,9 @@ function scratch(x, y, auto = false) {
   scratchSound(auto ? 0.12 : 0.35);
   const levels = Math.floor(state.score / PER_LEVEL) - before;
   if (levels > 0) {
-    state.coins += levels * COINS_PER_LEVEL;
-    const bn = $('banner'); bn.textContent = `+${levels * COINS_PER_LEVEL} 🪙 ${rankName()}!`;
+    const won = levels * COINS_PER_LEVEL * (gameEvent.coinMult || 1);
+    state.coins += won;
+    const bn = $('banner'); bn.textContent = `+${won} 🪙 ${rankName()}!` + (gameEvent.coinMult > 1 ? ` (×${gameEvent.coinMult})` : '');
     bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
     pop($('coins')); burst(); tones([392, 523, 659, 784]); talk('אהההההה… 😌', 2400); groan();
     commentate(state.best >= 1000 ? 'milestone' : 'levelup');
@@ -2026,88 +2024,17 @@ $('story').addEventListener('pointerdown', (e) => { if (e.target === $('story'))
 $('storyClaim').addEventListener('click', claimStory);
 updateStoryBadge();
 
-// ---------- owner chat: control the game by talking to it ----------
-const OWNER_CODE = '7070';   // the owner can change this code here
-let ownerOK = false; try { ownerOK = localStorage.getItem('girbutzOwner') === '1'; } catch {}
-const HE_MULT = [['טריליון', 1e12], ['מיליארד', 1e9], ['ביליון', 1e9], ['מיליון', 1e6], ['אלף', 1e3]];
-function parseAmount(t) {
-  const dm = t.replace(/[,\s](?=\d)/g, '').match(/\d[\d,]*/);
-  let base = dm ? +dm[0].replace(/,/g, '') : null;
-  for (const [w, m] of HE_MULT) if (t.includes(w)) { base = (base || 1) * m; break; }
-  return base;
-}
-function chatSay(who, text) {
-  const log = $('chatLog'); const d = document.createElement('div');
-  d.className = 'cmsg ' + who; d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight;
-}
-function fxRain(emoji, n) {
-  for (let i = 0; i < n; i++) { const e = document.createElement('div'); e.className = 'fx'; e.textContent = emoji;
-    e.style.left = Math.random() * 100 + 'vw'; e.style.animationDuration = (2 + Math.random() * 3) + 's'; e.style.fontSize = (18 + Math.random() * 22) + 'px';
-    document.body.appendChild(e); setTimeout(() => e.remove(), 5200); }
-}
-function setNight(on) {
+// ---------- live config from the employee admin panel (config/global) ----------
+const gameEvent = { coinMult: 1 };
+function applyGlobalConfig(cfg) {
   try {
-    if (on) { scene.background.set(0x0a0a16); renderer.toneMappingExposure = 0.75; lamp.intensity = 6; }
-    else { scene.background.set(0x1b1410); renderer.toneMappingExposure = 1.0; lamp.intensity = 3; }
+    cfg = cfg || {};
+    gameEvent.coinMult = Math.max(1, +cfg.coinMult || 1);
+    const an = (cfg.announce && cfg.announceOn) ? String(cfg.announce).slice(0, 140) : '';
+    const el = $('announce');
+    if (el) { if (an) { el.textContent = '📣 ' + an; el.hidden = false; } else { el.hidden = true; } }
   } catch {}
 }
-function scaleChar(k) { try { const r = nodes[state.equip.char + '_Root']; if (r) r.scale.setScalar(k); } catch {} }
-function equipByName(t) {
-  for (const cat in CATALOG) for (const it of CATALOG[cat].items) {
-    const nm = (it.name || '').replace(/[^֐-׿a-zA-Z ]/g, '').trim();
-    if (nm.length > 1 && t.includes(nm)) {
-      if (!state.owned[cat].includes(it.id)) state.owned[cat].push(it.id);
-      state.equip[cat] = it.id; applyEquip(true); save(); updateHud(); return it.name;
-    }
-  }
-  return null;
-}
-function applyCommand(raw) {
-  const t = (raw || '').trim(); if (!t) return;
-  chatSay('me', t);
-  if (/פתח (את )?הכול|פתח הכל|הכל פתוח|תן הכל/.test(t)) {
-    let c = 0; for (const cat in CATALOG) for (const it of CATALOG[cat].items) if (!state.owned[cat].includes(it.id)) { state.owned[cat].push(it.id); c++; }
-    save(); updateHud(); try { burst(); } catch {} chatSay('bot', `פתחתי ${c} פריטים — הכול נגיש בחנות! 🔓`); return;
-  }
-  if (/אפס|התחל מחדש|רסט/.test(t)) { chatSay('bot', 'כדי לאפס — לחץ על כפתור "אפס" בחנות (דורש אישור).'); return; }
-  const amt = parseAmount(t);
-  if (/מטבע|כסף|קוינ|coin/i.test(t) && amt != null) {
-    if (/קבע|שווה|בדיוק|הפוך ל/.test(t)) state.coins = amt; else state.coins += amt;
-    save(); updateHud(); chatSay('bot', `💰 מטבעות: ${state.coins.toLocaleString('en-US')}`); return;
-  }
-  if (/נקוד|ניקוד|שיא|נקודות|score|point/i.test(t) && amt != null) {
-    state.score = amt; state.best = Math.max(state.best, amt);
-    save(); updateHud(); try { fbSaveNow(); } catch {} chatSay('bot', `🏆 ניקוד ושיא: ${amt.toLocaleString('en-US')}`); return;
-  }
-  if (/קונפטי|חגיגה|מסיבה|זיקוק/.test(t)) { fxRain('🎉', 44); try { burst(); } catch {} chatSay('bot', '🎉 מסיבה!'); return; }
-  if (/שלג|חורף/.test(t)) { fxRain('❄️', 50); chatSay('bot', '❄️ יורד שלג'); return; }
-  if (/גשם/.test(t)) { fxRain('💧', 50); chatSay('bot', '🌧️ גשם'); return; }
-  if (/לב|אהבה/.test(t)) { fxRain('❤️', 40); chatSay('bot', '❤️ אהבה באוויר'); return; }
-  if (/לילה|חושך/.test(t)) { setNight(true); chatSay('bot', '🌙 לילה טוב'); return; }
-  if (/יום|אור|בוקר/.test(t)) { setNight(false); chatSay('bot', '☀️ יום!'); return; }
-  if (/ענק|גדול|גדל/.test(t)) { scaleChar(1.6); chatSay('bot', '🦣 ענקקק!'); return; }
-  if (/קטן|ננס|הקטן/.test(t)) { scaleChar(0.6); chatSay('bot', '🐭 קטנטן'); return; }
-  if (/רגיל|נורמלי/.test(t)) { scaleChar(1); chatSay('bot', 'חזרה לגודל רגיל'); return; }
-  if (/אוטומט|רובוט|לבד/.test(t)) { try { $('autoBtn').click(); } catch {} chatSay('bot', '🤖 גירבוץ אוטומטי — הופעל/כובה'); return; }
-  const eq = equipByName(t);
-  if (eq) { chatSay('bot', `✨ החלפתי ל: ${eq}`); return; }
-  chatSay('bot', 'לא הבנתי 🤔 דוגמאות: "תן 5 מיליון מטבעות" · "ניקוד 1000000" · "דמות המלך" · "תחתוני על" · "לילה" · "קונפטי" · "ענק" · "פתח הכול".');
-}
-function openChat() {
-  if (!ownerOK) {
-    const code = prompt('קוד בעלים כדי לפתוח שליטה במשחק:');
-    if (code === OWNER_CODE) { ownerOK = true; try { localStorage.setItem('girbutzOwner', '1'); } catch {} }
-    else { if (code != null) alert('קוד שגוי'); return; }
-  }
-  $('chatPanel').hidden = false;
-  if (!$('chatLog').children.length) chatSay('bot', 'שלום בעלים 👑 תגיד לי מה לשנות במשחק — ואני אעשה את זה מיד.');
-  setTimeout(() => $('chatInput').focus(), 50);
-}
-function sendChat() { const v = $('chatInput').value; if (!v.trim()) return; $('chatInput').value = ''; applyCommand(v); }
-$('ownerBtn').addEventListener('click', openChat);
-$('chatClose').addEventListener('click', () => { $('chatPanel').hidden = true; });
-$('chatSend').addEventListener('click', sendChat);
-$('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
 
 // ---- shared living room (room capability) ----
 const PEER_SLOTS = [[-2.0, 0, 0.6], [2.0, 0, 0.6], [-2.6, 0, -1.2], [2.6, 0, -1.2]];
@@ -2361,6 +2288,8 @@ async function initFirebase() {
         if (!$('social').hidden) renderSocial();
       }, (err) => { fbStatus = 'read:' + (err && (err.code || err.message) || '?').slice(0, 24); updateFbChip(); });
     } catch {}
+    // live global config set by the employee admin panel (events, announcements)
+    try { onSnapshot(doc(db, 'config', 'global'), (d) => applyGlobalConfig(d.exists() ? d.data() : {}), () => {}); } catch {}
     fbStatus = 'connected'; updateFbChip();
     fbSaveNow();                                   // register this player right away
     if (!myName) needName(() => fbSaveNow());       // everyone picks a name, no sign-in needed
