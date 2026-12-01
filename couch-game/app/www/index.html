@@ -411,7 +411,7 @@ import { SSAOPass } from './vendor/jsm/postprocessing/SSAOPass.js';
 import { UnrealBloomPass } from './vendor/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from './vendor/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '3.8';
+const VERSION = '3.9';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -442,6 +442,10 @@ const CATALOG = {
     { id: 'eli', name: 'אלי שור', ico: '💪', price: 2200, desc: 'סקין נדיר מאוד', bonus: 2 },
     { id: 'yotam', name: 'יותם רז 👑', ico: '🌟', price: 4000, desc: 'הסקין הכי נדיר במשחק!', bonus: 3 },
     { id: 'johnny', name: "ג'וני המריר 😠", ico: '😠', price: 999999, desc: 'דמות אקסקלוסיבית — מריר כל הזמן. לא בחנות.', exclusive: true, bonus: 3 },
+    { id: 'rapper', name: 'ראפר', ico: '🎤', price: 1400, desc: 'משקפי שמש, זקן ושרשרת', bonus: 2 },
+    { id: 'hipster', name: 'היפסטר', ico: '🧑‍🎨', price: 1100, desc: 'תלתלים, זקן ומשקפיים' },
+    { id: 'coach', name: 'מאמן כושר', ico: '🏋️', price: 1600, desc: 'שרירים וזרועות ענק', bonus: 2 },
+    { id: 'prof', name: 'פרופסור', ico: '🧑‍🏫', price: 1300, desc: 'שיער לבן, זקן ומשקפיים', bonus: 1 },
   ] },
   undies: { title: 'תחתונים', items: [
     { id: 'hero', name: 'גיבור־על', ico: '🦸', price: 0, desc: 'כחול־אדום עם סמל', main: 0x0d38bf, band: 0xd10d0f },
