@@ -46,6 +46,14 @@
     font-size: 14px; padding: 0 14px; cursor: pointer; }
   #coins.pop { animation: pop .3s ease-out; }
   #mute { left: 10px; width: 42px; padding: 0; justify-content: center; cursor: pointer; }
+  #storyBtn { left: 60px; gap: 6px; padding: 0 13px; cursor: pointer; font-weight: 800; }
+  #storyBtn .badge { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; border-radius: 9px; background: #ff4a6a; color: #fff; font-size: 12px; font-weight: 900; display: none; align-items: center; justify-content: center; padding: 0 3px; }
+  #storyBtn.has .badge { display: flex; animation: mlow 1.1s infinite; }
+  #story { position: fixed; inset: 0; z-index: 7; display: grid; place-items: center; background: rgba(10,6,4,.68); padding: 16px; }
+  #story[hidden] { display: none; }
+  #storyText { line-height: 1.55; font-size: 16px; }
+  #storyBar { width: 100%; height: 12px; border-radius: 8px; background: rgba(0,0,0,.35); overflow: hidden; }
+  #storyFill { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffd84a, #ff8a2a); border-radius: 8px; transition: width .3s; }
   #shopBtn { position: fixed; bottom: 16px; right: 14px; border: 0; border-radius: 18px; cursor: pointer;
     background: linear-gradient(180deg, #ffd84a, #ff9a2a); color: #3a1c00; font: inherit; font-weight: 900;
     font-size: 19px; padding: 12px 20px; box-shadow: 0 5px 0 #b3560a, 0 8px 16px rgba(0,0,0,.4); }
@@ -254,6 +262,18 @@
 <div id="onlineChip" hidden></div>
 <div id="peerLabels"></div>
 <button id="mute" class="chip" aria-label="השתקה">🔊</button>
+<button id="storyBtn" class="chip" aria-label="סיפור">📖 סיפור<span class="badge">!</span></button>
+<div id="story" hidden>
+  <div class="card" role="dialog" aria-label="סיפור">
+    <h2 id="storyTitle" style="margin:0;text-align:center"></h2>
+    <div id="storyChapter" class="muted" style="text-align:center;font-weight:800"></div>
+    <p id="storyText"></p>
+    <div id="storyBar"><i id="storyFill"></i></div>
+    <div id="storyGoal" class="muted" style="text-align:center"></div>
+    <button id="storyClaim" class="primary">קבל פרס</button>
+    <button id="storyClose" class="ghost">סגור</button>
+  </div>
+</div>
 <div id="bubble"></div>
 <div id="banner"></div>
 <div id="commentary"></div>
@@ -372,7 +392,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '3.2';
+const VERSION = '3.3';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -927,6 +947,7 @@ function updateHud() {
   $('coinsN').textContent = state.coins;
   $('shopCoins').textContent = `🪙 ${state.coins}`;
   $('best').textContent = `שיא: ${state.best} · גרסה ${VERSION}`;
+  try { updateStoryBadge(); } catch {}   // STORY const may be in TDZ during early init
 }
 function floatText(x, y, txt) {
   const el = document.createElement('div');
@@ -1917,6 +1938,73 @@ $('friendAdd').addEventListener('click', () => {
   const fr = friendsList(); if (!fr.some((x) => x.toLowerCase() === v.toLowerCase())) fr.push(v);
   saveFriends(fr); $('friendName').value = ''; renderSocial();
 });
+
+// ---------- story mode: a comedic rise-to-legend campaign ----------
+const STORY = [
+  { id: 's1', title: '🛋️ הכורסה הקדושה', stat: 'scratch', goal: 50, reward: 100,
+    text: 'הכול התחיל בספה. יום רגיל, שלט ביד אחת… והיד השנייה מצאה ייעוד. גרבץ 50 גירבוצים ותגלה את הכוח שבתוכך.' },
+  { id: 's2', title: '👃 הגירוד שנשמע ברחוב', stat: 'scratch', goal: 300, reward: 150,
+    text: 'השכנים התחילו ללחוש. "שמעת? יש אחד בבניין שמגרבץ כמו אלוף." גרבץ 300 פעמים — והשם שלך יתחיל להסתובב.' },
+  { id: 's3', title: '😳 לגרבץ בלי שיראו', stat: 'sneakBest', goal: 1, reward: 200,
+    text: 'אבל לא בכל מקום מותר! בסופר, בבית חולים, במגרש — צריך לגרבץ בחשאי. נקה חדר אחד במצב "בסתר".' },
+  { id: 's4', title: '🚓 המשטרה בדלת', stat: 'meters', goal: 400, reward: 300,
+    text: 'משטרת הגירבוצים שמה עליך עין. "עצור! גירבוץ בפרהסיה!" תברח! עבור 400 מטר במצב "בריחה".' },
+  { id: 's5', title: '💪 הערסים של השכונה', stat: 'fightKos', goal: 3, reward: 400,
+    text: 'הערסים של השכונה לא אהבו שאתה גונב להם את ההצגה. הראה להם מי הבוס — הפל 3 ערסים במצב "מכות".' },
+  { id: 's6', title: '📣 השמועה מתפשטת', stat: 'scratch', goal: 1500, reward: 500,
+    text: 'עכשיו כולם מדברים עליך. ילדים מחקים אותך בהפסקה. גרבץ 1500 פעמים — האגדה מתחילה לקרום עור וגידים.' },
+  { id: 's7', title: '🥷 אמן הסתר', stat: 'sneakBest', goal: 4, reward: 700,
+    text: 'למדת לקרוא כל עין בחדר. אף אחד לא יתפוס אותך. נקה 4 חדרים במצב "בסתר" והפוך לנינג׳ת הגירבוץ.' },
+  { id: 's8', title: '🏃 מרדף ברחובות', stat: 'runs', goal: 3, reward: 900,
+    text: 'המרדפים הפכו לשגרה. אתה מהיר מהצל שלך. השלם 3 בריחות מלאות — העיר כולה מכירה את הגב שלך.' },
+  { id: 's9', title: '🔥 קרב הערסים הגדול', stat: 'fightKos', goal: 15, reward: 1200,
+    text: 'כל הערסים של כל השכונות התאחדו נגדך. קרב אחד גדול. הפל 15 ערסים והוכתר כאלוף הרחוב.' },
+  { id: 's10', title: '🛍️ אספן הסגנון', stat: 'bought', goal: 8, reward: 1500,
+    text: 'אגדה צריכה סטייל. תחתוני על, ספות מלכים, סקינים נדירים. קנה 8 פריטים בחנות והתלבש כמו מלך.' },
+  { id: 's11', title: '🏆 אליפות הגירבוץ', stat: 'scratch', goal: 6000, reward: 2500,
+    text: 'הגעת לגמר אליפות העולם בגירבוץ. מול אלפי צופים. גרבץ 6000 פעמים — ותיגע בכס המלוכה.' },
+  { id: 's12', title: '👑 מלך הגירבוץ', stat: 'scratch', goal: 20000, reward: 5000,
+    text: 'הרגע הגדול. 20,000 גירבוצים. הכתר שלך. מהבטלן על הספה — למלך הגירבוץ האמיתי. סיפור של חיים שלמים ביד אחת.' },
+];
+const STORY_LBL = { scratch: 'גירבוצים', meters: 'מטר בריחה', runs: 'בריחות', sneakBest: 'חדרי סתר', fightKos: 'ערסים שהופלו', bought: 'פריטים בחנות' };
+function storyCurrent() { return STORY.find((c) => !state.claimed['st_' + c.id]) || null; }
+function storyProg(c) { return Math.min(state.stats[c.stat] || 0, c.goal); }
+function storyReady() { const c = storyCurrent(); return !!c && storyProg(c) >= c.goal; }
+function updateStoryBadge() { const b = $('storyBtn'); if (b) b.classList.toggle('has', storyReady()); }
+function renderStory() {
+  const c = storyCurrent();
+  const done = STORY.filter((x) => state.claimed['st_' + x.id]).length;
+  if (!c) {
+    $('storyTitle').textContent = '👑 סוף הסיפור';
+    $('storyChapter').textContent = `סיימת את כל ${STORY.length} הפרקים!`;
+    $('storyText').textContent = 'הפכת מבטלן על הספה למלך הגירבוץ האמיתי. אין עוד מי שיגרבץ כמוך. (עוד פרקים בקרוב!)';
+    $('storyFill').style.width = '100%'; $('storyGoal').textContent = ''; $('storyClaim').hidden = true; return;
+  }
+  const p = storyProg(c), ok = p >= c.goal;
+  $('storyTitle').textContent = c.title;
+  $('storyChapter').textContent = `פרק ${done + 1} מתוך ${STORY.length}`;
+  $('storyText').textContent = c.text;
+  $('storyFill').style.width = Math.round(p / c.goal * 100) + '%';
+  $('storyGoal').textContent = `${STORY_LBL[c.stat] || 'יעד'}: ${p.toLocaleString('en-US')} / ${c.goal.toLocaleString('en-US')}`;
+  $('storyClaim').hidden = false; $('storyClaim').disabled = !ok;
+  $('storyClaim').textContent = ok ? `קבל ${c.reward} 🪙 והמשך` : 'עוד לא הושלם — תמשיך לשחק!';
+}
+function claimStory() {
+  const c = storyCurrent(); if (!c || storyProg(c) < c.goal) return;
+  state.claimed['st_' + c.id] = true; state.coins += c.reward;
+  try { tones([523, 659, 784, 1046]); burst(); } catch {}
+  save(); updateHud(); updateStoryBadge(); renderStory();
+  talk('פרק הושלם! +' + c.reward + ' 🪙', 2200);
+  const nx = storyCurrent();
+  const bn = $('banner'); bn.textContent = nx ? `📖 פרק חדש: ${nx.title}` : '👑 סיימת את הסיפור!';
+  bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
+}
+function openStory() { $('story').hidden = false; renderStory(); }
+$('storyBtn').addEventListener('click', openStory);
+$('storyClose').addEventListener('click', () => { $('story').hidden = true; });
+$('story').addEventListener('pointerdown', (e) => { if (e.target === $('story')) $('story').hidden = true; });
+$('storyClaim').addEventListener('click', claimStory);
+updateStoryBadge();
 
 // ---- shared living room (room capability) ----
 const PEER_SLOTS = [[-2.0, 0, 0.6], [2.0, 0, 0.6], [-2.6, 0, -1.2], [2.6, 0, -1.2]];
