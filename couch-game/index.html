@@ -409,7 +409,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '3.5';
+const VERSION = '3.6';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -439,6 +439,7 @@ const CATALOG = {
     { id: 'ari', name: 'ארי לסרי', ico: '😎', price: 1800, desc: 'סקין נדיר', bonus: 1 },
     { id: 'eli', name: 'אלי שור', ico: '💪', price: 2200, desc: 'סקין נדיר מאוד', bonus: 2 },
     { id: 'yotam', name: 'יותם רז 👑', ico: '🌟', price: 4000, desc: 'הסקין הכי נדיר במשחק!', bonus: 3 },
+    { id: 'johnny', name: "ג'וני המריר 😠", ico: '😠', price: 999999, desc: 'דמות אקסקלוסיבית — מריר כל הזמן. לא בחנות.', exclusive: true, bonus: 3 },
   ] },
   undies: { title: 'תחתונים', items: [
     { id: 'hero', name: 'גיבור־על', ico: '🦸', price: 0, desc: 'כחול־אדום עם סמל', main: 0x0d38bf, band: 0xd10d0f },
@@ -989,6 +990,9 @@ function scratch(x, y, auto = false) {
   if (!auto && performance.now() < boostUntil) gain *= 3;
   {
   }
+  if (!auto && gameEvent.buff && Date.now() < (gameEvent.buff.until || 0) && (gameEvent.buff.names || []).includes(myName)) {
+    gain += (+gameEvent.buff.mult || 0);   // admin power-boost for specific players
+  }
   const before = Math.floor(state.score / PER_LEVEL);
   state.score += gain;
   state.best = Math.max(state.best, state.score);
@@ -1162,7 +1166,7 @@ function renderShop() {
   mb.onclick = () => { tab = 'mission'; renderShop(); };
   tabsEl.appendChild(mb);
   if (tab === 'mission') { renderMissions(); updateHud(); return; }
-  $('items').replaceChildren(...CATALOG[tab].items.map((it) => {
+  $('items').replaceChildren(...CATALOG[tab].items.filter((it) => !it.exclusive || state.owned[tab].includes(it.id)).map((it) => {
     const owned = state.owned[tab].includes(it.id), eq = state.equip[tab] === it.id;
     const el = document.createElement('div');
     el.className = 'item' + (eq ? ' equipped' : '');
@@ -2025,11 +2029,12 @@ $('storyClaim').addEventListener('click', claimStory);
 updateStoryBadge();
 
 // ---------- live config from the employee admin panel (config/global) ----------
-const gameEvent = { coinMult: 1 };
+const gameEvent = { coinMult: 1, buff: null };
 function applyGlobalConfig(cfg) {
   try {
     cfg = cfg || {};
     gameEvent.coinMult = Math.max(1, +cfg.coinMult || 1);
+    gameEvent.buff = (cfg.buff && Array.isArray(cfg.buff.names)) ? cfg.buff : null;   // {names, mult, until}
     const an = (cfg.announce && cfg.announceOn) ? String(cfg.announce).slice(0, 140) : '';
     const el = $('announce');
     if (el) { if (an) { el.textContent = '📣 ' + an; el.hidden = false; } else { el.hidden = true; } }

@@ -342,7 +342,7 @@ HEAD_C = Vector((0, 0.14, 1.52))
 def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="balding", mustache=False,
                     beard=False, glasses=False, chain=False, alien=False, socks=True, pecs=False,
                     leg=None, foot=None, hat=False, shades=False, pacifier=False, crown=False,
-                    sash=False, medal=False, clown=False, robot=False, ninja=False):
+                    sash=False, medal=False, clown=False, robot=False, ninja=False, grumpy=False):
     n = lambda s: f"{cid}_{s}"
     SKIN = mat(n("Skin"), skin, 0.4, 0.75) if robot else mat(n("Skin"), skin, 0.48)
     SHIRT = mat(n("Shirt"), shirt, 0.9) if shirt else SKIN
@@ -561,6 +561,16 @@ def build_character(cid, skin, shirt, hair, *, belly=1.0, arm=1.0, hair_style="b
         for sx in (-1, 1):
             box(n(f"BeardStache{sx}"), hc + Vector((sx * 0.035, -0.172, -0.068)), (0.075, 0.025, 0.024), HAIR, head,
                 bevel=0.01, rot=(0, sx * 0.25, 0))
+    if grumpy:
+        # permanently bitter face: steep angry brows + downturned frown
+        for sx in (-1, 1):
+            box(n(f"AngryBrow{sx}"), hc + Vector((sx * 0.066, -0.176, 0.078)), (0.1, 0.026, 0.032), HAIR, head,
+                bevel=0.006, rot=(0, sx * 0.12, sx * 0.62))
+        for i, (dx, dz) in enumerate(((-0.05, -0.088), (-0.025, -0.1), (0, -0.108), (0.025, -0.1), (0.05, -0.088))):
+            sphere(n(f"Frown{i}"), hc + Vector((dx, -0.156, dz)), (0.016, 0.013, 0.012), MOUTH, head)
+        # grumpy stress line between the brows
+        box(n("Scowl"), hc + Vector((0, -0.172, 0.055)), (0.012, 0.02, 0.05), SKIN, head, bevel=0.004)
+
     return {"root": root, "torso": torso, "segs": segs}
 
 
@@ -610,6 +620,9 @@ CHARS = {
                            belly=0.85, hair_style="buzz", beard=True, pecs=True, chain=True),
     "yotam": build_character("yotam", (0.82, 0.6, 0.46), (0.95, 0.85, 0.2), (0.1, 0.08, 0.06),
                              belly=0.9, hair_style="buzz", shades=True, chain=True, crown=True, pecs=True),
+    # exclusive grumpy character — original design
+    "johnny": build_character("johnny", (0.76, 0.54, 0.42), (0.17, 0.19, 0.24), (0.07, 0.06, 0.05),
+                              belly=1.05, hair_style="buzz", beard=True, mustache=True, grumpy=True, chain=True),
 }
 
 
