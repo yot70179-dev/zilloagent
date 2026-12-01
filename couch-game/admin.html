@@ -103,6 +103,9 @@
       <button id="allJohnny" class="alt">😠 ג'וני לכולם</button>
       <button id="allSkins" class="alt">🎭 כל הדמויות לכולם</button>
     </div>
+    <div class="row" style="margin-top:8px">
+      <button id="wipeAll" style="background:#e23a2a;color:#fff">🗑️ מחק את כל הנקודות (איפוס לכולם)</button>
+    </div>
     <div id="globMsg" class="sub"></div>
   </div>
 
@@ -220,6 +223,12 @@ async function grantEveryone(skins) {
   all.forEach((d) => { batch.update(d.ref, { 'owned.char': FB.arrayUnion(...skins) }); n++; });
   await batch.commit(); return n;
 }
+async function wipeAllScores() {
+  const all = await FB.getDocs(FB.query(FB.collection(FB.db, 'players'), FB.limit(500)));
+  const batch = FB.writeBatch(FB.db); let n = 0;
+  all.forEach((d) => { batch.update(d.ref, { best: 0, score: 0, lastSeen: Date.now() }); n++; });
+  await batch.commit(); return n;
+}
 
 function mkBtn(label, cls, fn) { const b = document.createElement('button'); b.textContent = label; b.style.flex = 'none'; b.style.padding = '8px 10px'; b.style.fontSize = '13px'; if (cls) b.className = cls; b.onclick = () => fn(b); return b; }
 async function act(b, label, fn, note) { const o = b.textContent; b.disabled = true; b.textContent = '…'; try { await fn(); b.textContent = '✅'; if (note) logAudit(note); setTimeout(() => { b.textContent = o; b.disabled = false; }, 1200); } catch (e) { b.textContent = '❌'; alert('שגיאה: ' + (e.code || e.message)); b.disabled = false; } }
@@ -317,6 +326,7 @@ $('buffOff').addEventListener('click', () => activateBuff(false));
 $('loadAll').addEventListener('click', loadAllPlayers);
 $('allJohnny').addEventListener('click', async (e) => { const b = e.target; b.disabled = true; $('globMsg').textContent = 'מעניק…'; try { const n = await grantEveryone(['johnny']); $('globMsg').textContent = `✅ ג'וני ניתן ל-${n} שחקנים`; $('globMsg').className = 'sub ok'; logAudit(`ג'וני לכולם (${n})`); } catch (err) { $('globMsg').textContent = '❌ ' + (err.code || err.message); $('globMsg').className = 'sub err'; } b.disabled = false; });
 $('allSkins').addEventListener('click', async (e) => { const b = e.target; if (!confirm('לתת את כל הדמויות לכל השחקנים?')) return; b.disabled = true; $('globMsg').textContent = 'מעניק…'; try { const n = await grantEveryone(ALL_CHARS); $('globMsg').textContent = `✅ כל הדמויות ניתנו ל-${n} שחקנים`; $('globMsg').className = 'sub ok'; logAudit(`כל הדמויות לכולם (${n})`); } catch (err) { $('globMsg').textContent = '❌ ' + (err.code || err.message); $('globMsg').className = 'sub err'; } b.disabled = false; });
+$('wipeAll').addEventListener('click', async (e) => { const b = e.target; if (!confirm('⚠️ למחוק את הנקודות של כל השחקנים ולאפס ל-0?')) return; if (!confirm('בטוח?? אי אפשר לבטל את זה!')) return; b.disabled = true; $('globMsg').textContent = 'מוחק…'; try { const n = await wipeAllScores(); $('globMsg').textContent = `🗑️ אופסו הנקודות של ${n} שחקנים`; $('globMsg').className = 'sub ok'; logAudit(`מחק את כל הנקודות (${n} שחקנים)`); } catch (err) { $('globMsg').textContent = '❌ ' + (err.code || err.message); $('globMsg').className = 'sub err'; } b.disabled = false; });
 $('pSearch').addEventListener('click', async () => { const n = $('pName').value.trim(); if (!n) return; $('pResults').innerHTML = '<div class="sub">מחפש…</div>'; try { renderPlayers(await findPlayers(n), n); } catch (e) { $('pResults').innerHTML = '<div class="sub err">שגיאה: ' + (e.code || e.message) + '</div>'; } });
 $('pName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pSearch').click(); });
 $('cmdSend').addEventListener('click', () => { const v = $('cmd').value; $('cmd').value = ''; runCommand(v); });
