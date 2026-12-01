@@ -372,7 +372,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '3.0';
+const VERSION = '3.1';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -614,6 +614,28 @@ const TEX = {
 function applySkin(m) { m.normalMap = TEX.skinN; m.normalScale = new THREE.Vector2(0.22, 0.22); m.roughnessMap = TEX.skinR; m.roughness = 0.72; }
 function applyFabric(m) { m.normalMap = TEX.fabN; m.normalScale = new THREE.Vector2(0.4, 0.4); m.roughnessMap = TEX.fabR; m.roughness = 0.92; }
 function applyWood(m) { m.normalMap = TEX.woodN; m.normalScale = new THREE.Vector2(0.45, 0.45); m.roughnessMap = TEX.woodR; m.roughness = 0.5; }
+function applyFloorGloss(m) { applyWood(m); m.roughness = 0.3; m.metalness = 0.0; m.envMapIntensity = 1.6; }  // polished parquet reflects the room
+// daylight sky seen through the windows (gradient + sun + distant rooftops + clouds)
+function makeSky() {
+  const s = 256, cv = document.createElement('canvas'); cv.width = cv.height = s; const c = cv.getContext('2d');
+  const g = c.createLinearGradient(0, 0, 0, s);
+  g.addColorStop(0, '#3f86d6'); g.addColorStop(0.55, '#8fc2f0'); g.addColorStop(0.8, '#dcefff'); g.addColorStop(1, '#eaf6ff');
+  c.fillStyle = g; c.fillRect(0, 0, s, s);
+  const sx = s * 0.72, sy = s * 0.26, sr = s * 0.09;                 // sun glow
+  const sg = c.createRadialGradient(sx, sy, 0, sx, sy, sr * 3.2);
+  sg.addColorStop(0, 'rgba(255,250,230,.95)'); sg.addColorStop(0.4, 'rgba(255,245,210,.5)'); sg.addColorStop(1, 'rgba(255,245,210,0)');
+  c.fillStyle = sg; c.beginPath(); c.arc(sx, sy, sr * 3.2, 0, 7); c.fill();
+  c.fillStyle = '#fffdf2'; c.beginPath(); c.arc(sx, sy, sr, 0, 7); c.fill();
+  for (const [cx, cy, cr, a] of [[s*.28,s*.3,s*.1,.9],[s*.5,s*.2,s*.07,.7],[s*.15,s*.5,s*.08,.6]]) {   // clouds
+    c.fillStyle = `rgba(255,255,255,${a})`;
+    for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(cx + (k - 2) * cr * .7, cy + Math.sin(k) * cr * .25, cr * (0.7 + (k % 2) * .3), 0, 7); c.fill(); }
+  }
+  c.fillStyle = '#9fb6c8';                                            // hazy distant rooftops
+  for (let x = 0; x < s; x += 18) { const bh = 24 + ((x * 7) % 40); c.fillRect(x, s - bh, 16, bh); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const SKYTEX = makeSky();
+function applyWindow(m) { m.map = SKYTEX; m.emissiveMap = SKYTEX; m.emissive = new THREE.Color(0xffffff); m.emissiveIntensity = 1.25; m.color = new THREE.Color(0xffffff); m.roughness = 1; m.metalness = 0; m.toneMapped = true; }
 
 // ---------- high-quality render pipeline (SSAO + bloom) ----------
 let hiGfx = true;
@@ -704,7 +726,8 @@ function onLoad(gltf) {
       if (o.material && o.material.isMeshStandardMaterial) {
         o.material.envMapIntensity = 1.15;            // catch the environment → realistic reflections
         const nm = o.material.name || '';
-        if (/Skin|Belly|Pec|_Ab|Shoulder|Neck|Nose|Jaw|Chin|Palm|Mitten|Thumb|Knuck|Cap|Foot/.test(nm)) applySkin(o.material);
+        if (/WindowSky|WindowLit/.test(nm)) applyWindow(o.material);
+        else if (/Skin|Belly|Pec|_Ab|Shoulder|Neck|Nose|Jaw|Chin|Palm|Mitten|Thumb|Knuck|Cap|Foot/.test(nm)) applySkin(o.material);
         else if (/Shirt|Brief|Sock|Sash|Leg|Strap|Beard|Hair|Mustache|Curl|Tuft|Bun|Comb/.test(nm)) applyFabric(o.material);
         o.material.needsUpdate = true;
       }
@@ -715,7 +738,7 @@ function onLoad(gltf) {
     nodes[o.name] = o;
   });
   for (const n of ['Wall', 'Floor', 'ClassWall', 'ClassFloor']) nodes[n].castShadow = false;
-  for (const n of ['Floor', 'ClassFloor']) { const f = nodes[n]; if (f && f.material && f.material.isMeshStandardMaterial) applyWood(f.material); }
+  for (const n of ['Floor', 'ClassFloor']) { const f = nodes[n]; if (f && f.material && f.material.isMeshStandardMaterial) applyFloorGloss(f.material); }
   poses = JSON.parse(nodes.PoseData.userData.poses);
   for (const it of CATALOG.undies.items) if (nodes[`cop_Emblem_${it.id}`]) nodes[`cop_Emblem_${it.id}`].visible = false;
   nodes.cop_Can.visible = false; nodes.cop_Root.visible = false;
