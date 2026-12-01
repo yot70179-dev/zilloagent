@@ -97,6 +97,16 @@
   </div>
 
   <div class="card">
+    <h2>🌍 כלים גלובליים (לכל השחקנים)</h2>
+    <div class="sub">פעולות שחלות על כל מי שרשום במשחק.</div>
+    <div class="row" style="margin-top:8px">
+      <button id="allJohnny" class="alt">😠 ג'וני לכולם</button>
+      <button id="allSkins" class="alt">🎭 כל הדמויות לכולם</button>
+    </div>
+    <div id="globMsg" class="sub"></div>
+  </div>
+
+  <div class="card">
     <h2>📋 כל השחקנים</h2>
     <button id="loadAll">טען רשימה (50 מובילים)</button>
     <div id="allList"></div>
@@ -147,11 +157,12 @@ if (me_name) { $('code').value = ''; }
 let FB = null;
 async function connect() {
   const V = '10.12.5';
-  const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
-  const { getAuth, signInAnonymously } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
-  const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+  const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout:' + what)), ms))]);
+  const { initializeApp } = await withTimeout(import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`), 15000, 'app');
+  const { getAuth, signInAnonymously } = await withTimeout(import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`), 15000, 'auth');
+  const fs = await withTimeout(import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`), 15000, 'firestore');
   const app = initializeApp(FIREBASE_CONFIG);
-  await signInAnonymously(getAuth(app));
+  await withTimeout(signInAnonymously(getAuth(app)), 15000, 'signin');
   const db = fs.getFirestore(app);
   FB = { db, ...fs };
   $('status').textContent = 'מחובר'; $('status').className = 'ok';
@@ -186,16 +197,29 @@ async function saveConfig(clear) {
 
 // ---- player editing ----
 async function findPlayers(name) {
+  // exact match first
   const q = FB.query(FB.collection(FB.db, 'players'), FB.where('name', '==', name), FB.limit(10));
   const snap = await FB.getDocs(q); const out = [];
   snap.forEach((d) => out.push({ id: d.id, ...(d.data() || {}) }));
-  return out;
+  if (out.length) return out;
+  // fallback: substring search across everyone (case-insensitive)
+  const all = await FB.getDocs(FB.query(FB.collection(FB.db, 'players'), FB.limit(500)));
+  const low = name.toLowerCase();
+  all.forEach((d) => { const v = d.data() || {}; if ((v.name || '').toLowerCase().includes(low)) out.push({ id: d.id, ...v }); });
+  out.sort((a, b) => (+b.best || 0) - (+a.best || 0));
+  return out.slice(0, 25);
 }
 const ALL_CHARS = ['oren','shmulik','saba','tzachi','alien','lihu','baby','chef','king','pm','grandma','cowboy','clown','robot','ninja','leader1','leader2','leader3','ari','eli','yotam','johnny'];
 async function setPlayer(id, best) { await FB.updateDoc(FB.doc(FB.db, 'players', id), { best, score: best, lastSeen: Date.now() }); }
 async function setCoins(id, coins) { await FB.updateDoc(FB.doc(FB.db, 'players', id), { coins, lastSeen: Date.now() }); }
 async function grantSkin(id, skin) { await FB.updateDoc(FB.doc(FB.db, 'players', id), { 'owned.char': FB.arrayUnion(skin) }); }
 async function grantAllSkins(id) { await FB.updateDoc(FB.doc(FB.db, 'players', id), { 'owned.char': FB.arrayUnion(...ALL_CHARS) }); }
+async function grantEveryone(skins) {
+  const all = await FB.getDocs(FB.query(FB.collection(FB.db, 'players'), FB.limit(500)));
+  const batch = FB.writeBatch(FB.db); let n = 0;
+  all.forEach((d) => { batch.update(d.ref, { 'owned.char': FB.arrayUnion(...skins) }); n++; });
+  await batch.commit(); return n;
+}
 
 function mkBtn(label, cls, fn) { const b = document.createElement('button'); b.textContent = label; b.style.flex = 'none'; b.style.padding = '8px 10px'; b.style.fontSize = '13px'; if (cls) b.className = cls; b.onclick = () => fn(b); return b; }
 async function act(b, label, fn, note) { const o = b.textContent; b.disabled = true; b.textContent = '…'; try { await fn(); b.textContent = '✅'; if (note) logAudit(note); setTimeout(() => { b.textContent = o; b.disabled = false; }, 1200); } catch (e) { b.textContent = '❌'; alert('שגיאה: ' + (e.code || e.message)); b.disabled = false; } }
@@ -291,6 +315,8 @@ $('cfgClear').addEventListener('click', () => saveConfig(true));
 $('buffOn').addEventListener('click', () => activateBuff(true));
 $('buffOff').addEventListener('click', () => activateBuff(false));
 $('loadAll').addEventListener('click', loadAllPlayers);
+$('allJohnny').addEventListener('click', async (e) => { const b = e.target; b.disabled = true; $('globMsg').textContent = 'מעניק…'; try { const n = await grantEveryone(['johnny']); $('globMsg').textContent = `✅ ג'וני ניתן ל-${n} שחקנים`; $('globMsg').className = 'sub ok'; logAudit(`ג'וני לכולם (${n})`); } catch (err) { $('globMsg').textContent = '❌ ' + (err.code || err.message); $('globMsg').className = 'sub err'; } b.disabled = false; });
+$('allSkins').addEventListener('click', async (e) => { const b = e.target; if (!confirm('לתת את כל הדמויות לכל השחקנים?')) return; b.disabled = true; $('globMsg').textContent = 'מעניק…'; try { const n = await grantEveryone(ALL_CHARS); $('globMsg').textContent = `✅ כל הדמויות ניתנו ל-${n} שחקנים`; $('globMsg').className = 'sub ok'; logAudit(`כל הדמויות לכולם (${n})`); } catch (err) { $('globMsg').textContent = '❌ ' + (err.code || err.message); $('globMsg').className = 'sub err'; } b.disabled = false; });
 $('pSearch').addEventListener('click', async () => { const n = $('pName').value.trim(); if (!n) return; $('pResults').innerHTML = '<div class="sub">מחפש…</div>'; try { renderPlayers(await findPlayers(n), n); } catch (e) { $('pResults').innerHTML = '<div class="sub err">שגיאה: ' + (e.code || e.message) + '</div>'; } });
 $('pName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pSearch').click(); });
 $('cmdSend').addEventListener('click', () => { const v = $('cmd').value; $('cmd').value = ''; runCommand(v); });
