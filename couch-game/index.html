@@ -70,6 +70,7 @@
   @keyframes fall { to { transform: translateY(110vh) rotate(360deg); opacity: .15; } }
   #announce { position: fixed; top: calc(150px + env(safe-area-inset-top,0)); left: 50%; transform: translateX(-50%); z-index: 4; max-width: 90vw; background: linear-gradient(180deg,#ffd84a,#ff9a2a); color: #3a1c00; font-weight: 900; font-size: 15px; padding: 8px 16px; border-radius: 20px; box-shadow: 0 4px 14px rgba(0,0,0,.4); text-align: center; pointer-events: none; }
   #announce[hidden] { display: none; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; z-index: 2; background: radial-gradient(ellipse at 50% 42%, transparent 54%, rgba(0,0,0,.30) 100%); }
   #shopBtn { position: fixed; bottom: 16px; right: 14px; border: 0; border-radius: 18px; cursor: pointer;
     background: linear-gradient(180deg, #ffd84a, #ff9a2a); color: #3a1c00; font: inherit; font-weight: 900;
     font-size: 19px; padding: 12px 20px; box-shadow: 0 5px 0 #b3560a, 0 8px 16px rgba(0,0,0,.4); }
@@ -297,6 +298,7 @@
 <div id="best"></div>
 <div id="fbStatus" hidden></div>
 <div id="announce" hidden></div>
+<div id="vignette"></div>
 <button id="shopBtn">🛒 חנות</button>
 <button id="modeBtn">🚓 בריחה</button>
 <button id="sneakBtn">😳 בסתר</button>
@@ -409,7 +411,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '3.6';
+const VERSION = '3.7';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -2488,8 +2490,26 @@ function updateEyes(dt, t) {
 // ---------- loop ----------
 const clock = new THREE.Clock();
 let tvT = 0;
+// atmospheric dust motes drifting in the light — subtle realism
+const DUST_N = 160, dustGeo = new THREE.BufferGeometry(), dustPos = new Float32Array(DUST_N * 3), dustPh = new Float32Array(DUST_N);
+for (let i = 0; i < DUST_N; i++) { dustPos[i * 3] = (Math.random() - 0.5) * 7; dustPos[i * 3 + 1] = Math.random() * 2.8 + 0.1; dustPos[i * 3 + 2] = (Math.random() - 0.5) * 4.5 - 0.5; dustPh[i] = Math.random() * 6.283; }
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xfff1d6, size: 0.02, transparent: true, opacity: 0.45, depthWrite: false, sizeAttenuation: true }));
+dust.frustumCulled = false; scene.add(dust);
+function updateDust() {
+  const a = dustGeo.attributes.position.array, tt = performance.now() * 0.001;
+  for (let i = 0; i < DUST_N; i++) {
+    a[i * 3] += Math.sin(tt * 0.3 + dustPh[i]) * 0.0009;
+    a[i * 3 + 1] += 0.0016 + Math.cos(tt * 0.2 + dustPh[i]) * 0.0004;
+    if (a[i * 3 + 1] > 3.0) a[i * 3 + 1] = 0.1;
+  }
+  dustGeo.attributes.position.needsUpdate = true;
+}
+
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  dust.visible = ready && !run.active;
+  if (dust.visible) updateDust();
 
   chill = Math.max(0, chill - dt * 0.12);
   $('chillFill').style.width = `${chill * 100}%`;
