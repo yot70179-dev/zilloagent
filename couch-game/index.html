@@ -411,7 +411,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '3.7';
+const VERSION = '3.8';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -2297,6 +2297,16 @@ async function initFirebase() {
     } catch {}
     // live global config set by the employee admin panel (events, announcements)
     try { onSnapshot(doc(db, 'config', 'global'), (d) => applyGlobalConfig(d.exists() ? d.data() : {}), () => {}); } catch {}
+    // live sync of THIS player's own record → admin score/coin changes apply instantly, even mid-game (no overwrite)
+    try {
+      onSnapshot(doc(db, 'players', uid), (d) => {
+        if (!d.exists()) return; const v = d.data() || {}; let changed = false;
+        if ((+v.best || 0) > state.best) { state.best = +v.best; changed = true; }
+        if ((+v.score || 0) > state.score) { state.score = +v.score; changed = true; }
+        if ((+v.coins || 0) > state.coins) { state.coins = +v.coins; changed = true; }
+        if (changed) { updateHud(); try { localStorage.setItem('girbutzSave', JSON.stringify(state)); } catch {} }
+      }, () => {});
+    } catch {}
     fbStatus = 'connected'; updateFbChip();
     fbSaveNow();                                   // register this player right away
     if (!myName) needName(() => fbSaveNow());       // everyone picks a name, no sign-in needed
