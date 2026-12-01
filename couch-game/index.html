@@ -372,7 +372,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '2.9';
+const VERSION = '3.0';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -563,6 +563,58 @@ scene.add(lamp);
 const tvLight = new THREE.PointLight(0x7fd0ff, 0, 5);
 scene.add(tvLight);
 
+// ---------- procedural PBR textures (realistic skin / fabric / wood) ----------
+const MAXANISO = (() => { try { return renderer.capabilities.getMaxAnisotropy(); } catch { return 1; } })();
+function valueNoise(size, cell) {
+  const g = Math.ceil(size / cell) + 2, grid = new Float32Array(g * g);
+  for (let i = 0; i < grid.length; i++) grid[i] = Math.random();
+  const h = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const fx = x / cell, fy = y / cell, ix = fx | 0, iy = fy | 0;
+    let tx = fx - ix, ty = fy - iy; tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty);
+    const a = grid[iy * g + ix], b = grid[iy * g + ix + 1], c = grid[(iy + 1) * g + ix], d = grid[(iy + 1) * g + ix + 1];
+    h[y * size + x] = (a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * ty;
+  }
+  return h;
+}
+function octaves(size, cells) {
+  const h = new Float32Array(size * size); let amp = 1, tot = 0;
+  for (const c of cells) { const n = valueNoise(size, c); for (let i = 0; i < h.length; i++) h[i] += n[i] * amp; tot += amp; amp *= 0.55; }
+  for (let i = 0; i < h.length; i++) h[i] /= tot; return h;
+}
+function normalTex(size, cells, strength, repeat) {
+  const h = octaves(size, cells), cv = document.createElement('canvas'); cv.width = cv.height = size;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(size, size);
+  const H = (x, y) => h[((y + size) % size) * size + ((x + size) % size)];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const dx = (H(x + 1, y) - H(x - 1, y)) * strength, dy = (H(x, y + 1) - H(x, y - 1)) * strength;
+    let nx = -dx, ny = -dy, nz = 1; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+    const o = (y * size + x) * 4; img.data[o] = (nx * .5 + .5) * 255; img.data[o + 1] = (ny * .5 + .5) * 255; img.data[o + 2] = (nz * .5 + .5) * 255; img.data[o + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat);
+  t.colorSpace = THREE.NoColorSpace; t.anisotropy = MAXANISO; return t;
+}
+function roughTex(size, cells, base, vary, repeat) {
+  const h = octaves(size, cells), cv = document.createElement('canvas'); cv.width = cv.height = size;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(size, size);
+  for (let i = 0; i < h.length; i++) { const v = Math.max(0, Math.min(255, (base + (h[i] - .5) * vary) * 255)); const o = i * 4; img.data[o] = img.data[o + 1] = img.data[o + 2] = v; img.data[o + 3] = 255; }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat);
+  t.colorSpace = THREE.NoColorSpace; t.anisotropy = MAXANISO; return t;
+}
+const TEX = {
+  skinN: normalTex(256, [4, 10, 24], 55, 9),     // fine subtle pores
+  skinR: roughTex(128, [8, 20], 0.6, 0.22, 9),
+  fabN: normalTex(256, [16, 34], 150, 16),       // fine woven cloth
+  fabR: roughTex(128, [14], 0.85, 0.14, 16),
+  woodN: normalTex(256, [48, 110], 60, 2),       // grain streaks
+  woodR: roughTex(256, [48], 0.5, 0.25, 2),
+};
+function applySkin(m) { m.normalMap = TEX.skinN; m.normalScale = new THREE.Vector2(0.22, 0.22); m.roughnessMap = TEX.skinR; m.roughness = 0.72; }
+function applyFabric(m) { m.normalMap = TEX.fabN; m.normalScale = new THREE.Vector2(0.4, 0.4); m.roughnessMap = TEX.fabR; m.roughness = 0.92; }
+function applyWood(m) { m.normalMap = TEX.woodN; m.normalScale = new THREE.Vector2(0.45, 0.45); m.roughnessMap = TEX.woodR; m.roughness = 0.5; }
+
 // ---------- high-quality render pipeline (SSAO + bloom) ----------
 let hiGfx = true;
 try { const g = localStorage.getItem('girbutzGfx'); hiGfx = g === null ? !matchMedia('(pointer: coarse)').matches : g === '1'; } catch { hiGfx = true; }
@@ -651,6 +703,9 @@ function onLoad(gltf) {
       o.castShadow = true; o.receiveShadow = true;
       if (o.material && o.material.isMeshStandardMaterial) {
         o.material.envMapIntensity = 1.15;            // catch the environment → realistic reflections
+        const nm = o.material.name || '';
+        if (/Skin|Belly|Pec|_Ab|Shoulder|Neck|Nose|Jaw|Chin|Palm|Mitten|Thumb|Knuck|Cap|Foot/.test(nm)) applySkin(o.material);
+        else if (/Shirt|Brief|Sock|Sash|Leg|Strap|Beard|Hair|Mustache|Curl|Tuft|Bun|Comb/.test(nm)) applyFabric(o.material);
         o.material.needsUpdate = true;
       }
       if (o.material.name === 'BriefsMain') brief.main = o.material;
@@ -660,6 +715,7 @@ function onLoad(gltf) {
     nodes[o.name] = o;
   });
   for (const n of ['Wall', 'Floor', 'ClassWall', 'ClassFloor']) nodes[n].castShadow = false;
+  for (const n of ['Floor', 'ClassFloor']) { const f = nodes[n]; if (f && f.material && f.material.isMeshStandardMaterial) applyWood(f.material); }
   poses = JSON.parse(nodes.PoseData.userData.poses);
   for (const it of CATALOG.undies.items) if (nodes[`cop_Emblem_${it.id}`]) nodes[`cop_Emblem_${it.id}`].visible = false;
   nodes.cop_Can.visible = false; nodes.cop_Root.visible = false;
