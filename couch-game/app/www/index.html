@@ -411,7 +411,7 @@ import { SSAOPass } from './vendor/jsm/postprocessing/SSAOPass.js';
 import { UnrealBloomPass } from './vendor/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from './vendor/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '4.1';
+const VERSION = '4.2';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -844,25 +844,15 @@ function applyEquip(snap) {
   placeTV();
 }
 
-// muscles grow with scratching: starts skinny, every 50 scratches the arms get bigger
-// anatomical: big bicep + deltoid, tapering to a slimmer forearm (human-looking, not a uniform tube)
+// muscle-growth feature removed — keep every body part at its natural size
 function updateMuscles() {
   if (!ready) return;
   const cid = state.equip.char;
-  const steps = Math.floor((state.stats.scratch || 0) / 50);
-  const bicep = Math.min(2.1, 0.7 + steps * 0.024);   // upper arm / shoulder grow most
-  const fore = Math.min(1.5, 0.72 + steps * 0.012);   // forearm grows less → taper
-  for (const s of ['R', 'L']) {
-    const ua = nodes[`${cid}_UpperArm${s}M`]; if (ua) ua.scale.set(bicep, bicep, 1);
-    const fa = nodes[`${cid}_Forearm${s}M`]; if (fa) fa.scale.set(fore, fore, 1);
-    const sh = nodes[`${cid}_ShoulderCap${s}`]; if (sh) sh.scale.setScalar(bicep);   // deltoid
-    const et = nodes[`${cid}_ElbowTop${s}`]; if (et) et.scale.setScalar((bicep + fore) / 2);
-    const ec = nodes[`${cid}_ElbowCap${s}`]; if (ec) ec.scale.setScalar(fore);
+  for (const s of ['R', 'L']) for (const nm of [`UpperArm${s}M`, `Forearm${s}M`, `ShoulderCap${s}`, `ElbowTop${s}`, `ElbowCap${s}`]) {
+    const m = nodes[`${cid}_${nm}`]; if (m) m.scale.setScalar(1);
   }
-  // belly & chest grow too
-  const torso = Math.min(1.45, 0.85 + steps * 0.011);
   for (const nm of ['BellyMesh', 'BellySkin', 'Chest', 'Pec-1', 'Pec1']) {
-    const m = nodes[`${cid}_${nm}`]; if (m) m.scale.setScalar(torso);
+    const m = nodes[`${cid}_${nm}`]; if (m) m.scale.setScalar(1);
   }
 }
 
