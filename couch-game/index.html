@@ -146,7 +146,7 @@
   #lifeOver[hidden] { display: none; }
   #fightInfo { font-size: clamp(15px, 4.4vw, 22px); font-weight: 800; letter-spacing: 1px; }
   #nameChip { position: fixed; top: calc(60px + env(safe-area-inset-top, 0px)); right: 10px; max-width: 46vw;
-    font-size: 14px; font-weight: 800; color: #ffd84a; text-shadow: 0 2px 5px rgba(0,0,0,.7); pointer-events: none;
+    font-size: 14px; font-weight: 800; color: #ffd84a; text-shadow: 0 2px 5px rgba(0,0,0,.7); cursor: pointer;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
   #onlineChip { position: fixed; top: calc(84px + env(safe-area-inset-top, 0px)); right: 10px; font-size: 13px; font-weight: 700;
     color: #7fe39a; text-shadow: 0 2px 5px rgba(0,0,0,.7); pointer-events: none; }
@@ -411,7 +411,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '4.4';
+const VERSION = '4.5';
 // auto-update: force everyone onto the newest version (defeats browser cache)
 try {
   fetch('ver.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : null)).then((v) => {
@@ -1839,7 +1839,7 @@ const peerLabels = $('peerLabels');
 try { myName = localStorage.getItem('girbutzName') || ''; } catch {}
 function setNameChip() {
   const c = $('nameChip');
-  if (myName) { c.textContent = '👤 ' + myName; c.hidden = false; } else c.hidden = true;
+  if (myName) { c.textContent = '👤 ' + myName + ' ✏️'; c.hidden = false; } else c.hidden = true;
 }
 setNameChip();
 
@@ -1903,6 +1903,14 @@ async function doLogin() {
   lastSeenAt = 0; heartbeat(); if (typeof fbSaveNow === 'function') fbSaveNow();
   const f = afterLogin; afterLogin = null; if (f) f();
 }
+// change name: reopen the name form pre-filled with the current name
+function renameName() {
+  afterLogin = null;
+  $('loginName').value = myName || '';
+  $('login').hidden = false;
+  setTimeout(() => { $('loginName').focus(); $('loginName').select(); }, 50);
+}
+$('nameChip').addEventListener('click', renameName);
 $('loginGo').addEventListener('click', doLogin);
 $('loginName').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
 
