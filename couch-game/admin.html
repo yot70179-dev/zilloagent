@@ -277,33 +277,58 @@ async function activateBuff(on) {
 
 // ---- quick command ----
 function chat(who, text){ const l=$('chatlog'); const d=document.createElement('div'); d.className='cmsg '+who; d.textContent=text; l.appendChild(d); l.scrollTop=l.scrollHeight; }
+function extractName(t) {
+  return t.replace(/תן|לכל החיים|לכל|לתמיד|לנצח|ללחיצה|לחיצה|החיים|חיים|דקות|דקה|שעות|שעה|באסט|בוסט|ניקוד|נקודות|נקודה|שיא|מטבעות|מטבע|כסף|אפס|רסט|סקין|דמויות|דמות|הכול|הכל|גו׳ני|ג'וני|גוני|את|של|מיליארד|מיליון|טריליון|קוודריליון|ביליון|אלף|[×xX]|[\d,]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+async function setBuffPlayer(name, mult, until) {
+  const ref = FB.doc(FB.db, 'config', 'global');
+  const d = await FB.getDoc(ref); const cfg = d.exists() ? d.data() : {};
+  let list = Array.isArray(cfg.buffList) ? cfg.buffList.filter((e) => e && e.name !== name) : [];
+  list.push({ name, mult, until });
+  await FB.setDoc(ref, { buffList: list }, { merge: true });
+}
+async function eachNamed(name, fn) {
+  const list = await findPlayers(name);
+  if (!list.length) { chat('bot', `לא נמצא שחקן "${name}". שיכנס למשחק פעם אחת כדי להירשם.`); return 0; }
+  for (const p of list) await fn(p);
+  return list.length;
+}
 async function runCommand(raw) {
   const t = (raw || '').trim(); if (!t) return; chat('me', t);
-  // announcement
-  const am = t.match(/הודעה\s*[:：]?\s*(.+)/);
-  if (am) { $('announce').value = am[1].trim(); await saveConfig(false); chat('bot', '📣 ההודעה פורסמה לכל השחקנים.'); return; }
-  if (/אירוע|כפול|מטבעות כפול/.test(t)) {
-    const m = /×?\s*([235])/.exec(t); const mult = m ? +m[1] : 2; $('coinMult').value = String(mult); await saveConfig(false);
-    chat('bot', `🎉 אירוע ×${mult} מטבעות הופעל לכולם!`); return;
-  }
-  if (/בטל אירוע|ללא אירוע|רגיל/.test(t)) { $('coinMult').value = '1'; await saveConfig(false); chat('bot', 'האירוע בוטל (×1).'); return; }
-  // give points to a named player: "<name> <amount>" or "תן ל<name> <amount>"
-  const amt = parseAmount(t);
-  if (amt != null) {
-    // extract a name: strip keywords & numbers
-    let name = t.replace(/תן\s*ל?|ל\s|ניקוד|נקודות|שיא|מטבעות|מיליון|מיליארד|טריליון|אלף|ביליון|[\d,]+/g, '').trim();
-    if (name.length >= 1) {
-      try {
-        const list = await findPlayers(name);
-        if (!list.length) { chat('bot', `לא נמצא שחקן "${name}". שיכנס למשחק פעם אחת כדי להירשם.`); return; }
-        for (const p of list) await setPlayer(p.id, amt);
-        logAudit(`פקודה: ${name} → ${amt.toLocaleString('en-US')} (${list.length})`);
-        chat('bot', `✅ עדכנתי ${list.length} שחקן/ים בשם "${name}" ל-${amt.toLocaleString('en-US')}.`);
-      } catch (e) { chat('bot', '❌ שגיאה: ' + (e.code || e.message)); }
-      return;
+  try {
+    // announcement
+    const am = t.match(/הודעה\s*[:：]?\s*(.+)/);
+    if (am) { $('announce').value = am[1].trim(); await saveConfig(false); chat('bot', '📣 ההודעה פורסמה לכל השחקנים.'); return; }
+    // global event (coin multiplier)
+    if (/בטל אירוע|ללא אירוע|אירוע רגיל/.test(t)) { $('coinMult').value = '1'; await saveConfig(false); chat('bot', 'האירוע בוטל (×1).'); return; }
+    if (/אירוע|כפול|מטבעות כפול/.test(t)) { const m = /×?\s*([235])/.exec(t); const mult = m ? +m[1] : 2; $('coinMult').value = String(mult); await saveConfig(false); chat('bot', `🎉 אירוע ×${mult} מטבעות הופעל לכולם!`); return; }
+    // wipe everyone
+    if (/מחק את כל הנקודות|אפס את כולם|אפס הכול|מחק הכול/.test(t)) { const n = await wipeAllScores(); logAudit('מחק את כל הנקודות (צ׳אט)'); chat('bot', `🗑️ אופסו הנקודות של ${n} שחקנים.`); return; }
+    const amt = parseAmount(t);
+    // per-player power-boost: "באסט לX 25 טריליון ללחיצה לכל החיים / ל-5 דקות"
+    if (/באסט|בוסט|ללחיצה|לכל לחיצה/.test(t) && amt != null) {
+      const name = extractName(t); if (!name) { chat('bot', 'כתוב שם, למשל: "באסט למזרחי 25 טריליון ללחיצה לכל החיים".'); return; }
+      let until, dur;
+      const mins = /(\d+)\s*דק/.exec(t), hrs = /(\d+)\s*שע/.exec(t);
+      if (/לכל החיים|לתמיד|לנצח/.test(t)) { until = 4070908800000; dur = 'לכל החיים'; }
+      else if (hrs) { until = Date.now() + +hrs[1] * 3600000; dur = hrs[1] + ' שעות'; }
+      else if (mins) { until = Date.now() + +mins[1] * 60000; dur = mins[1] + ' דקות'; }
+      else { until = Date.now() + 86400000; dur = '24 שעות'; }
+      await setBuffPlayer(name, amt, until); logAudit(`באסט ${name} ×${amt} (${dur})`);
+      chat('bot', `⚡ באסט ל"${name}": ${amt.toLocaleString('en-US')} לכל לחיצה, ${dur}.`); return;
     }
-  }
-  chat('bot', 'לא הבנתי. נסה: "תן לדוד 5 מיליון" · "ענבר 1000000" · "אירוע כפול" · "הודעה: טקסט".');
+    // grant all skins
+    if (/כל הדמויות|את הכול|כל הסקינים/.test(t)) { const name = extractName(t); if (!name) { chat('bot', 'כתוב שם.'); return; } const n = await eachNamed(name, (p) => grantAllSkins(p.id)); if (n) { logAudit(`כל הדמויות → ${name}`); chat('bot', `🎭 כל הדמויות ניתנו ל"${name}".`); } return; }
+    // grant johnny / a skin
+    if (/ג'וני|גוני|סקין/.test(t)) { const name = extractName(t); if (!name) { chat('bot', 'כתוב שם.'); return; } const n = await eachNamed(name, (p) => grantSkin(p.id, 'johnny')); if (n) { logAudit(`ג'וני → ${name}`); chat('bot', `😠 ג'וני ניתן ל"${name}".`); } return; }
+    // reset a player
+    if (/אפס|רסט/.test(t)) { const name = extractName(t); if (!name) { chat('bot', 'כתוב שם לאיפוס.'); return; } const n = await eachNamed(name, (p) => setPlayer(p.id, 0)); if (n) { logAudit(`אפס ${name}`); chat('bot', `🔄 ${name} אופס ל-0.`); } return; }
+    // set coins
+    if (/מטבע|כסף/.test(t) && amt != null) { const name = extractName(t); if (!name) { chat('bot', 'כתוב שם.'); return; } const n = await eachNamed(name, (p) => setCoins(p.id, amt)); if (n) { logAudit(`מטבעות ${name} → ${amt}`); chat('bot', `🪙 ${name} → ${amt.toLocaleString('en-US')} מטבעות.`); } return; }
+    // set score (default when a number + name)
+    if (amt != null) { const name = extractName(t); if (name) { const n = await eachNamed(name, (p) => setPlayer(p.id, amt)); if (n) { logAudit(`ניקוד ${name} → ${amt}`); chat('bot', `✅ ${name} → ${amt.toLocaleString('en-US')} נקודות (${n}).`); } return; } }
+  } catch (e) { chat('bot', '❌ שגיאה: ' + (e.code || e.message)); return; }
+  chat('bot', 'לא הבנתי 🤔 דוגמאות: "תן לדוד 5 מיליון" · "מזרחי 1 טריליון מטבעות" · "אפס את גוני" · "ג\'וני לבר" · "כל הדמויות לענבר" · "באסט למזרחי 25 טריליון ללחיצה לכל החיים" · "אירוע כפול" · "הודעה: ...".');
 }
 
 // ---- login ----
