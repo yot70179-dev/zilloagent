@@ -411,7 +411,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '3.9';
+const VERSION = '4.0';
 const PER_LEVEL = 50, COINS_PER_LEVEL = 100;
 const RANKS = ['בטלן מתחיל', 'מגרבץ חובב', 'מגרבץ מקצועי', 'אלוף הספה', 'מאסטר הסלון', 'מלך הגירבוץ', 'אגדת התחתונים', 'סופר־מגרבץ', 'חצי־אל גירבוץ', 'אל הגירבוץ', 'גירבוץ קוסמי', 'אין־סוף גירבוץ', 'מלך־על הגירבוץ', 'אלוף היקום', 'גירבוץ בינלאומי', 'גירבוץ נצחי'];
 const LINES = ['אההה… זה החיים', 'עוד קצת שמאלה…', 'אל תפריעו לי', 'יום עבודה קשה', 'מי צריך חדר כושר', 'הספה הזאת זה הבית שלי'];
@@ -840,7 +840,19 @@ function applyEquip(snap) {
     if (st.visible && pose.scratch[0]) nodes[`${char}_Forearm${pose.scratch[0]}`].add(st);
   }
   if (snap) setPose(char, pose, pose, 0, 1, 0);
+  updateMuscles();
   placeTV();
+}
+
+// muscles grow with scratching: starts skinny, every 50 scratches the arms get bigger
+function updateMuscles() {
+  if (!ready) return;
+  const cid = state.equip.char;
+  const steps = Math.floor((state.stats.scratch || 0) / 50);
+  const arm = Math.min(1.9, 0.68 + steps * 0.02);     // skinny → huge biceps
+  for (const s of ['R', 'L']) for (const seg of ['UpperArm', 'Forearm']) {
+    const m = nodes[`${cid}_${seg}${s}M`]; if (m) m.scale.set(arm, arm, 1);
+  }
 }
 
 function placeTV() {
@@ -1004,7 +1016,7 @@ function scratch(x, y, auto = false) {
   state.best = Math.max(state.best, state.score);
   scratchT = 0.32;
   chill = Math.min(1, chill + (auto ? 0.03 : 0.07));
-  if (!auto) { state.stats.scratch++; lastScratch = performance.now(); idleSaid = false; if (!run.active) $('hint').hidden = true; if (navigator.vibrate) navigator.vibrate(8); }
+  if (!auto) { state.stats.scratch++; lastScratch = performance.now(); idleSaid = false; if (!run.active) $('hint').hidden = true; if (navigator.vibrate) navigator.vibrate(8); if (state.stats.scratch % 50 === 0) updateMuscles(); }
   pop($('score'));
   if (!auto && comboMult > 1) pop($('combo'));
   floatText((x ?? innerWidth / 2) + (Math.random() - 0.5) * 40, y ?? innerHeight * 0.6, `+${gain}`);
