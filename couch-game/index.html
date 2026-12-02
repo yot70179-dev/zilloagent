@@ -411,7 +411,7 @@ import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '4.5';
+const VERSION = '4.6';
 // auto-update: force everyone onto the newest version (defeats browser cache)
 try {
   fetch('ver.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : null)).then((v) => {
@@ -1009,8 +1009,11 @@ function scratch(x, y, auto = false) {
   if (!auto && performance.now() < boostUntil) gain *= 3;
   {
   }
-  if (!auto && gameEvent.buff && Date.now() < (gameEvent.buff.until || 0) && (gameEvent.buff.names || []).includes(myName)) {
-    gain += (+gameEvent.buff.mult || 0);   // admin power-boost for specific players
+  if (!auto) {   // admin power-boosts for specific players (per-player amounts supported)
+    const now = Date.now(); let bonus = 0;
+    if (gameEvent.buff && now < (gameEvent.buff.until || 0) && (gameEvent.buff.names || []).includes(myName)) bonus = Math.max(bonus, +gameEvent.buff.mult || 0);
+    if (gameEvent.buffList) for (const e of gameEvent.buffList) { if (e && e.name === myName && now < (+e.until || 0)) bonus = Math.max(bonus, +e.mult || 0); }
+    gain += bonus;
   }
   const before = Math.floor(state.score / PER_LEVEL);
   state.score += gain;
@@ -2056,12 +2059,13 @@ $('storyClaim').addEventListener('click', claimStory);
 updateStoryBadge();
 
 // ---------- live config from the employee admin panel (config/global) ----------
-const gameEvent = { coinMult: 1, buff: null };
+const gameEvent = { coinMult: 1, buff: null, buffList: null };
 function applyGlobalConfig(cfg) {
   try {
     cfg = cfg || {};
     gameEvent.coinMult = Math.max(1, +cfg.coinMult || 1);
     gameEvent.buff = (cfg.buff && Array.isArray(cfg.buff.names)) ? cfg.buff : null;   // {names, mult, until}
+    gameEvent.buffList = Array.isArray(cfg.buffList) ? cfg.buffList : null;           // [{name, mult, until}, ...] per-player
     const an = (cfg.announce && cfg.announceOn) ? String(cfg.announce).slice(0, 140) : '';
     const el = $('announce');
     if (el) { if (an) { el.textContent = '📣 ' + an; el.hidden = false; } else { el.hidden = true; } }
