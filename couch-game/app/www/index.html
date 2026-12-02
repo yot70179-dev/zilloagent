@@ -411,7 +411,7 @@ import { SSAOPass } from './vendor/jsm/postprocessing/SSAOPass.js';
 import { UnrealBloomPass } from './vendor/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from './vendor/jsm/postprocessing/OutputPass.js';
 
-const VERSION = '4.3';
+const VERSION = '4.4';
 // auto-update: force everyone onto the newest version (defeats browser cache)
 try {
   fetch('ver.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : null)).then((v) => {
@@ -851,17 +851,10 @@ function applyEquip(snap) {
   placeTV();
 }
 
-// muscle-growth feature removed — keep every body part at its natural size
-function updateMuscles() {
-  if (!ready) return;
-  const cid = state.equip.char;
-  for (const s of ['R', 'L']) for (const nm of [`UpperArm${s}M`, `Forearm${s}M`, `ShoulderCap${s}`, `ElbowTop${s}`, `ElbowCap${s}`]) {
-    const m = nodes[`${cid}_${nm}`]; if (m) m.scale.setScalar(1);
-  }
-  for (const nm of ['BellyMesh', 'BellySkin', 'Chest', 'Pec-1', 'Pec1']) {
-    const m = nodes[`${cid}_${nm}`]; if (m) m.scale.setScalar(1);
-  }
-}
+// muscle-growth feature fully removed — do NOT touch any mesh scale
+// (body parts keep their natural baked scale from the model; forcing scale=1 here
+//  wrongly enlarged the belly/chest spheres, which are sized via their object scale)
+function updateMuscles() {}
 
 function placeTV() {
   const id = state.equip.tv;
