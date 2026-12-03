@@ -1,0 +1,8 @@
+{
+  "appId": "com.girbutz.kingofscratch",
+  "appName": "מלך הגירבוץ",
+  "webDir": "www",
+  "backgroundColor": "#1b1410",
+  "ios": { "contentInset": "always", "backgroundColor": "#1b1410" },
+  "android": { "backgroundColor": "#1b1410" }
+}
