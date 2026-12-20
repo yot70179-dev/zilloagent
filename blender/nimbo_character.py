@@ -133,6 +133,82 @@ for side, s in (("Left", -1), ("Right", 1)):
     sphere(f"Boot_{side}", (s * 0.18, -0.05, 0.10), (0.13, 0.20, 0.10), BOOT, root)
 
 
+# ---------------------------------------------------------------- skeleton
+# An armature (bones) drives the body parts. Each part is bound to one bone,
+# so moving a bone moves the parts attached to it.
+from mathutils import Matrix  # noqa: E402
+
+bpy.ops.object.armature_add(enter_editmode=True, location=(0, 0, 0))
+rig = bpy.context.active_object
+rig.name = "Nimbo_Rig"
+rig.parent = root
+ebones = rig.data.edit_bones
+for eb in list(ebones):  # drop the default bone
+    ebones.remove(eb)
+
+
+def add_bone(name, head, tail, parent=None, connect=False):
+    eb = ebones.new(name)
+    eb.head = Vector(head)
+    eb.tail = Vector(tail)
+    if parent:
+        eb.parent = ebones[parent]
+        eb.use_connect = connect
+    return eb
+
+
+add_bone("Root", (0, 0, 0.66), (0, 0, 0.90))                 # hips
+add_bone("Spine", (0, 0, 0.90), (0, 0, 1.55), "Root", True)  # chest
+add_bone("Neck", (0, 0, 1.55), (0, 0, 2.15), "Spine", True)  # head
+for side, s in (("Left", -1), ("Right", 1)):
+    shoulder = (s * 0.40, 0.0, 1.32)
+    elbow = (s * 0.50, -0.05, 1.00)
+    wrist = (s * 0.52, -0.16, 0.74)
+    hip = (s * 0.14, 0.0, 0.62)
+    knee = (s * 0.16, -0.03, 0.34)
+    ankle = (s * 0.17, 0.0, 0.10)
+    add_bone(f"UpperArm.{side}", shoulder, elbow, "Spine")
+    add_bone(f"Forearm.{side}", elbow, wrist, f"UpperArm.{side}", True)
+    add_bone(f"Thigh.{side}", hip, knee, "Root")
+    add_bone(f"Shin.{side}", knee, ankle, f"Thigh.{side}", True)
+
+bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def bind(part_name, bone_name):
+    """Attach a body part to a bone without moving it."""
+    part = bpy.data.objects[part_name]
+    bone = rig.data.bones[bone_name]
+    part.parent = rig
+    part.parent_type = "BONE"
+    part.parent_bone = bone_name
+    bpy.context.view_layer.update()
+    # Blender places bone children at the bone's tail; cancel that offset.
+    bone_space = rig.matrix_world @ bone.matrix_local @ Matrix.Translation((0, bone.length, 0))
+    part.matrix_parent_inverse = bone_space.inverted()
+
+
+bind("Head", "Neck")
+bind("Tuft", "Neck")
+bind("Torso", "Spine")
+bind("Chest_Emblem", "Spine")
+bind("Belt", "Root")
+bind("Hips", "Root")
+for side in ("Left", "Right"):
+    bind(f"Goggle_Rim_{side}", "Neck")
+    bind(f"Goggle_Lens_{side}", "Neck")
+    bind(f"Shoulder_{side}", "Spine")
+    bind(f"UpperArm_{side}", f"UpperArm.{side}")
+    bind(f"Elbow_{side}", f"UpperArm.{side}")
+    bind(f"Forearm_{side}", f"Forearm.{side}")
+    bind(f"Glove_{side}", f"Forearm.{side}")
+    bind(f"Hip_{side}", "Root")
+    bind(f"Thigh_{side}", f"Thigh.{side}")
+    bind(f"Knee_{side}", f"Thigh.{side}")
+    bind(f"Shin_{side}", f"Shin.{side}")
+    bind(f"Boot_{side}", f"Shin.{side}")
+
+
 # ---------------------------------------------------------------- stage
 bpy.ops.mesh.primitive_plane_add(size=12, location=(0, 0, 0))
 ground = bpy.context.active_object
@@ -191,4 +267,19 @@ except Exception as exc:  # glTF add-on may be missing in some builds
 
 scene.render.filepath = os.path.join(OUT, "nimbo_preview.png")
 bpy.ops.render.render(write_still=True)
+# Test pose: bend a few bones to confirm the parts follow them.
+# This is only a check; the saved .blend and .glb stay in the rest pose.
+def pose_bone(name, euler_deg):
+    pb = rig.pose.bones[name]
+    pb.rotation_mode = "XYZ"
+    pb.rotation_euler = [math.radians(a) for a in euler_deg]
+
+
+pose_bone("UpperArm.Right", (0, 0, 70))
+pose_bone("Forearm.Right", (0, 0, 30))
+pose_bone("Thigh.Left", (25, 0, 0))
+pose_bone("Neck", (0, 0, -10))
+scene.render.filepath = os.path.join(OUT, "nimbo_pose_test.png")
+bpy.ops.render.render(write_still=True)
+
 print("Nimbo built:", len(root.children_recursive), "parts")
