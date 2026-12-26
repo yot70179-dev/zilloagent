@@ -129,8 +129,9 @@ export class Sim {
     if (!p.alive || p.idle) return;
     p.alive = false; p.respawn = 3.5 + this.rng() * 3;
     if (by && by !== p) by.kills++;
-    this.events.push({ e: 'kill', p, by, why, x: p.x, z: p.z });
+    const won = { e: 'kill', p, by, why, x: p.x, z: p.z, gain: 0 }; this.events.push(won);
     this.clearTrail(p);
+    if (p.bot && by && by.id === 1 && by !== p) for (let c = 0; c < N * N; c++) if (this.own[c] === p.id && this.take(c, by)) won.gain++;   // the player inherits the land of whoever they knock out
     if (!p.bot) return;                                   // the player's rug waits, in case they continue
     this.wipe(p);
   }

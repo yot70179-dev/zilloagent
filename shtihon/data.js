@@ -24,7 +24,7 @@ const B = (...a) => a.map(([x, z, r]) => ({ x, z, r }));
 const R = (...a) => a.map(([x0, z0, x1, z1, v]) => ({ x0, z0, x1, z1, v, r: 1.7 }));
 // Each world has its own props, ground, weather and rule. floor: 0 planks, 1 grass, 2 ice, 3 tablecloth, 4 stars, 5 sand. ob: the model used for obstacles.
 export const WORLDS = [
-  { name: 'דוכן הפירות', hint: 'יוצאים, מקיפים שטח וחוזרים הביתה', floor: 0, ob: 'half', props: ['crate', 'juice', 'half', 'apple', 'citrus', 'crate', 'apple'], air: null },
+  { name: 'דוכן הפירות', hint: 'תפסו יריב בחוץ, והשטח שלו שלכם', floor: 0, ob: 'half', props: ['crate', 'juice', 'half', 'apple', 'citrus', 'crate', 'apple'], air: null },
   { name: 'פרדס ההדרים', hint: 'חצאי התפוזים מסתירים אתכם מהיריבים', floor: 1, ob: 'citrus', props: ['tree', 'citrus', 'crate', 'tree', 'citrus', 'tree', 'tree'], air: '#ffffff' },
   { name: 'גן התפוחים', hint: 'זבוב הפירות אוכל שטחים. רוצו אליו כדי לגרש אותו', floor: 1, ob: 'apple', props: ['tree', 'apple', 'tree', 'bananas', 'crate', 'apple', 'tree'], air: '#ffb3d1' },
   { name: 'ארץ הארטיקים', hint: 'על הקרח קשה לפנות', floor: 2, ob: 'icecube', props: ['popsicle', 'icecube', 'popsicle', 'icecube', 'popsicle', 'popsicle', 'icecube'], air: '#ffffff' },

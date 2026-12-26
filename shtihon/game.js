@@ -224,7 +224,7 @@ function handle(e) {
     burst(e.x, e.z, [a.c.a, a.c.b, '#fff4e2'], 34, 9);
     if (mode !== 'play') return;
     if (mine) { sfx('die'); buzz([40, 40, 90]); over = 1.1; me.why = !e.by && e.why === 'octo' ? 'הענף של מלך הקוקוס פגע לכם בשביל' : !e.by ? 'תפוז מתגלגל מעך לכם את השביל' : e.by === me ? 'דרכתם על השביל של עצמכם' : e.why === 'covered' ? `${acts[e.by.id - 1].name} כיסה את כל השטח שלכם` : e.why === 'touch' ? `${acts[e.by.id - 1].name} נגע בכם כשהייתם בחוץ` : `${acts[e.by.id - 1].name} נגע לכם בשביל`; }
-    else if (e.by === me) { combo = sim.t - lastKill < 6 ? combo + 1 : 1; lastKill = sim.t; sfx('cut'); buzz(25); pop(['תפסתם אותו!', 'פעמיים ברצף!', 'שלוש ברצף!', 'סלט פירות!'][Math.min(3, combo - 1)]); }
+    else if (e.by === me) { combo = sim.t - lastKill < 6 ? combo + 1 : 1; lastKill = sim.t; sfx('cut'); buzz(25); pop(['תפסתם אותו!', 'פעמיים ברצף!', 'שלוש ברצף!', 'סלט פירות!'][Math.min(3, combo - 1)] + (e.gain ? ` \u2066+${(100 * e.gain / sim.total).toFixed(1)}%\u2069` : '')); burst(me.x, me.z, [a.c.a, chars[0].a], 20, 8); }
   }
 }
 const starsFor = () => 1 + (me.kills >= level.kills) + (lives === 2);
