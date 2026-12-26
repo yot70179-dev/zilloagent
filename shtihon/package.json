@@ -1,0 +1,1 @@
+{"name":"shtihon","private":true,"type":"module","scripts":{"test":"node sim.test.mjs","start":"python3 -m http.server 8080"}}
