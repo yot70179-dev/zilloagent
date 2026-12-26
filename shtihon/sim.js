@@ -64,7 +64,7 @@ export class Sim {
   spawn(p, at) {
     if (p.count) this.wipe(p);
     const [x, z] = at || this.freeSpot(6), b = Math.round(this.t / TICK) & 65535;
-    Object.assign(p, { x, z, a: this.rng() * TAU, alive: true, out: false, pts: [], cells: [], shield: 0, boost: 0, hidden: 0, safe: 2.5, plan: null, mem: {}, mood: 'farm', count: 0, gen: p.gen + 1 });
+    Object.assign(p, { x, z, a: this.rng() * TAU, alive: true, out: false, pts: [], cells: [], shield: 0, boost: 0, hidden: 0, safe: p.bot ? 1 : 2.5, plan: null, mem: {}, mood: 'farm', count: 0, gen: p.gen + 1 });
     p.want = p.a;
     const R = 4.3, i0 = cellOf(x - R), i1 = cellOf(x + R), j0 = cellOf(z - R), j1 = cellOf(z + R);
     for (let j = Math.max(0, j0); j <= Math.min(N - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(N - 1, i1); i++) {
@@ -152,6 +152,7 @@ export class Sim {
       if (p.bot && (p.think -= dt) < 0) { p.think = .09 + this.rng() * .05; this.ai(p); }
       this.move(p, dt);
     }
+    this.contact();
     while (this.beads.length < 16) this.addBead();
     if (this.usePowers && (this.nextPower -= dt) < 0) {
       this.nextPower = 9; if (this.powers.length < 3) { const [x, z] = this.freeSpot(3); this.powers.push({ x, z, type: this.bubbles && this.rng() < .5 ? 'bubble' : ['shield', 'speed', 'freeze'][Math.floor(this.rng() * 3)] }); }
@@ -173,6 +174,23 @@ export class Sim {
     for (let k = this.beads.length; k--;) if (Math.hypot(this.beads[k].x - p.x, this.beads[k].z - p.z) < 1.4) this.gotBead(p, k);
     for (let k = this.powers.length; k--;) { const w = this.powers[k]; if (Math.hypot(w.x - p.x, w.z - p.z) < 1.8) { this.powers.splice(k, 1); this.power(p, w.type); } }
   }
+  // Bodies touching: whoever is outside their own land is out. Both outside: the one with less land.
+  contact() {
+    const P = this.players;
+    for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
+      const p = P[i], q = P[j]; if (!p.alive || !q.alive || p.idle || q.idle || Math.hypot(p.x - q.x, p.z - q.z) > 1.7 || !(p.out || q.out)) continue;
+      const lose = p.out && q.out ? (p.count < q.count ? p : q) : p.out ? p : q, by = lose === p ? q : p;
+      if (lose.shield <= 0 && lose.safe <= 0) this.kill(lose, by, 'touch');
+    }
+  }
+  // The whole body counts when it brushes a rival's trail, not just its middle.
+  brush(p) {
+    const r = p.bot ? .5 : .95;
+    for (let k = -2; k <= 2; k++) {
+      const c = this.idx(p.x + Math.cos(p.a + k * .7) * r, p.z + Math.sin(p.a + k * .7) * r), o = c < 0 ? 0 : this.trail[c]; if (!o || o === p.id) continue;
+      const q = this.players[o - 1]; if (q.alive && q.shield <= 0 && q.safe <= 0) this.kill(q, p, 'cut');
+    }
+  }
   inCurrent(q, x, z) { const c = Math.cos(q.a), s = Math.sin(q.a), u = (x - q.x) * c + (z - q.z) * s, v = (z - q.z) * c - (x - q.x) * s; return Math.abs(u) < q.l && Math.abs(v) < q.w; }
   power(p, type) {
     if (type === 'freeze' && p.bot) type = 'shield';      // bots never freeze the player
@@ -181,7 +199,7 @@ export class Sim {
   }
   cell(p) {
     const c = this.idx(p.x, p.z); if (c < 0) return;
-    const o = this.trail[c];
+    this.brush(p); const o = this.trail[c];
     if (o) {
       const q = this.players[o - 1];
       if (o === p.id) { if (p.out && this.t - this.tage[c] > .5 && this.own[c] !== p.id && p.shield <= 0) return this.kill(p, p, 'self'); }

@@ -22,7 +22,7 @@ public class Main extends Activity {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         web = new WebView(this);
-        web.setBackgroundColor(0xFFF3B48B);
+        web.setBackgroundColor(0xFFBFE8C4);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setHapticFeedbackEnabled(false);
         WebSettings s = web.getSettings();
@@ -32,7 +32,7 @@ public class Main extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " ShtihonApp/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " ShtihonApp/2.0");
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return serve(r); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !HOST.equals(r.getUrl().getHost()); }

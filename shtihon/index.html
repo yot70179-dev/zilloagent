@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8">
 <title>שטיחון</title>
-<meta name="claude:search" content="שטיחון (Shtihon), a 3D mobile territory-capture arcade game in Hebrew. Drag one finger to steer a small knitted creature on an embroidery hoop, close loops of thread to weave a rug, and snip rivals' threads. Thirty-five arenas in seven worlds, a daily challenge, a free mode, rivals that act on what they can see, eighteen unlockable characters and original music.">
+<meta name="claude:search" content="שטיחון (Shtihon), a 3D mobile territory-capture arcade game in Hebrew where everything is fruit. Drag one finger to steer a fruit, lay a trail of slices, close loops to cover the arena, and touch rivals while they are outside. Thirty-five arenas in seven worlds, a daily challenge, a free mode, rivals that act on what they can see, eighteen fruits and original music, all open from the start.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#3a1f3d"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="שטיחון"><meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
@@ -10,24 +10,24 @@
 @font-face{font-family:Fredoka;font-weight:500 700;font-display:swap;src:url(fonts/fredoka-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2074,U+20AC,U+2122,U+2212}
 :root{--plum:#3a1f3d;--cream:#fff4e2;--red:#ef4f4f;--gold:#ffc83d;--teal:#17897f;--t:max(12px,env(safe-area-inset-top));--b:max(18px,env(safe-area-inset-bottom))}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#f3b48b;color:var(--plum);font:500 17px/1.3 Fredoka,"Varela Round","Arial Rounded MT Bold",system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#bfe8c4;color:var(--plum);font:500 17px/1.3 Fredoka,"Varela Round","Arial Rounded MT Bold",system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 [hidden]{display:none!important}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
 button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;padding:0;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--plum);outline-offset:3px}
 .felt{position:relative;border-radius:22px;background:var(--c,var(--cream));box-shadow:0 5px 0 var(--d,#dcc3a0),0 9px 18px #3a1f3d40}
-.felt::after{content:"";position:absolute;inset:5px;border:2px dashed var(--s,#d9a878);border-radius:17px;pointer-events:none}
+.felt::after{content:"";position:absolute;inset:4px;height:38%;max-height:24px;background:linear-gradient(#ffffff80,#ffffff14);border-radius:17px;pointer-events:none}
 button.felt{transition:transform .08s,box-shadow .08s}button.felt:active{transform:translateY(4px);box-shadow:0 1px 0 var(--d,#dcc3a0)}
 .go{--c:var(--red);--d:#b32f3d;--s:#ffb3a6;color:#fff;font-size:27px;font-weight:700;min-height:68px;padding:0 30px;width:100%}
 .alt{--c:var(--teal);--d:#0d5f58;--s:#8fdccf;color:#fff;font-weight:600;min-height:56px;padding:0 18px;font-size:19px}
 .gold{--c:var(--gold);--d:#cf8f12;--s:#a96f07;font-weight:600;min-height:56px;padding:0 18px;font-size:19px}
 .ic{width:50px;height:50px;display:grid;place-items:center;border-radius:16px}.ic::after{border-radius:12px;inset:4px}.ic svg{width:24px;height:24px;fill:none;stroke:var(--plum);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.ic.off svg{opacity:.3}
 .beads{display:inline-flex;align-items:center;gap:7px;font-weight:700;font-size:19px;padding:0 15px;height:46px;border-radius:16px}.beads::after{border-radius:12px;inset:4px}
-.beads::before,.cost::before{content:"";width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#7a4300 0 22%,#0000 24%),radial-gradient(circle at 35% 30%,#fff3b8,#ffb31a 60%);flex:none}
+.beads::before,.cost::before{content:"";width:17px;height:17px;border-radius:0 50% 50% 50%;background:radial-gradient(circle at 38% 35%,#fff3b8,#ffa31a 55%);transform:rotate(45deg);flex:none}
 .scr{position:fixed;inset:0;display:flex;flex-direction:column;padding:var(--t) 16px var(--b);pointer-events:none}.scr>*{pointer-events:auto}
 .top{display:flex;gap:10px;align-items:center;justify-content:space-between}.top>div{display:flex;gap:8px}
 #home{align-items:stretch}#home .sp{flex:1;pointer-events:none}
-h1{margin:14px 0 0;text-align:center;font-size:clamp(62px,19vw,92px);font-weight:700;line-height:1;color:var(--cream);pointer-events:none;text-shadow:0 2px 0 #b32f3d,0 4px 0 #b32f3d,0 7px 0 #8e2233,0 12px 22px #3a1f3d66;-webkit-text-stroke:0}
+h1{margin:14px 0 0;text-align:center;font-size:clamp(62px,19vw,92px);font-weight:700;line-height:1;color:#ff4355;pointer-events:none;text-shadow:0 2px 0 #f4ffe0,0 4px 0 #f4ffe0,0 6px 0 #2f9a48,0 9px 0 #1f7a3a,0 14px 22px #3a1f3d55;-webkit-text-stroke:0}
 .lv{max-width:460px;width:100%;margin:0 auto 14px;padding:13px 12px;display:flex;align-items:center;gap:8px}.lv .mid{flex:1;height:auto;font-size:17px;font-weight:500;text-align:center;display:block}.lv .mid small{display:block}.lv #lworld{color:#a3402f;font-weight:600}.lv b{display:block;font-size:22px;font-weight:700}.lv small{font-size:15px}
 .lv button{width:46px;height:52px;font-size:30px;font-weight:700;z-index:1}.lv .stars{margin-top:3px}.lv button:disabled{opacity:.2}
 .stars{display:flex;justify-content:center;gap:5px}.stars i{width:22px;height:22px;background:#d9c3a5;clip-path:polygon(50% 0,63% 34%,100% 36%,71% 58%,81% 95%,50% 74%,19% 95%,29% 58%,0 36%,37% 34%)}.stars i.on{background:#f2a516}
@@ -47,8 +47,8 @@ h1{margin:14px 0 0;text-align:center;font-size:clamp(62px,19vw,92px);font-weight
 .steps{text-align:start;margin:0;padding-inline-start:26px;display:grid;gap:8px;font-size:18px}.steps svg{width:22px;height:22px;vertical-align:-5px;fill:none;stroke:#1a73e8;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .card h2{margin:0;font-size:34px;line-height:1.05;font-weight:700}.card p{margin:0}.card .stars i{width:54px;height:54px}.card>*{z-index:1}.nums{display:flex;justify-content:space-around}.nums b{display:block;font-size:27px;font-weight:700}
 #shop{background:var(--teal);gap:14px;z-index:5}#shop h2{margin:0;color:#fff;font-size:27px}.grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px;align-content:start;max-width:760px;width:100%;margin:0 auto;padding:4px 2px 24px;touch-action:pan-y}
-.grid button{padding:8px 6px 13px;display:grid;justify-items:center;gap:2px;font-weight:600}.grid img{width:100%;max-width:120px;aspect-ratio:1;border-radius:16px}.grid .sel{--c:var(--gold);--d:#cf8f12;--s:#a96f07}.grid .lock img{filter:saturate(.75) brightness(.95)}.cost{display:inline-flex;gap:5px;align-items:center;font-weight:700}
-#load{position:fixed;inset:0;background:#f3b48b;display:grid;place-content:center;text-align:center;gap:16px;z-index:9;font-size:19px;font-weight:600}#load div{width:210px;height:18px;border-radius:9px;background:#fff4e2;overflow:hidden}#load i{display:block;height:100%;width:5%;background:repeating-linear-gradient(60deg,#ef4f4f 0 9px,#ff7a66 9px 18px)}
+.grid button{padding:8px 6px 13px;display:grid;justify-items:center;gap:2px;font-weight:600}.grid img{width:100%;max-width:120px;aspect-ratio:1;border-radius:16px}.grid .sel{--c:var(--gold);--d:#cf8f12;--s:#a96f07}.cost{display:inline-flex;gap:5px;align-items:center;font-weight:700}
+#load{position:fixed;inset:0;background:#bfe8c4;display:grid;place-content:center;text-align:center;gap:16px;z-index:9;font-size:19px;font-weight:600}#load div{width:210px;height:18px;border-radius:9px;background:#fff4e2;overflow:hidden}#load i{display:block;height:100%;width:5%;background:repeating-linear-gradient(60deg,#2f9a48 0 9px,#7fd06a 9px 18px)}
 @media(max-height:620px){h1{font-size:48px;margin:0}.go{min-height:54px}.alt,.gold{min-height:46px}.lv{padding:6px 12px;margin-bottom:8px}.col{gap:9px}}
 @media(orientation:landscape) and (max-height:620px){#home .lv,#home .col{width:44%;max-width:380px;margin-inline:0 auto}h1{width:44%;max-width:380px}}
 @media(prefers-reduced-motion:reduce){.card{animation:none}}
@@ -60,15 +60,15 @@ h1{margin:14px 0 0;text-align:center;font-size:clamp(62px,19vw,92px);font-weight
   <div class="top"><span class="felt beads" id="wallet">0</span><div><button class="felt ic" id="binst" aria-label="התקנה בטלפון" hidden><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/></svg></button><button class="felt ic" id="bmusic" aria-label="מוזיקה"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button><button class="felt ic" id="bfx" aria-label="צלילים"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 8.500q3 3.500 0 7"/></svg></button></div></div>
   <h1>שטיחון</h1><div class="sp"></div>
   <div class="felt lv"><button id="prev" aria-label="הזירה הקודמת">›</button><button id="bmap" class="mid"><small id="lworld"></small><b id="lname"></b><small id="lgoal"></small><span class="stars" id="lstars"></span></button><button id="next" aria-label="הזירה הבאה">‹</button></div>
-  <div class="col"><button class="felt go" id="play">לארוג!</button><div class="two three"><button class="felt alt" id="bshop">דמויות</button><button class="felt gold" id="bday">אתגר יומי</button><button class="felt alt vio" id="bfree">חופשי</button></div></div>
+  <div class="col"><button class="felt go" id="play">לשחק!</button><div class="two three"><button class="felt alt" id="bshop">פירות</button><button class="felt gold" id="bday">אתגר יומי</button><button class="felt alt vio" id="bfree">חופשי</button></div></div>
 </section>
 <section class="scr" id="hud" hidden>
   <div class="top"><button class="felt ic" id="bpause" aria-label="עצירה"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button><div class="felt bar"><i id="fill"></i><b id="pct"></b></div><span class="felt beads" id="got">0</span></div>
   <div id="clock" hidden></div><div id="rank"></div><div id="pop"></div><div class="felt" id="tip" hidden></div><div id="eff"></div>
 </section>
-<section class="scr" id="shop" hidden><div class="top"><button class="felt ic" id="bback" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><h2>הדמויות</h2><span class="felt beads" id="wallet2">0</span></div><div class="grid" id="grid"></div></section>
+<section class="scr" id="shop" hidden><div class="top"><button class="felt ic" id="bback" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><h2>הפירות</h2><span class="felt beads" id="wallet2">0</span></div><div class="grid" id="grid"></div></section>
 <section class="scr" id="map" hidden><div class="top"><button class="felt ic" id="mback" aria-label="חזרה"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><h2>העולמות</h2><span style="width:50px"></span></div><div id="worlds"></div></section>
 <div class="modal" id="modal" hidden><div class="felt card" id="card" role="dialog" aria-modal="true"></div></div>
-<div id="load"><span id="ltext">משחילים חוט במחט…</span><div dir="ltr"><i id="lbar"></i></div></div>
+<div id="load"><span id="ltext">שוטפים את הפירות…</span><div dir="ltr"><i id="lbar"></i></div></div>
 <script type="module" src="game.js"></script>
 </body></html>

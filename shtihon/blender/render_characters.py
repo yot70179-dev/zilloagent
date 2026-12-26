@@ -1,17 +1,15 @@
-"""Cycles renders: a felt/wool close-up of every character for the game's gallery, plus the group shot and icon.
+"""Cycles renders: a glossy close-up of every fruit for the game's gallery, plus the group shot and icon.
 python render_characters.py [names...]   (after build_models.py)"""
 import bpy, os, math, sys
 H=os.path.dirname(os.path.abspath(__file__)); bpy.ops.wm.open_mainfile(filepath=H+'/shtihon.blend'); s=bpy.context.scene
-BG=dict(puntchi='#ffb58f',dokran='#8fd8c8',kaftor='#a9c9ff',pitri='#ffdc94',zumi='#ffe58f',livi='#a5e3f2',tzabar='#bfe6a8',slili='#cdb9ff',etzba='#ffc4d6',yanshi='#c4b3f2',shuali='#ffc29c',garbon='#f7a8cb',boaz='#a5e8dc',medi='#e3c4ff',susi='#ffd3a0',tzadfi='#ffc2cb',pansi='#a9b6f0',tzavi='#cfe3b0')
-SEA=['boaz','medi','susi','tzadfi','pansi','tzavi']
+BG=dict(avatiach='#a8e6a0',melon='#ffe0a8',tapuz='#ffd08a',tut='#ffc2c8',banana='#b8e4f5',anavim='#dcc4ff',kiwi='#d8efa8',limon='#bfe8d0',afarsek='#ffd9c0',ananas='#a8e0d8',duvdevan='#ffd0d8',rimon='#ffd9b0',mango='#c4e8b0',pitaya='#ffc4e4',kokus='#a8dcf0',uchmanit='#c4d0ff',agas='#f5e8a8',avokado='#e4f0b0')
+SEA=[]
 def lin(h): return [((int(h[i:i+2],16)/255+.055)/1.055)**2.4 for i in (1,3,5)]
-m=bpy.data.materials['Felt']; t=m.node_tree; b=next(n for n in t.nodes if n.type=='BSDF_PRINCIPLED'); N=t.nodes.new; L=t.links.new
-# wool: fine fibres + a soft lumpy layer, and sheen for the fuzz at the edges
-co=N('ShaderNodeTexCoord'); a=N('ShaderNodeTexNoise'); a.inputs['Scale'].default_value=38; a.inputs['Detail'].default_value=6; a.inputs['Distortion'].default_value=2.2
-c=N('ShaderNodeTexNoise'); c.inputs['Scale'].default_value=7; ad=N('ShaderNodeMath'); ad.operation='MULTIPLY_ADD'; ad.inputs[1].default_value=.45
-L(co.outputs['Object'],a.inputs['Vector']); L(co.outputs['Object'],c.inputs['Vector']); L(c.outputs[0],ad.inputs[0]); L(a.outputs[0],ad.inputs[2])
-bu=N('ShaderNodeBump'); bu.inputs['Strength'].default_value=.55; bu.inputs['Distance'].default_value=.05; L(ad.outputs[0],bu.inputs['Height']); L(bu.outputs[0],b.inputs['Normal'])
-b.inputs['Sheen Weight'].default_value=.35; b.inputs['Sheen Roughness'].default_value=.4; b.inputs['Roughness'].default_value=.68
+m=bpy.data.materials['Fruit']; t=m.node_tree; b=next(n for n in t.nodes if n.type=='BSDF_PRINCIPLED'); N=t.nodes.new; L=t.links.new
+# fruit skin: fine pores under a wet, shiny coat
+co=N('ShaderNodeTexCoord'); a=N('ShaderNodeTexNoise'); a.inputs['Scale'].default_value=30; L(co.outputs['Object'],a.inputs['Vector'])
+bu=N('ShaderNodeBump'); bu.inputs['Strength'].default_value=.1; bu.inputs['Distance'].default_value=.02; L(a.outputs[0],bu.inputs['Height']); L(bu.outputs[0],b.inputs['Normal'])
+b.inputs['Roughness'].default_value=.38; b.inputs['Coat Weight'].default_value=.6; b.inputs['Coat Roughness'].default_value=.12; b.inputs['Subsurface Weight'].default_value=.08
 g=bpy.data.meshes.new('floor'); n=24; V=[]; F=[]
 for i in range(n+1):
     u=i/n; y=-30+48*min(1,u*1.6) if u<.625 else 18+6*math.sin((u-.625)/.375*math.pi/2); z=0 if u<.625 else 40*(1-math.cos((u-.625)/.375*math.pi/2)); V+=[(-60,y,z),(60,y,z)]
@@ -24,10 +22,10 @@ aim=bpy.data.objects.new('aim',None); s.collection.objects.link(aim); aim.locati
 light((-4,-5,6),420,2.5,(1,.93,.82)); light((5,-3,3),130,3,(.8,.9,1)); light((2,5,5),420,2,(1,.85,.7))
 cam=bpy.data.cameras.new('c'); cam.lens=70; k=bpy.data.objects.new('c',cam); s.collection.objects.link(k); s.camera=k; tr=k.constraints.new('TRACK_TO'); tr.target=aim; tr.track_axis='TRACK_NEGATIVE_Z'; tr.up_axis='UP_Y'
 s.render.engine='CYCLES'; s.cycles.samples=40; s.cycles.use_denoising=False; s.view_settings.view_transform='Standard'; s.view_settings.exposure=-.35; s.render.image_settings.file_format='JPEG'; s.render.image_settings.quality=88
-M=[o for o in bpy.data.objects if o.type=='MESH' and o.name!='floor']; os.makedirs(H+'/../portraits',exist_ok=True); want=sys.argv[1:] or [*BG,'group','sea','icon','icon-wide']
+M=[o for o in bpy.data.objects if o.type=='MESH' and o.name!='floor']; os.makedirs(H+'/../portraits',exist_ok=True); want=sys.argv[1:] or [*BG,'group','icon','icon-wide']
 home={o.name:o.location.copy() for o in M}
 for name in want:
-    who='puntchi' if name in('icon','icon-wide') else name; fb.inputs['Base Color'].default_value=(*lin(BG.get(who,'#7cc3b8')),1)
+    who='avatiach' if name in('icon','icon-wide') else name; fb.inputs['Base Color'].default_value=(*lin(BG.get(who,'#7cc3b8')),1)
     for o in M: o.hide_render=o.name not in BG if name=='group' else o.name not in SEA if name=='sea' else o.name!=who; o.location=home[o.name] if name=='group' else ((SEA.index(o.name)-2.5)*2.75,0,0) if name=='sea' and o.name in SEA else (0,0,0); o.rotation_euler=(0,0,0) if name in('group','sea') else (0,0,.38)
     if name in('group','sea'):
         aim.location=(0,2.6,1) if name=='group' else (0,0,1.2); k.location=(0,-22,11) if name=='group' else (0,-23,6); cam.lens=44; s.render.resolution_x=1400; s.render.resolution_y=640; s.cycles.samples=48; out=H+('/characters.jpg' if name=='group' else '/sea.jpg')

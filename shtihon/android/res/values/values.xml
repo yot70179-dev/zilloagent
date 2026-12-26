@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">שטיחון</string>
-  <color name="bg">#F3B48B</color>
+  <color name="bg">#7FCF7A</color>
   <style name="Game" parent="@android:style/Theme.Material.Light.NoActionBar">
     <item name="android:windowBackground">@color/bg</item><item name="android:statusBarColor">#00000000</item><item name="android:navigationBarColor">#00000000</item>
     <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
