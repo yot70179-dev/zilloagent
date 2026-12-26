@@ -8,15 +8,23 @@ export const SHAPES = {
   flower: a => 41 + 6 * Math.cos(5 * a + Math.PI / 2),
   clover: a => 39 + 9 * Math.cos(4 * a),
   star: a => 40 + 8 * Math.cos(3 * a + Math.PI / 2),
+  heart: a => 40 - 9 * Math.sin(a) * Math.abs(Math.sin(a)) + 5 * Math.cos(2 * a) - 5 * Math.exp(-(((a + Math.PI * 1.5) % (Math.PI * 2) - Math.PI) ** 2) * 6),
+  gear: a => 44 + 3.5 * Math.tanh(3 * Math.sin(8 * a)),
+  leaf: a => 1 / Math.hypot(Math.cos(a) / 34, Math.sin(a) / 46) + 5 * Math.cos(2 * a + 1.2),
   bean: a => 42 + 6 * Math.cos(a) - 6 * Math.sin(2 * a),
 };
+// What kind of weaver a rival is: how much it likes hunting, how early it runs home, how far it dares to go.
+export const TRAITS = [
+  { name: 'חקלאי', hunt: .55, wary: 1, loop: 1 }, { name: 'צייד', hunt: 1.5, wary: .75, loop: .85 }, { name: 'זהיר', hunt: .4, wary: 1.6, loop: .7 },
+  { name: 'חמדן', hunt: .7, wary: .7, loop: 1.4 }, { name: 'ערמומי', hunt: 1.15, wary: 1.2, loop: .95 },
+];
 export const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 const cellOf = v => Math.floor((v + W / 2) / CELL);
 const posOf = c => (c + .5) * CELL - W / 2;
 
 export class Sim {
-  constructor({ shape = 'hoop', obstacles = [], count = 7, diff = .5, rng = Math.random, powers = true }) {
-    Object.assign(this, { shape: SHAPES[shape], obstacles, diff, rng, usePowers: powers, t: 0, events: [], beads: [], powers: [], freezeBy: 0, freezeT: 0 });
+  constructor({ shape = 'hoop', obstacles = [], count = 7, diff = .5, rng = Math.random, powers = true, goal = null, ice = [], rollers = [], moth = 0, night = false }) {
+    Object.assign(this, { shape: SHAPES[shape], obstacles: obstacles.map(o => ({ ...o })), goal, ice, night, bigLoop: 0, diff, rng, usePowers: powers, t: 0, events: [], beads: [], powers: [], freezeBy: 0, freezeT: 0 });
     this.own = new Uint8Array(N * N); this.trail = new Uint8Array(N * N); this.birth = new Uint16Array(N * N);
     this.tage = new Float32Array(N * N); this.mask = new Uint8Array(N * N);
     this.seen = new Uint8Array(N * N); this.stack = new Int32Array(N * N);
@@ -25,10 +33,12 @@ export class Sim {
       const x = posOf(i), z = posOf(j);
       if (Math.hypot(x, z) < this.shape(Math.atan2(z, x))) { this.mask[j * N + i] = 1; this.total++; }
     }
+    this.rollers = rollers.map(q => ({ ...q, x: q.x0, z: q.z0, moving: true })); this.obstacles.push(...this.rollers);
+    this.moth = moth ? { x: 0, z: -30, a: 0, hp: moth, hits: 0, stun: 4, eat: 0, to: null } : null;
     this.players = [];
     for (let i = 0; i < count; i++) {
       const p = { id: i + 1, bot: i > 0, idle: false, alive: false, x: 0, z: 0, a: 0, want: 0, speed: 1, out: false, pts: [], cells: [], count: 0, kills: 0, beads: 0,
-        shield: 0, boost: 0, respawn: 0, safe: 0, think: 0, plan: null, bold: .35 + rng() * .65, gen: 0 };
+        shield: 0, boost: 0, respawn: 0, safe: 0, think: 0, plan: null, gen: 0, mem: {}, mood: 'farm', look: 0, trait: TRAITS[(i + Math.floor(rng() * 2)) % TRAITS.length] };
       this.players.push(p); this.spawn(p);
     }
     for (let i = 0; i < 16; i++) this.addBead();
@@ -51,7 +61,7 @@ export class Sim {
   }
   spawn(p, at) {
     const [x, z] = at || this.freeSpot(6), b = Math.round(this.t / TICK) & 65535;
-    Object.assign(p, { x, z, a: this.rng() * TAU, alive: true, out: false, pts: [], cells: [], shield: 0, boost: 0, safe: 2.5, plan: null, count: 0, gen: p.gen + 1 });
+    Object.assign(p, { x, z, a: this.rng() * TAU, alive: true, out: false, pts: [], cells: [], shield: 0, boost: 0, safe: 2.5, plan: null, mem: {}, mood: 'farm', count: 0, gen: p.gen + 1 });
     p.want = p.a;
     const R = 4.3, i0 = cellOf(x - R), i1 = cellOf(x + R), j0 = cellOf(z - R), j1 = cellOf(z + R);
     for (let j = Math.max(0, j0); j <= Math.min(N - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(N - 1, i1); i++) {
@@ -89,8 +99,9 @@ export class Sim {
     const push = (u, v) => { if (u < 0 || v < 0 || u >= w || v >= h) return; const s = v * w + u; if (seen[s]) return; const c = at(u, v); if (c >= 0 && own[c] === id) return; seen[s] = 1; stack[sp++] = s; };
     push(0, 0);
     while (sp) { const s = stack[--sp], u = s % w, v = (s - u) / w; push(u + 1, v); push(u - 1, v); push(u, v + 1); push(u, v - 1); }
-    let gain = p.cells.length;
+    let gain = 0; const before = p.count;
     for (let v = 1; v < h - 1; v++) for (let u = 1; u < w - 1; u++) if (!seen[v * w + u]) { const c = at(u, v); if (c >= 0 && own[c] !== id && mask[c] && this.take(c, p)) gain++; }
+    gain += p.cells.length; if (p.id === 1) this.bigLoop = Math.max(this.bigLoop, 100 * (p.count - before) / this.total);
     this.clearTrail(p); this.touch(i0, j0, i1, j1);
     for (let k = this.beads.length; k--;) { const b = this.beads[k]; if (own[this.idx(b.x, b.z)] === id) this.gotBead(p, k); }
     this.events.push({ e: 'capture', p, gain });
@@ -123,6 +134,7 @@ export class Sim {
   }
   step(dt) {
     this.t += dt; if (this.freezeT > 0) this.freezeT -= dt;
+    this.hazards(dt);
     for (const p of this.players) {
       if (!p.alive) { if (p.bot && (p.respawn -= dt) < 0) this.spawn(p); continue; }
       p.shield -= dt; p.boost -= dt; p.safe -= dt;
@@ -137,7 +149,7 @@ export class Sim {
     }
   }
   move(p, dt) {
-    const d = angDiff(p.a, p.want), m = (p.bot ? 6.5 : 9.5) * dt; p.a += Math.max(-m, Math.min(m, d));
+    const d = angDiff(p.a, p.want), slip = this.ice.some(o => Math.hypot(o.x - p.x, o.z - p.z) < o.r), m = (p.bot ? 6.5 : 9.5) * (slip ? .28 : 1) * dt; p.slip = slip; p.a += Math.max(-m, Math.min(m, d));
     let left = SPEED * p.speed * (p.boost > 0 ? 1.42 : 1) * (p.bot ? .9 + .1 * this.diff : 1) * dt;
     while (left > 0 && p.alive) {
       const s = Math.min(.16, left); left -= s;
@@ -172,38 +184,109 @@ export class Sim {
       this.stamp(p, p.x, p.z);
     }
   }
-  // ---------- rivals ----------
+  // ---------- goals: every arena asks for something different ----------
+  progress() {                                            // { now, need, lost }
+    const g = this.goal, p = this.players[0], left = g?.time ? Math.max(0, g.time - this.t) : null; if (!g) return { now: 0, need: 1 };
+    const now = { area: this.pct(p), hunt: p.kills, beads: p.beads, loop: this.bigLoop, moth: this.moth ? this.moth.hits : 0, survive: Math.min(this.t, g.n) }[g.type];
+    return { now, need: g.n, left, won: now >= g.n && p.alive, lost: left === 0 && now < g.n };
+  }
+  // ---------- rolling yarn and the moth ----------
+  hazards(dt) {
+    for (const o of this.rollers) {
+      const L = Math.hypot(o.x1 - o.x0, o.z1 - o.z0), u = (this.t * o.v / L) % 2, k = u < 1 ? u : 2 - u;
+      o.x = o.x0 + (o.x1 - o.x0) * k; o.z = o.z0 + (o.z1 - o.z0) * k; o.dir = u < 1 ? 1 : -1;
+      for (let a = 0; a < 9; a++) {
+        const c = this.idx(o.x + (a ? Math.cos(a * TAU / 8) * o.r * .8 : 0), o.z + (a ? Math.sin(a * TAU / 8) * o.r * .8 : 0)), q = c >= 0 && this.trail[c] ? this.players[this.trail[c] - 1] : null;
+        if (q && q.alive && q.shield <= 0 && q.safe <= 0) this.kill(q, null, 'roller');
+      }
+    }
+    const m = this.moth; if (!m || m.hits >= m.hp) return; m.stun -= dt; const me = this.players[0];
+    if (me.alive && !me.idle && m.stun <= 0 && Math.hypot(me.x - m.x, me.z - m.z) < 2.6) { m.hits++; m.stun = 3.2; m.to = null; m.eat = 0; m.a = Math.atan2(m.z - me.z, m.x - me.x); this.events.push({ e: 'moth', x: m.x, z: m.z }); }
+    if (m.stun > 0) { if (this.inside(m.x + Math.cos(m.a) * 3, m.z + Math.sin(m.a) * 3)) { m.x += Math.cos(m.a) * 13 * dt; m.z += Math.sin(m.a) * 13 * dt; } else m.a += 2.4 * dt * 3; return; }
+    if (!m.to) {                                          // it can smell the biggest rugs
+      for (let k = 0; k < 60 && !m.to; k++) { const c = Math.floor(this.rng() * N * N), o = this.own[c]; if (o && this.players[o - 1].count > 1500 && (k > 30 || o === 1)) m.to = [posOf(c % N), posOf((c / N) | 0)]; }
+      if (!m.to) m.to = this.freeSpot(6);
+    }
+    const dx = m.to[0] - m.x, dz = m.to[1] - m.z, d = Math.hypot(dx, dz);
+    if (d > .6) { m.a += angDiff(m.a, Math.atan2(dz, dx)) * Math.min(1, dt * 5); const v = Math.min(d, (4.2 + 2.6 * this.diff) * dt); m.x += dx / d * v; m.z += dz / d * v; return; }
+    if ((m.eat += dt) > 1.1) {
+      m.eat = 0; m.to = null; const R = 2.1, i0 = cellOf(m.x - R), i1 = cellOf(m.x + R), j0 = cellOf(m.z - R), j1 = cellOf(m.z + R); let n = 0;
+      for (let j = Math.max(0, j0); j <= Math.min(N - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(N - 1, i1); i++) { const c = j * N + i, o = this.own[c]; if (o && this.players[o - 1].count > 600 && !this.players[o - 1].idle && Math.hypot(posOf(i) - m.x, posOf(j) - m.z) < R) { this.own[c] = 0; this.players[o - 1].count--; n++; } }
+      if (n) { this.touch(i0, j0, i1, j1); this.events.push({ e: 'munch', x: m.x, z: m.z }); }
+    }
+  }
+  // ---------- rivals: they act only on what they can see, or remember seeing ----------
+  range(p) { return (12 + 13 * this.diff) * (this.night ? .62 : 1); }
+  fov(p) { return 1.9 + 1.5 * this.diff; }                 // full angle, radians
+  sees(p, x, z) {
+    const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+    if (d > this.range(p)) return false;
+    if (d > 3.5 && Math.abs(angDiff(p.a + p.look, Math.atan2(dz, dx))) > this.fov(p) / 2) return false;
+    for (const o of this.obstacles) {                     // buttons, cookies and trunks block the view
+      const t = ((o.x - p.x) * dx + (o.z - p.z) * dz) / (d * d || 1); if (t > 0 && t < 1 && Math.hypot(p.x + dx * t - o.x, p.z + dz * t - o.z) < o.r * .85) return false;
+    }
+    return true;
+  }
+  observe(p) {
+    const react = .55 - .45 * this.diff, keep = 1.4 + 3 * this.diff;
+    for (const q of this.players) {
+      if (q === p) continue; let m = p.mem[q.id];
+      const head = q.alive && !q.idle && this.sees(p, q.x, q.z); let pts = null, root = false;
+      if (q.alive && q.out && q.shield <= 0 && q.safe <= 0) for (let k = 0; k < q.pts.length; k += 6) if (this.sees(p, q.pts[k], q.pts[k + 1])) { (pts ||= []).push(q.pts[k], q.pts[k + 1]); if (k < 6) root = true; }
+      if (head || pts) {
+        if (!m) m = p.mem[q.id] = { since: this.t, last: this.t, x: null };
+        m.last = this.t; m.pts = pts; m.root = root ? [q.pts[0], q.pts[1]] : pts ? m.root : null; m.head = head;
+        if (head) { m.x = q.x; m.z = q.z; m.a = q.a; m.at = this.t; m.fast = q.boost > 0; m.out = q.out; }
+      } else if (m) { m.head = false; m.pts = null; if (this.t - m.last > keep || !q.alive) delete p.mem[q.id]; }
+      if (m) m.aware = this.t - m.since >= react;         // nobody reacts the instant something appears
+    }
+  }
+  guess(m) { const t = Math.min(1.2, this.t - m.at); return [m.x + Math.cos(m.a) * SPEED * t, m.z + Math.sin(m.a) * SPEED * t]; }
+  setMood(p, k, q) { if (p.mood !== k) { p.mood = k; this.events.push({ e: 'mood', p, k, at: q }); } p.target = q || 0; }
   home(p) {
     let best = null, bd = 1e9;
     for (let k = 0; k < 20; k++) { const a = k * TAU / 20; for (let d = .6; d < Math.min(bd, 60); d += .6) { const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, c = this.idx(x, z); if (c < 0) break; if (this.own[c] === p.id) { bd = d; best = [x + Math.cos(a) * .8, z + Math.sin(a) * .8]; break; } } }
     return best && { x: best[0], z: best[1], d: bd };
   }
   ai(p) {
-    const c = this.idx(p.x, p.z), at = c >= 0 && this.own[c] === p.id; let tx, tz;
-    const home = at ? { x: p.x, z: p.z, d: 0 } : this.home(p) || { x: 0, z: 0, d: 30 };
-    let hunt = null, hd = 5 + 9 * p.bold * this.diff;
-    for (const q of this.players) {
-      if (q === p || !q.alive || !q.out || q.shield > 0 || q.safe > 0) continue;
-      const reach = q.bot ? hd : hd * (.45 + .75 * this.diff);
-      for (let k = 0; k < q.pts.length; k += 6) { const d = Math.hypot(q.pts[k] - p.x, q.pts[k + 1] - p.z); if (d < reach && (!hunt || d < hunt.d)) hunt = { x: q.pts[k], z: q.pts[k + 1], d }; }
+    this.observe(p);
+    const T = p.trait, c = this.idx(p.x, p.z), at = c >= 0 && this.own[c] === p.id, home = at ? { x: p.x, z: p.z, d: 0 } : this.home(p) || { x: 0, z: 0, d: 30 };
+    const hunters = this.players.filter(q => q !== p && q.alive && q.mood === 'hunt' && q.target === 1).length; let tx, tz, hunt = null, danger = -9, foe = 0; p.look = 0;
+    for (const id in p.mem) {
+      const m = p.mem[id]; if (!m.aware) continue;
+      const crowd = +id === 1 && p.target !== 1 && hunters >= 1 + Math.round(this.diff * 1.4);   // only a few may chase the player at once
+      if (m.x != null && p.out && p.shield <= 0) {        // can they reach my thread before I am home?
+        const [ex, ez] = this.guess(m); let dE = Math.hypot(ex - p.x, ez - p.z);
+        for (let k = 0; k < p.pts.length; k += 8) dE = Math.min(dE, Math.hypot(p.pts[k] - ex, p.pts[k + 1] - ez));
+        const v = home.d * (m.fast ? 1.4 : 1) + 2 + 3.5 * T.wary * (.4 + .6 * this.diff) - dE; if (v > danger) { danger = v; foe = +id; }
+      }
+      if (!crowd && (m.pts || (m.x != null && m.out && this.t - m.at < 1))) {
+        const escape = m.x == null ? 9 : m.root ? Math.hypot(m.x - m.root[0], m.z - m.root[1]) : 10;   // how far they are from safety
+        const P = m.pts || [m.x - Math.cos(m.a) * 2, m.z - Math.sin(m.a) * 2];
+        for (let k = 0; k < P.length; k += 2) {
+          const d = Math.hypot(P[k] - p.x, P[k + 1] - p.z), lead = escape + 2.5 - d; if (lead < -7 * T.hunt * (1.1 - .6 * this.diff)) continue;
+          let u = (9 + lead * .8) * T.hunt * (.45 + .75 * this.diff) - d * .55 - (p.out ? home.d * .35 * T.wary : 0); if (+id === 1) u *= .55 + .55 * this.diff; if (p.target === +id) u += 2;
+          if (u > 0 && (!hunt || u > hunt.u)) hunt = { x: P[k], z: P[k + 1], u, d, id: +id };
+        }
+      }
     }
-    if (p.out && p.shield <= 0) {
-      let risk = false;
-      for (const q of this.players) { if (q === p || !q.alive || q.idle) continue; for (let k = 0; k < p.pts.length && !risk; k += 8) if (Math.hypot(p.pts[k] - q.x, p.pts[k + 1] - q.z) < 2.5 + home.d * (.25 + .75 * this.diff)) risk = true; }
-      if (risk && !(hunt && hunt.d < 3)) p.plan = [];
-    }
-    if (hunt && (!p.out || hunt.d < home.d + 5)) { tx = hunt.x; tz = hunt.z; }
+    const flee = danger > 0 && !(hunt && hunt.d < 2.5 + 2 * T.hunt);
+    if (flee) { p.plan = []; tx = home.x; tz = home.z; this.setMood(p, 'flee', foe); }
+    else if (hunt) { p.plan = []; tx = hunt.x; tz = hunt.z; this.setMood(p, 'hunt', hunt.id); }
     else {
+      if (p.mood === 'hunt' && p.target && !p.mem[p.target]) this.setMood(p, 'lost'); else if (p.mood !== 'lost' || this.rng() < .08) this.setMood(p, 'farm');
       if (at && !(p.plan && p.plan.length && p.plan.fresh)) p.plan = this.makePlan(p);
       while (p.plan && p.plan.length && Math.hypot(p.plan[0][0] - p.x, p.plan[0][1] - p.z) < 1.8) { p.plan.shift(); p.plan.fresh = p.plan.length > 1; }
       if (p.plan && p.plan.length) [tx, tz] = p.plan[0]; else { tx = home.x; tz = home.z; }
+      p.look = Math.sin(this.t * 1.7 + p.id * 2) * (.35 + .35 * this.diff);                            // glance around while working
     }
+    if (flee || hunt) { const m = p.mem[flee ? foe : hunt.id]; if (m && m.x != null) p.look = Math.max(-.9, Math.min(.9, angDiff(p.a, Math.atan2(m.z - p.z, m.x - p.x)))); }
     const want = Math.atan2(tz - p.z, tx - p.x); let best = want, bs = 1e9;
     for (const off of [0, .35, -.35, .75, -.75, 1.25, -1.25, 1.9, -1.9, 2.6, -2.6]) {
       const a = want + off; let s = Math.abs(off) + Math.abs(angDiff(p.a, a)) * .12;
       for (let d = .8; d < 5.5; d += .5) {
         const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, k = this.idx(x, z);
-        if (k < 0 || !this.mask[k] || this.obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + .8)) { s += 3 * (6 - d) / 6; break; }
+        if (k < 0 || !this.mask[k] || this.obstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + (o.moving ? 1.8 : .8))) { s += 3 * (6 - d) / 6; break; }
         if (this.own[k] === p.id) break;
         if (this.trail[k] === p.id && this.t - this.tage[k] > .25) { s += 12 * (6.5 - d); break; }
       }
@@ -212,14 +295,19 @@ export class Sim {
     p.want = best;
   }
   makePlan(p) {
-    let best = null, bs = -1e9; const size = Math.sqrt(p.count) * CELL;
-    for (let k = 0; k < 9; k++) {
-      const a = this.rng() * TAU, cx = Math.cos(a), cz = Math.sin(a); let d = 0;
+    let best = null, bs = -1e9; const size = Math.sqrt(p.count) * CELL, T = p.trait, known = Object.values(p.mem).filter(m => m.aware && m.x != null);
+    const treats = [...this.powers.map(w => [w.x, w.z, 6]), ...this.beads.map(b => [b.x, b.z, 1.6])].filter(w => this.sees(p, w[0], w[1]));
+    for (let k = 0; k < 11; k++) {
+      const treat = k < 2 && treats.length ? treats[Math.floor(this.rng() * treats.length)] : null, a = treat ? Math.atan2(treat[1] - p.z, treat[0] - p.x) : this.rng() * TAU, cx = Math.cos(a), cz = Math.sin(a); let d = 0;
       while (d < 70) { const c = this.idx(p.x + cx * d, p.z + cz * d); if (c < 0 || this.own[c] !== p.id) break; d += .7; }
-      const L = (4.5 + this.rng() * 5 + size * .3) * (.6 + p.bold * .6), side = this.rng() < .5 ? 1 : -1, w = L * (.7 + this.rng() * .8) * side;
+      const L = treat ? Math.max(3, Math.hypot(treat[0] - p.x, treat[1] - p.z) - d + 1) : (4.5 + this.rng() * 5 + size * .3) * (.7 + .3 * T.loop) * (.85 + .25 * this.diff), side = this.rng() < .5 ? 1 : -1, w = L * (.7 + this.rng() * .8) * side;
       const ex = p.x + cx * d, ez = p.z + cz * d, P = [[ex, ez], [ex + cx * L, ez + cz * L], [ex + cx * L - cz * w, ez + cz * L + cx * w], [ex + cx * 1.5 - cz * w, ez + cz * 1.5 + cx * w]];
-      let s = -d * .35 + this.rng() * 5;
-      for (const q of P.slice(1)) { const c = this.idx(q[0], q[1]); if (c < 0 || !this.mask[c]) s -= 9; else if (this.own[c] === p.id) s -= 5; else if (this.own[c]) s += 1.5; }
+      let s = -d * .35 + this.rng() * 5 + (treat ? treat[2] : 0);
+      for (const q of P.slice(1)) {
+        const c = this.idx(q[0], q[1]); if (c < 0 || !this.mask[c]) s -= 9; else if (this.own[c] === p.id) s -= 5; else if (this.own[c]) s += 1.5 * T.hunt;
+        for (const o of this.rollers) if (Math.hypot(o.x - q[0], o.z - q[1]) < 9) s -= 3 * this.diff * T.wary;
+        for (const m of known) s -= Math.max(0, 13 - Math.hypot(m.x - q[0], m.z - q[1])) * .35 * T.wary * this.diff;   // stay clear of rivals it knows about
+      }
       if (s > bs) { bs = s; best = P; }
     }
     best.fresh = true; return best;

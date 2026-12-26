@@ -42,6 +42,7 @@ export function sfx(k, v = 0) {
   if (k === 'capture') { const m = Math.min(6, 2 + Math.floor(v / 500)); for (let i = 0; i <= m; i++) { ping(hz(5 + i), t + i * .045, .3, .13, fx, 'triangle'); noise(t + i * .045, .05, .13, 2600, fx); } }
   if (k === 'cut') { noise(t, .06, .8, 5200, fx); noise(t + .09, .08, .9, 3800, fx); ping(hz(7), t + .12, .3, .2, fx, 'triangle', hz(12)); }
   if (k === 'die') { noise(t, .07, .9, 4500, fx); for (let i = 0; i < 6; i++) ping(hz(8 - i * 2), t + .08 + i * .08, .2, .15, fx, 'triangle'); }
+  if (k === 'spot') { ping(740, t, .09, .12, fx, 'triangle'); ping(880, t + .1, .14, .12, fx, 'triangle'); }
   if (k === 'power') for (let i = 0; i < 5; i++) ping(hz(5 + i * 2), t + i * .05, .25, .13, fx);
   if (k === 'win') [5, 7, 9, 10, 9, 10, 12, 15].forEach((n, i) => { ping(hz(n), t + i * .12, .5, .18, fx); ping(hz(n - 5), t + i * .12, .4, .1, fx, 'triangle'); });
 }

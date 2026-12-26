@@ -7,10 +7,21 @@ const recount = s => { for (const p of s.players) assert.equal(s.own.reduce((n, 
 { const [s, p] = solo(), b = p.count; go(s, p, 0, 1.2); assert(p.out); go(s, p, Math.PI / 2, 1); go(s, p, Math.PI, 1.3); go(s, p, -Math.PI / 2, 1.1); assert(p.alive && p.count > b * 2, 'loop fills'); recount(s); assert(!s.trail.some(x => x === 1 && !p.out)); console.log('loop ok', b, p.count); }
 { const [s, p] = solo(); go(s, p, 0, 1.6); for (const a of [1.57, 3.14, 4.71]) go(s, p, a, .45); go(s, p, 4.71, .6); assert(!p.alive, 'crossing your own thread ends the run'); s.revive(p); assert(p.alive && !p.out); console.log('self + revive ok'); }
 { const [s, p] = solo(); go(s, p, 0, 1.5); const q = s.players[1]; q.idle = false; q.bot = false; s.spawn(q, [8, 12]); q.a = q.want = -Math.PI / 2; p.idle = true; p.idle = false; p.speed = 0; for (let i = 0; i < 120 && p.alive; i++) { q.want = -Math.PI / 2; s.step(1 / 60); } assert(!p.alive && q.kills === 1, 'cut'); console.log('cut ok'); }
+// ---- senses ----
+{ const [s, p] = solo(), q = s.players[1]; q.idle = false; s.spawn(q, [0, 30]); q.idle = true; Object.assign(q, { x: 12, z: 0, a: 0, look: 0 });
+  assert(!s.sees(q, 0, 0), 'behind its back'); q.a = Math.PI; assert(s.sees(q, 0, 0), 'in front'); assert(!s.sees(q, -30, 0), 'too far');
+  s.obstacles.push({ x: 6, z: 0, r: 2 }); assert(!s.sees(q, 0, 0), 'hidden by a button'); s.obstacles.pop(); s.night = true; q.x = 14; assert(!s.sees(q, 0, 0), 'dark'); s.night = false;
+  p.x = 0; p.z = 0; q.x = 12; s.observe(q); assert(q.mem[1] && !q.mem[1].aware, 'needs a moment to react'); s.t += 1; s.observe(q); assert(q.mem[1].aware); q.a = 0; s.t += .3; s.observe(q); assert(q.mem[1], 'remembers'); s.t += 9; s.observe(q); assert(!q.mem[1], 'forgets'); console.log('senses ok'); }
+{ const run = back => { const s = new Sim({ count: 2, rng, powers: false, diff: .9 }), [p, q] = s.players; s.wipe(p); s.wipe(q); s.spawn(p, [-20, 0]); s.spawn(q, [6, 9]); s.beads = []; p.safe = q.safe = 0; p.a = p.want = 0; q.trait = { hunt: 1.5, wary: .7, loop: 1 }; q.plan = []; q.think = 1.9; q.a = q.want = back ? Math.PI / 2 : -Math.PI / 2; q.speed = 0; for (let i = 0; i < 114; i++) s.step(1 / 60); q.speed = 1; p.speed = 0; let mood = ''; for (let i = 0; i < 40; i++) { s.step(1 / 60); if (q.mood === 'hunt') mood = 'hunt'; } return mood; };
+  assert.equal(run(false), 'hunt', 'sees the thread and goes for it'); console.log('hunts what it sees ok'); }
+// ---- hazards and goals ----
+{ const s = new Sim({ count: 2, rng, moth: 2, goal: { type: 'moth', n: 2 } }), p = s.players[0]; p.safe = 0; for (let k = 0; k < 2; k++) { s.moth.stun = 0; s.moth.x = p.x; s.moth.z = p.z; s.step(1 / 60); s.moth.stun = 0; } assert.equal(s.moth.hits, 2); assert(s.progress().won); recount(s); console.log('moth ok'); }
+{ const [s, p] = solo(); go(s, p, 0, 1.5); s.rollers = [{ x0: 9, z0: 0, x1: 9, z1: 1, v: 1, r: 2 }]; s.step(1 / 60); assert(!p.alive); console.log('roller ok'); }
+{ const s = new Sim({ count: 2, rng, goal: { type: 'area', n: 90, time: 1 } }); for (let i = 0; i < 70; i++) s.step(1 / 60); assert(s.progress().lost); console.log('clock ok'); }
 const out = [];
 for (const shape of Object.keys(SHAPES)) {
-  const s = new Sim({ shape, count: 8, diff: .6, rng, obstacles: [{ x: 10, z: 10, r: 2.4 }] }); s.players[0].bot = true; let k = {}, top = 0, worst = 0;
-  for (let i = 0; i < 60 * 75; i++) { const t = performance.now(); s.step(1 / 60); worst = Math.max(worst, performance.now() - t); for (const e of s.events) if (e.e === 'kill') k[e.why] = (k[e.why] || 0) + 1; s.events.length = 0; top = Math.max(top, ...s.players.map(p => s.pct(p))); for (const p of s.players) assert(!p.alive || s.inside(p.x, p.z, -.5)); }
+  const s = new Sim({ shape, count: 8, diff: .6, rng, obstacles: [{ x: 10, z: 10, r: 2.4 }], moth: 3, ice: [{ x: -10, z: 5, r: 6 }], rollers: [{ x0: -15, z0: -12, x1: 15, z1: -12, v: 6, r: 1.6 }] }); s.players[0].bot = true; let k = {}, top = 0, worst = 0;
+  for (let i = 0; i < 60 * 60; i++) { const t = performance.now(); s.step(1 / 60); worst = Math.max(worst, performance.now() - t); for (const e of s.events) if (e.e === 'kill') k[e.why] = (k[e.why] || 0) + 1; s.events.length = 0; top = Math.max(top, ...s.players.map(p => s.pct(p))); for (const p of s.players) assert(!p.alive || s.inside(p.x, p.z, -.5)); }
   recount(s); out.push([shape, 'kills', JSON.stringify(k), 'top%', top.toFixed(1), 'worst ms', worst.toFixed(1)].join(' '));
 }
 console.log(out.join('\n'));

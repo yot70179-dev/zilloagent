@@ -8,8 +8,9 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 def hexc(h):
     h=h.lstrip('#'); c=[int(h[i:i+2],16)/255 for i in (0,2,4)]
     return [x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4 for x in c]
+IRIS=dict(puntchi='#7a3b1e',dokran='#b5651d',kaftor='#2a55b0',slili='#5a34c4',etzba='#a8326a',pitri='#8a4b12',tzabar='#1e7a3a',livi='#0f6f96',zumi='#8a5a10',garbon='#8a1d58',yanshi='#d98a1a',shuali='#2f8a5a')
 class Model:
-    def __init__(s,name): s.name=name; s.v=[]; s.f=[]; s.c=[]
+    def __init__(s,name): s.name=name; s.iris=IRIS.get(name,'#6b3f2a'); s.v=[]; s.f=[]; s.c=[]
     def add(s,bm,color,loc=(0,0,0),rot=(0,0,0),scale=(1,1,1),fn=None):
         if isinstance(scale,(int,float)): scale=(scale,)*3
         m=Matrix.LocRotScale(Vector(loc),Euler(rot),Vector(scale)); bm.transform(m)
@@ -50,7 +51,9 @@ class Model:
     def eyes(s,y,z,dx=.27,r=.19,look=0,skin=None):
         for sx in (-1,1):
             s.ball('#fffaf0',(sx*dx,y,z),(r,r*.62,r*1.12),seg=14)
-            s.ball('#1d1626',(sx*dx*.93,y-r*.42,z-.01+look),(r*.6,r*.36,r*.72),seg=12)
+            s.ball(s.iris,(sx*dx*.93,y-r*.36,z-.01+look),(r*.7,r*.36,r*.82),seg=14)
+            s.ball('#1d1626',(sx*dx*.93,y-r*.45,z-.01+look),(r*.5,r*.34,r*.6),seg=12)
+            s.ball('#ffffff',(sx*dx*.93-r*.2,y-r*.76,z-r*.22+look),r*.09,seg=6)
             s.ball('#ffffff',(sx*dx*.93+r*.2,y-r*.74,z+r*.3+look),r*.17,seg=8)
     def cheeks(s,y,z,dx,c='#ff8f8f',r=.12):
         for sx in (-1,1): s.ball(c,(sx*dx,y,z),(r,r*.4,r*.7),rot=(0,0,sx*.5),seg=10)
@@ -58,7 +61,25 @@ class Model:
         s.tube(c,[(w*math.sin(a),y+abs(math.sin(a))*.03,z-d*math.cos(a)) for a in [(-1.3+2.6*i/8) for i in range(9)]],.026,5)
     def feet(s,c,dx=.34,y=-.12,r=.25):
         for sx in (-1,1): s.ball(c,(sx*dx,y,r*.5),(r,r*1.3,r*.62),seg=14)
+    def brows(s,c,y,z,dx=.27,w=.15,tilt=.12,r=.04):
+        for sx in (-1,1): s.tube(c,[(sx*(dx+w*t),y+abs(t)*.03,z+.05*(1-t*t)-tilt*t*w*2) for t in (-1,-.5,0,.5,1)],r,6)
+    def stitches(s,c,path,n,r=.022,fill=.55):
+        """a dashed seam along path(t), t in 0..1"""
+        for i in range(n): s.tube(c,[path((i+f)/n) for f in (0,fill/2,fill)],r,5)
+    def scarf(s,c1,c2,center,R,tail=True,tilt=0,sq=1):
+        for k in range(3): s.ring([c1,c2,c1][k],(center[0],center[1],center[2]+(k-1)*.085),R+.03*(k==1),.085,rot=(tilt,0,0),scale=(1,sq,1),seg=30,k=6)
+        if tail:
+            x,y,z=center[0]+R*.55,center[1]-R*sq*.88,center[2]
+            for k in range(5): s.box([c1,c2][k%2],(x+.02*k,y-.03-.015*k,z-.1-k*.1),(.24,.09,.115),rot=(.1,0,.35),bev=.03)
+            for k in range(4): s.tube(c2,[(x+.01+k*.055,y-.1,z-.56),(x+.02+k*.06,y-.13,z-.7)],.02,4)
+    def patch(s,c,th,center,normal,size=.2):
+        """a square of cloth sewn on at center"""
+        n=Vector(normal).normalized(); q=n.to_track_quat('Z','Y'); e=q.to_euler(); s.box(c,center,(size,size,.05),rot=e,bev=.022)
+        for k in range(12):
+            a=(k%3-1)*size*.32; h=size*.5; u,v=[(a,h),(h,a),(a,-h),(-h,a)][k//3]; d=.045
+            du,dv=[(0,d),(d,0),(0,d),(d,0)][k//3]; s.tube(th,[Vector(center)+q@Vector((u-du,v-dv,.035)),Vector(center)+q@Vector((u+du,v+dv,.035))],.013,4)
     def finish(s,ground=True):
+        if s.name in DETAIL: DETAIL[s.name](s)
         me=bpy.data.meshes.new(s.name); me.from_pydata(s.v,[],s.f); me.update()
         me.shade_smooth()
         bvh=BVHTree.FromPolygons(s.v,s.f); rnd=random.Random(4); dirs=[]
@@ -90,6 +111,91 @@ def wound(m,c1,c2,center,R,r=.075,n=8,axis=(0,.0,0),sq=1):
     M=Euler(axis).to_matrix()
     for i in range(n):
         d=(-.8+1.6*(i+.5)/n)*R; m.ring(c1 if i%3 else c2,Vector(center)+M@Vector((0,0,d*sq)),math.sqrt(R*R-d*d),r,rot=axis,seg=30,k=5)
+def on(C,S,az,el):  # a point on an ellipsoid: azimuth from the front, elevation
+    return Vector((C[0]+S[0]*math.cos(el)*math.sin(az),C[1]-S[1]*math.cos(el)*math.cos(az),C[2]+S[2]*math.sin(el)))
+def d_puntchi(m):
+    m.brows('#a8322c',-1.0,1.42,.25)
+    for sx in (-1,1): m.tube('#f3cf9a',[(sx*.1,.35,1.35),(sx*.85,.55,2.35)],.05,8); m.ball('#2bb3a3',(sx*.88,.56,2.4),.13,seg=12)
+    for sx in (-1,1): m.tube('#ff8d68',[(sx*.8,-.1,.95),(sx*1.02,-.32,.8),(sx*1.06,-.5,.92)],.075,7); m.ball('#ffd9b8',(sx*1.06,-.55,.97),.12,seg=10)
+    m.tube('#ffa27a',[(.5+.25*t,.75+.5*t+.12*math.sin(t*9),.12+.03*math.sin(t*6)) for t in [i/12 for i in range(13)]],.06,6)
+def d_dokran(m):
+    m.brows('#14514d',-.99,1.24,.27); m.scarf('#ffd23f','#ffe58a',(0,-.02,.36),.93,sq=.98)
+    for i in range(20): a=i*math.pi/10; m.tube('#7a4a10',[(1.0*math.sin(a),-.02-.99*math.cos(a),.3),(1.0*math.sin(a),-.02-.99*math.cos(a),.42 if i%2 else .37)],.014,4)
+    for sx in (-1,1): m.ball('#ffcf9a',(sx*.55,-.5,1.25),(.17,.1,.18),seg=12); m.ball('#ff9f8a',(sx*.55,-.58,1.25),(.1,.06,.11),seg=10); m.ball('#ffcf9a',(sx*.5,-.95,.38),(.13,.16,.12),seg=10)
+def d_kaftor(m):
+    M=Euler((math.pi/2-.35,0,0)).to_matrix(); P=lambda t,R,h:Vector((0,.05,.95))+M@Vector((R*math.cos(t*math.tau),R*math.sin(t*math.tau),h))
+    m.stitches('#ffe58a',lambda t:P(t,.56,.2),20,.022); m.stitches('#ffffff',lambda t:P(t,.93,.13),30,.02)
+    m.brows('#1c3f86',-.2,2.33,.32,.17); 
+    for sx in (-1,1): m.ball('#ff5d73',(sx*.17,-.62,.33),(.18,.09,.12),rot=(0,sx*.3,0),seg=12)
+    m.ball('#ffc845',(0,-.68,.33),.075,seg=10)
+    for sx in (-1,1):
+        for k in range(3): m.ball('#ffffff',(sx*(1.0+.05*k),-.72+.05*k,1.12-.09*k),.035,seg=6)
+def d_slili(m):
+    m.brows('#4c2aa8',-.76,1.17,.22,.12)
+    for z in (.36,1.36): m.stitches('#8a5227',lambda t,z=z:(.83*math.cos(t*math.tau),.83*math.sin(t*math.tau),z),26,.012,.7)
+    for R in (.42,.55,.68): m.ring('#b97c44',(0,0,1.632),R,.014,k=4,seg=28)
+    for k in range(6): a=k*math.pi/3; m.ball('#ffc845',(.7*math.cos(a),.7*math.sin(a),1.63),(.055,.055,.03),seg=8)
+    m.tube('#a78bfa',[(-.6,.3,.5),(-.95,.6,.25),(-.8,.95,.08),(-.4,1.1,.07),(-.2,1.4,.07)],.06,6)
+    m.tube('#dfe5ee',[(-.9,.15,.35),(-1.0,.1,1.75)],.035,6); m.ring('#dfe5ee',(-1.01,.1,1.84),.08,.025,rot=(math.pi/2,0,0),seg=12,k=5)
+def d_etzba(m):
+    m.brows('#c2447a',-1.02,1.92,.28,.15)
+    for sx in (-1,1):
+        for k in range(3): m.tube('#5a2040',[(sx*(.36+.05*k),-1.06,1.76-.04*k),(sx*(.44+.07*k),-1.12,1.85-.06*k)],.015,4)
+    for k in range(5): m.ring('#ff9db8',(0,-.2+k*.22-.35,.2),.36,.045,rot=(math.pi/2,0,0),scale=(1.1,1,.75),seg=20,k=5)
+    m.patch('#ef4f6b','#fff4e2',(.52,-.2,1.12),(.8,-.75,.3),.3); m.ball('#ffc845',(0,.72,1.62),.12,seg=12)
+def d_pitri(m):
+    C=(0,0,1.02); S=(1.1,1.1,.88); m.stitches('#a85f06',lambda t:on(C,S,t*math.tau,.16),34,.02)
+    m.brows('#a85f06',-1.16,.99,.27,.13)
+    for i in range(18): a=i*math.pi/9; m.tube('#e8cba0',[(.5*math.sin(a),-.5*math.cos(a),.98),(1.0*math.sin(a),-1.0*math.cos(a),1.0)],.025,4)
+    p=on(C,(1.13,1.13,.9),-.7,.75); m.ball('#e23b3b',p,(.17,.2,.13),rot=(.6,0,-.5),seg=14); m.ball('#2a1c33',p+Vector((-.1,-.14,-.03)),.085,seg=10)
+    for d in ((.06,0,.12),(-.07,.05,.11),(.02,-.1,.09)): m.ball('#2a1c33',p+Vector(d),.035,seg=6)
+    for sx in (-1,1): m.ball('#fff0d6',(sx*.62,-.12,.5),(.14,.14,.2),rot=(0,-sx*.6,0),seg=12)
+    m.scarf('#e2553f','#ffb08a',(0,0,.25),.55,False)
+def d_tzabar(m):
+    m.brows('#2a7a35',-.6,1.75,.21,.12)
+    for i in range(12):
+        for j in range(6): 
+            az=(i+.5)*math.pi/6; el=-.6+j*.36
+            if abs(math.sin(az/2))<.42 and .0<el<.7: continue
+            p=on((0,0,1.35),(.6,.56,.86),az,el); d=(p-Vector((0,0,1.35))).normalized(); m.tube('#fff6d8',[p,p+d*.12],.012,4)
+    m.stitches('#fff0d0',lambda t:(.655*math.cos(t*math.tau),.655*math.sin(t*math.tau),.42+.07*(1 if int(t*24+.01)%2 else -1)),24,.022,.9)
+    for i in range(9): a=i*.7; m.ball(['#d9c7ae','#b79c80','#efe2cc'][i%3],(.6*math.sin(a),-.6*math.cos(a),.76),(.09,.08,.06),seg=8)
+    for sx in (-1,1): m.ball('#ff8dbd',(sx*.98,0,2.1 if sx>0 else 1.9),(.1,.1,.08),seg=8)
+def d_livi(m):
+    m.brows('#116b87',-1.02,1.25,.42,.15); m.stitches('#ffffff',lambda t:on((0,-.1,.82),(.89,1.09,.79),-1.75+3.5*t,-.22),20,.02)
+    m.patch('#ffc845','#e8553f',(.78,.05,1.18),(.8,.1,.45),.32)
+    m.ring('#ffffff',(0,.1,1.54),.33,.09,rot=(-.12,0,0),k=8); m.cone('#ffffff',(0,.1,1.62),.32,.36,.16,rot=(-.12,0,0),bev=.04); m.ring('#ef4f4f',(0,.1,1.53),.36,.03,rot=(-.12,0,0),k=5)
+    for k in range(4): m.ring('#1b93b5',(0,.8+.13*k,.9+.06*k),.36-.045*k,.02,rot=(math.pi/2-.4,0,0),k=4,seg=20)
+def d_zumi(m):
+    m.brows('#3a2a3f',-1.02,1.42,.24,.13)
+    for k in range(22): a=k*math.tau/22; m.cone('#fff0b0',(.68*math.cos(a),-.36,.96+.66*math.sin(a)),.1,.01,.3,rot=(math.pi/2+.25,0,0),bev=0,seg=6)
+    for sx in (-1,1):
+        for q in (-.35,0,.35): m.tube('#8fcfe0',[(sx*.25,.1,1.55),(sx*(.62+.1*abs(q)),.15+q*.4,1.86),(sx*.98,.18+q*.75,2.02)],.018,4)
+        m.ball('#ffdd66',(sx*.7,-.45,.62),(.13,.17,.12),seg=10)
+    m.ball('#d9920a',(0,-1.0,.17),(.22,.18,.17),seg=12); m.ring('#8a5a10',(0,-1.0,.28),.14,.035,k=5,seg=16)
+def d_garbon(m):
+    m.brows('#7d1d49',-.6,2.18,.27,.15)
+    for sx in (-1,1): m.cone('#fffaf0',(sx*.2,-1.02,1.24),.06,0,.14,rot=(math.pi,0,0),bev=0,seg=8)
+    m.patch('#27b4d8','#fff4e2',(.42,-.28,1.02),(.8,-.6,.05),.3)
+    for q in (.35,.6): m.stitches('#ffe08a',lambda t,q=q:on((0,-.15,1.55),(.68,.64,.54),1.2+t*3.9,q-.35),14,.02)
+    for i in range(16): a=i*math.pi/8; m.tube('#a82a62',[(.52*math.cos(a),.02+.5*math.sin(a),.72),(.54*math.cos(a),-.02+.52*math.sin(a),1.22)],.022,4)
+    for sx in (-1,1):
+        for k in range(3): m.tube('#ffe08a',[(sx*.45,.35,.9),(sx*(.98-.05*k),.42+.05*k,1.2-.2*k)],.022,4)
+def d_yanshi(m):
+    C=(0,.05,.98); S=(.84,.76,.97)
+    m.patch('#ffb45e','#fff4e2',(.62,-.3,.42),(.75,-.55,-.35),.27); m.patch('#17897f','#ffe08a',(-.5,.4,1.6),(-.5,.45,.6),.32)
+    m.stitches('#c9b5ff',lambda t:on(C,S,-.0,1.0+1.1*t),8,.02); m.tube('#ff9f45',[(-.05,-.7,1.34),(0,-.74,1.37),(.05,-.7,1.34)],.04,6)
+    for sx in (-1,1):
+        for k in range(4): m.ball('#6a4fb3',(sx*(.9+.03*k),.0+.04*k,1.12-.2*k),(.07,.24-.02*k,.12),rot=(.3,0,0),seg=10)
+        for k in range(3): m.cone('#ff9f45',(sx*.27+(k-1)*.1,-.52,.06),.05,.01,.16,rot=(math.pi/2,0,0),bev=0,seg=6)
+    m.cone('#2a2a4a',(0,.0,2.0),.34,.34,.12,seg=20,bev=.03); m.box('#2a2a4a',(0,0,2.1),(.9,.9,.06),rot=(0,0,.6),bev=.02); m.tube('#ffc845',[(0,0,2.15),(.38,-.28,2.14),(.43,-.33,1.86)],.02,5); m.ball('#ffc845',(.43,-.33,1.82),(.05,.05,.09),seg=8)
+def d_shuali(m):
+    m.brows('#7a2f12',-.74,1.62,.3,.14); m.scarf('#17897f','#7fdccc',(0,-.02,.78),.6)
+    for sx in (-1,1):
+        for k in range(3): m.tube('#5a2a2a',[(sx*.22,-.98,1.06-.04*k),(sx*.72,-.95,1.12-.1*k)],.012,4)
+        m.ball('#f0702e',(sx*.55,-.38,.5),(.14,.16,.24),rot=(.5,0,sx*.3),seg=12); m.ball('#5a2a2a',(sx*.55,-.5,.33),(.13,.13,.12),seg=10)
+    m.smile(-1.05,1.0,.1); m.stitches('#fff1df',lambda t:on((0,-.2,1.25),(.79,.61,.59),0,.75+1.5*t),10,.018)
+DETAIL={k[2:]:v for k,v in list(globals().items()) if k.startswith('d_')}
 O=[]
 # 1 Puntchi, a yarn ball with a loose curl
 m=Model('puntchi'); C=(0,0,1.02)
@@ -140,7 +246,7 @@ m.ball('#f2a516',(0,0,1.02),(1.08,1.08,.86),seg=30,fn=b)
 m.ring('#c9780a',(0,0,1.03),1.06,.07,k=6,seg=32)
 for a,p,r in [(4.3,.75,.2),(5.4,.85,.16),(.3,.7,.22),(1.7,.8,.24),(2.9,.8,.2),(4.8,.12,.23)]:
     m.ball('#fff7e6',(1.08*math.sin(p)*math.cos(a),1.08*math.sin(p)*math.sin(a),1.02+.86*math.cos(p)),(r,r,.07),rot=(0,p,a),seg=12)
-m.eyes(-.53,.68,.21,.17); m.smile(-.6,.47,.1); m.cheeks(-.52,.5,.34,r=.1); m.feet('#c9780a',.3,-.12,.22); O.append(m.finish())
+m.eyes(-.98,.74,.27,.19); m.smile(-.93,.55,.12); m.cheeks(-.86,.56,.45,r=.11); m.feet('#c9780a',.3,-.12,.22); O.append(m.finish())
 # 7 Tzabar, knitted cactus in a pot
 m=Model('tzabar'); m.cone('#e2703a',(0,0,.36),.55,.74,.66,seg=24,bev=.06); m.ring('#ff9a5c',(0,0,.68),.76,.11,k=8); m.cone('#5b3a29',(0,0,.69),.68,.68,.1,seg=20,bev=0)
 m.ball('#3fa34d',(0,0,1.35),(.56,.52,.82))
@@ -204,6 +310,59 @@ for sx in (-1,1):
     m.ring('#ff5d73',(sx*1.35,-4.2,.3),1.1,.3,seg=30,k=8,scale=(1,1.25,1)); m.box('#ff5d73',(sx*.6,-2.1,.35),(.5,1.9,.4),rot=(0,0,sx*.42),bev=.12)
     m.cone('#dfe5ee',(-sx*.62,2.2,.3+.12*sx),.45,.04,6.4,rot=(-math.pi/2,0,sx*.14),seg=4,bev=0,scale=(1,1,1)) 
 m.cone('#ffc845',(0,-1.0,.62),.32,.32,.3,seg=20,bev=.06); O.append(m.finish())
+# --- the four new worlds ---
+m=Model('flower'); m.tube('#4c9a4a',[(0,0,0),(.12,0,1.6),(0,0,3.2)],.2,8)
+for i in range(7): a=i*math.tau/7; m.ball('#ff7fae' if i%2 else '#ff9cc2',(1.15*math.cos(a),1.15*math.sin(a),3.3),(.85,.52,.2),rot=(0,-.25,a),seg=18)
+m.ball('#ffd23f',(0,0,3.45),(.7,.7,.4),seg=20); m.stitches('#c9780a',lambda t:(.5*math.cos(t*math.tau),.5*math.sin(t*math.tau),3.74),12,.04)
+for sx in (-1,1): m.ball('#6cc062',(sx*.8,0,1.2),(.8,.32,.1),rot=(0,-sx*.5,0),seg=16)
+O.append(m.finish())
+m=Model('stump'); m.cone('#a9683a',(0,0,.55),2.05,1.8,1.1,seg=30,bev=.14); m.cone('#f1cf9b',(0,0,1.1),1.6,1.6,.1,seg=30,bev=.03)
+for R in (.4,.8,1.2): m.ring('#c98a4f',(0,0,1.16),R,.045,k=5)
+for i in range(16): a=i*math.pi/8; m.tube('#8b5230',[(2.06*math.cos(a),2.06*math.sin(a),.05),(1.85*math.cos(a),1.85*math.sin(a),1.02)],.07,5)
+for i in range(4): m.ball('#7ed06f',(1.9*math.cos(i*1.7),1.9*math.sin(i*1.7),.25),(.5,.4,.3),seg=12)
+O.append(m.finish())
+m=Model('pine'); m.cone('#8b5230',(0,0,.5),.4,.35,1,seg=14,bev=0)
+for k in range(4): z=1.3+k*.95; R=1.9-.4*k; m.cone(['#2f8f6b','#3aa67d'][k%2],(0,0,z),R,.25,1.3,seg=22,bev=0); m.ring('#f4fbff',(0,0,z-.62),R*.97,.13,k=6,seg=26)
+m.ball('#ffc845',(0,0,5.1),.32,seg=12); O.append(m.finish())
+m=Model('snowball'); m.ball('#eef7ff',(0,0,.75),(2.0,2.0,1.1),seg=30)
+for i in range(7): m.ring('#d5e8f7' if i%2 else '#ffffff',(0,0,.55+i*.17),math.sqrt(max(.03,1-((.55+i*.17-.75)/1.13)**2))*2.02,.1,k=6,seg=32)
+m.ball('#ef4f4f',(0,0,1.95),.38,seg=14); O.append(m.finish())
+m=Model('mitten'); m.ball('#ef4f4f',(0,0,.7),(1.5,2.0,.7),seg=26); m.ball('#ef4f4f',(1.5,-.3,.6),(.55,1.0,.45),rot=(0,0,-.6),seg=16)
+for i in range(6): m.ring('#ffffff',(0,-1.75-i*.17,.7),.95,.12,rot=(math.pi/2,0,0),scale=(1.1,1,.62),k=6,seg=24)
+m.stitches('#ffd9d9',lambda t:(.8*math.sin(t*math.tau),.2+1.0*math.cos(t*math.tau),1.28),14,.05); O.append(m.finish())
+m=Model('cookie')
+b=lambda co:'#d99a55' if co.z>.3 else '#b97835'
+m.cone('#d99a55',(0,0,.45),2,1.9,.85,seg=36,bev=.24,fn=b)
+rn=random.Random(8)
+for i in range(16): a=i*2.4; R=1.6*math.sqrt((i+.5)/16); m.ball('#54301d',(R*math.cos(a),R*math.sin(a),.88),(.2,.17,.12),rot=(0,0,a),seg=10)
+for i in range(30): a=rn.uniform(0,6.28); R=1.7*math.sqrt(rn.random()); m.ball('#f3c98a',(R*math.cos(a),R*math.sin(a),.88),.05,seg=5)
+O.append(m.finish())
+m=Model('teacup'); m.cone('#fff4e2',(0,0,.12),2.6,2.9,.2,seg=36,bev=.06); m.ring('#ef4f4f',(0,0,.24),2.6,.08,k=5,seg=40)
+m.cone('#fff4e2',(0,0,1.3),1.1,1.9,2.1,seg=36,bev=.08); m.cone('#8a4a1f',(0,0,2.36),1.72,1.72,.04,seg=32,bev=0); m.ring('#fff4e2',(0,0,2.36),1.82,.12,k=8,seg=40)
+m.ring('#17897f',(0,0,1.5),1.68,.08,k=5,seg=36); m.ring('#fff4e2',(2.1,0,1.4),.65,.17,rot=(math.pi/2,0,0),k=8)
+m.tube('#fff4e2',[(-.9,-.9,2.4),(-1.45,-1.45,2.4),(-1.6,-1.6,1.4)],.03,4); m.box('#ffc845',(-1.62,-1.64,1.15),(.5,.1,.55),rot=(0,0,-.78),bev=.03); O.append(m.finish())
+m=Model('star'); 
+for i in range(5): a=math.pi/2+i*math.tau/5; m.tube('#ffd76a',[(0,0,.6),(.9*math.cos(a),.9*math.sin(a),.6),(2.0*math.cos(a),2.0*math.sin(a),.5)],lambda t:.95-.5*t,18); m.ball('#ffd76a',(2.0*math.cos(a),2.0*math.sin(a),.5),.46,seg=16)
+m.ball('#ffd76a',(0,0,.65),(1.15,1.15,.72),seg=24); m.stitches('#fff6d8',lambda t:((1.0+.35*math.cos(5*(t*math.tau-math.pi/2)))*math.cos(t*math.tau),(1.0+.35*math.cos(5*(t*math.tau-math.pi/2)))*math.sin(t*math.tau),1.16),26,.045); O.append(m.finish())
+m=Model('moon'); m.tube('#fff0b8',[(2.2*math.cos(a),2.2*math.sin(a),.8) for a in [-2.0+i*.25 for i in range(17)]],lambda t:.12+.75*math.sin(math.pi*t),16)
+m.patch('#b9a5ff','#ffffff',(2.2,.0,1.62),(0,0,1),.6); O.append(m.finish())
+m=Model('cloud')
+for x,y,z,q in ((0,0,.8,1.3),(1.3,.1,.65,1),(-1.35,0,.65,1.05),(.5,-.7,.6,.95),(-.6,.6,.7,1),(2.1,.1,.5,.6),(-2.2,0,.5,.65)): m.ball('#eae6ff',(x,y,z),(q,q,q*.75),seg=20)
+O.append(m.finish())
+m=Model('roller'); m.ball('#17897f',(0,0,0),1.0,seg=24); wound(m,'#2bb3a3','#7fdccc',(0,0,0),1.02,.1,9,(.4,.6,0))
+for i in range(4): m.ring('#ffc845',(0,0,0),1.06,.06,rot=(i*.8,.5+i*.5,0),seg=30,k=5)
+m.tube('#dfe5ee',[(-1.75,0,0),(1.75,0,0)],.08,8); m.ball('#ef4f4f',(1.8,0,0),.22,seg=12); m.cone('#dfe5ee',(-1.95,0,0),.08,0,.4,rot=(0,-math.pi/2,0),bev=0,seg=8); O.append(m.finish(False))
+m=Model('moth'); m.iris='#b03060'; m.ball('#8d7b9c',(0,.45,.9),(.5,1.0,.48),seg=20); m.ball('#b7a4c6',(0,-.6,1.0),(.62,.55,.56),seg=20)
+for i in range(5): m.ring('#6b5a7a',(0,.1+i*.25,.9),.5-.05*i,.05,rot=(math.pi/2,0,0),k=5,seg=20)
+for k in range(20): a=k*math.tau/20; m.cone('#eadff2',(.52*math.cos(a),-.25,.97+.48*math.sin(a)),.13,.01,.4,rot=(math.pi/2+.3,0,0),bev=0,seg=6)
+m.eyes(-1.02,1.1,.27,.23); m.brows('#4a3a58',-1.08,1.42,.27,.17,-.7,.05); m.smile(-1.1,.78,.14)
+for sx in (-1,1):
+    m.tube('#4a3a58',[(sx*.2,-.75,1.5),(sx*.5,-1.0,1.95),(sx*.95,-1.05,2.05)],.045,6)
+    for k in range(5): m.tube('#4a3a58',[(sx*(.35+.13*k),-.9-.03*k,1.72+.075*k),(sx*(.3+.13*k),-1.15,1.85+.075*k)],.02,4)
+O.append(m.finish(False))
+m=Model('mothwing'); m.ball('#d8c3e6',(1.25,-.25,0),(1.3,.85,.07),rot=(0,0,.35),seg=24); m.ball('#c2a8d6',(1.0,.75,-.03),(.95,.7,.06),rot=(0,0,-.35),seg=20)
+for R,c in ((.42,'#6b5a7a'),(.28,'#ffc845'),(.14,'#2a1c33')): m.ball(c,(1.5,-.35,.05+.02*(.45-R)*4),(R,R,.05),seg=16)
+m.ball('#6b5a7a',(1.15,.85,.03),(.24,.24,.05),seg=12); m.stitches('#8d7b9c',lambda t:(1.25+1.18*math.cos(t*math.tau)*.94+.24*math.sin(t*math.tau)*-1,-.25+.42*math.cos(t*math.tau)+.7*math.sin(t*math.tau),.07),24,.03); O.append(m.finish(False))
 # power-ups
 m=Model('p_shield'); m.cone('#ffc845',(0,0,.62),.62,.44,1.0,seg=26,bev=.12); m.ring('#ffe08a',(0,0,.16),.64,.1,k=8)
 for r_ in range(3):
@@ -219,17 +378,5 @@ m.ball('#ffe08a',(0,-.06,0),.14,seg=12); O.append(m.finish(False))
 bpy.ops.object.select_all(action='SELECT')
 os.makedirs(HERE+'/../models',exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=HERE+'/../models/shtihon.glb',export_format='GLB',export_vertex_color='ACTIVE',export_yup=True,export_apply=True,export_animations=False,export_texcoords=False)
-# --- lay out + render the preview ---
-sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.samples=40; sc.cycles.use_denoising=False
-for i,o in enumerate(O):
-    if i<CH: o.location=((i%4-1.5)*3,(i//4)*3.1,0)
-    elif o.name=='bow': o.location=(8,0,1)
-    else: o.location=((i-CH)*4.6-13,14,0)
-g=bpy.data.meshes.new('table'); g.from_pydata([(-60,-60,0),(60,-60,0),(60,60,0),(-60,60,0)],[],[(0,1,2,3)]); go=bpy.data.objects.new('table',g); sc.collection.objects.link(go)
-gm=bpy.data.materials.new('cloth'); gm.use_nodes=True; next(n for n in gm.node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs['Base Color'].default_value=(*hexc('#1f5560'),1); g.materials.append(gm)
-w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; next(n for n in w.node_tree.nodes if n.type=='BACKGROUND').inputs[0].default_value=(.75,.8,1,1)
-l=bpy.data.lights.new('sun','SUN'); l.energy=3; l.angle=.2; lo=bpy.data.objects.new('sun',l); lo.rotation_euler=(.6,.35,0); sc.collection.objects.link(lo)
-c=bpy.data.cameras.new('cam'); co=bpy.data.objects.new('cam',c); co.location=(0,-15,15); co.rotation_euler=(math.radians(50),0,0); c.lens=42; sc.collection.objects.link(co); sc.camera=co
-sc.render.resolution_x=1100; sc.render.resolution_y=900; sc.render.filepath=HERE+'/preview.png'
+for i,o in enumerate(O): o.location=((i%6-2.5)*3.2,(i//6)*3.6,0) if i<CH else ((i-CH)*7-50,22,0)
 bpy.ops.wm.save_as_mainfile(filepath=HERE+'/shtihon.blend',compress=True)
-bpy.ops.render.render(write_still=True)
