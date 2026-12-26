@@ -258,6 +258,20 @@ click('bshop', () => { shop(); show('shop'); }); click('bback', () => { show('sh
 click('prev', () => { save.level--; store(); goHome(); }); click('next', () => { save.level++; store(); goHome(); });
 click('bmusic', () => { save.music = !save.music; setAudio(save); store(); menu(); }); click('bfx', () => { save.fx = !save.fx; setAudio(save); store(); menu(); });
 
+// ---------- installing on the phone, and the Android back button ----------
+const inApp = /ShtihonApp/.test(navigator.userAgent), standalone = inApp || navigator.standalone || matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches, hosted = /claude/.test(location.hostname);
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); let offer = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; if (!standalone) show('binst'); });
+if (!standalone && !hosted && ios) show('binst');
+click('binst', async () => {
+  if (offer) { offer.prompt(); const r = await offer.userChoice; if (r.outcome === 'accepted') show('binst', false); offer = null; return; }
+  modal(`<h2>שטיחון במסך הבית</h2><ol class="steps"><li>פותחים את העמוד הזה ב־Safari</li><li>לוחצים על שיתוף <svg viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg></li><li>בוחרים <strong>הוספה למסך הבית</strong></li></ol><p>המשחק ייפתח במסך מלא, גם בלי אינטרנט.</p><button class="felt go" id="mok">הבנתי</button>`, { mok: () => show('modal', false) });
+});
+self.shtihonBack = () => {                                // true = handled inside the game
+  if (!$('shop').hidden) { $('bback').click(); return true; } if (!$('map').hidden) { show('map', false); return true; }
+  if (mode === 'play') { pause(); return true; } if (mode === 'pause' || mode === 'end') { if (mode === 'pause' || over <= 0) { $('mho')?.click(); } return true; } return false;
+};
+if (navigator.storage?.persist && standalone) navigator.storage.persist().catch(() => {});
 // ---------- steering: drag anywhere, or arrow keys / WASD ----------
 let drag = null; const keys = {};
 $('c').addEventListener('pointerdown', e => { unlock(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { $('c').setPointerCapture(e.pointerId); } catch {} });
@@ -339,4 +353,4 @@ import('./models/shtihon.js').then(m => {
   setAudio(save); if (!LEVELS[save.level]) save.level = 0; begin(LEVELS[save.level], false); menu(); requestAnimationFrame(frame); show('load', false);
 }).catch(e => { console.error(e); failed(); });
 if (location.hostname === 'localhost') self.dbg = { get sim() { return sim; }, get me() { return me; }, get mode() { return mode; }, begin, LEVELS, daily, renderer, save };
-if ('serviceWorker' in navigator && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !hosted && !inApp) navigator.serviceWorker.register('sw.js').catch(() => {});
