@@ -17,6 +17,21 @@ const recount = s => { for (const p of s.players) assert.equal(s.own.reduce((n, 
 // ---- hazards and goals ----
 { const s = new Sim({ count: 2, rng, moth: 2, goal: { type: 'moth', n: 2 } }), p = s.players[0]; p.safe = 0; for (let k = 0; k < 2; k++) { s.moth.stun = 0; s.moth.x = p.x; s.moth.z = p.z; s.step(1 / 60); s.moth.stun = 0; } assert.equal(s.moth.hits, 2); assert(s.progress().won); recount(s); console.log('moth ok'); }
 { const [s, p] = solo(); go(s, p, 0, 1.5); s.rollers = [{ x0: 9, z0: 0, x1: 9, z1: 1, v: 1, r: 2 }]; s.step(1 / 60); assert(!p.alive); console.log('roller ok'); }
+{ const [s, p] = solo(); s.currents = [{ x: 0, z: 0, l: 40, w: 40, a: Math.PI / 2, v: .4 }]; go(s, p, 0, 1); assert(p.z > 2.5 && p.x > 7, 'swept sideways'); console.log('current ok'); }
+{ const [s, p] = solo(), q = s.players[1]; Object.assign(q, { x: 8, z: 0, a: Math.PI, look: 0 }); p.hidden = 5; s.observe(q); assert(!q.mem[1], 'hidden in a bubble'); p.hidden = 0; s.observe(q); assert(q.mem[1]); console.log('bubble ok'); }
+{ const s = new Sim({ count: 2, rng, powers: false, octo: 2, goal: { type: 'octo', n: 2 } }), [p, q] = s.players; s.wipe(q); q.idle = true; q.x = 40; s.wipe(p); s.spawn(p, [0, 9]); s.beads = []; p.shield = 99; for (let k = 1; k <= 2; k++) { p.a = p.want = 0; for (let i = 0; i < 900 && s.octo.hits < k; i++) { const a = Math.atan2(p.z, p.x), R = Math.hypot(p.x, p.z); p.want = a - Math.PI / 2 - (5.8 - R) * -.35; p.shield = 9; s.step(1 / 60); } assert.equal(s.octo.hits, k, 'loop round the octopus'); if (k < 2) s.spawn(p, [0, 9]); } assert(s.progress().won); for (const x of [p]) assert.equal(s.own.reduce((n, o) => n + (o === x.id), 0), x.count); console.log('octopus ok'); }
+// the real fight, no shield: circle inside your rug while the arms are out, go round when it naps
+{ let won = 0, tries = 12, secs = 0; for (let g = 0; g < tries; g++) {
+  const s = new Sim({ count: 2, rng, powers: false, octo: 2, goal: { type: 'octo', n: 2 } }), [p, q] = s.players; s.wipe(q); q.idle = true; q.x = 45; const at = [0, 10.5]; s.spawn(p, at); s.beads = []; let run = false;
+  for (let i = 0; i < 60 * 90 && p.alive && !s.progress().won; i++) {
+    const R = Math.hypot(p.x, p.z), a = Math.atan2(p.z, p.x), o = s.octo, dx = p.x - at[0], dz = p.z - at[1];
+    if (!run && o.rest > 5.2 && o.rest < 6.6 && R < 9.5) run = true; if (run && o.rest <= 0 && !p.out) run = false;
+    p.want = run ? a - Math.PI / 2 - (5.6 - R) * -.4 : Math.atan2(dz, dx) + Math.PI / 2 + (Math.hypot(dx, dz) - 2) * .5; if (!run && !p.out && Math.hypot(dx, dz) > 4) p.want = Math.atan2(-dz, -dx);
+    if (run && p.out && p.pts.length > 100 && p.x < 0 && p.z > 1) p.want = Math.atan2(at[1] - p.z, at[0] - p.x);      // lap done: home
+    const h = o.hits; s.step(1 / 60); if (o.hits > h) { run = false; if (o.hits < 2) { s.spawn(p, at); } }
+  } if (s.progress().won) { won++; secs += s.t; } }
+  assert(won >= tries * .6, `octopus beatable: ${won}/${tries}`); console.log('octopus beatable', won + '/' + tries, 'avg s', (secs / won).toFixed(0)); }
+{ const [s, p] = solo(); go(s, p, 0, 1); s.octo = { x: 8, z: -5, r: 1, n: 1, hits: 0, a: Math.PI / 2, len: 9, rest: -1, arms: 1 }; s.step(1 / 60); assert(!p.alive, 'arm cuts'); console.log('arm ok'); }
 { const s = new Sim({ count: 2, rng, goal: { type: 'area', n: 90, time: 1 } }); for (let i = 0; i < 70; i++) s.step(1 / 60); assert(s.progress().lost); console.log('clock ok'); }
 const out = [];
 for (const shape of Object.keys(SHAPES)) {

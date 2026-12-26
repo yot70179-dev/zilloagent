@@ -31,9 +31,9 @@ const passMat = new THREE.ShaderMaterial({ uniforms: { g: { value: gridTex } }, 
   float s=0.;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){ivec2 q=clamp(b+ivec2(i,j),ivec2(0),ivec2(${N - 1}));vec4 c=texelFetch(g,q,0);vec2 d=vec2(q)-p;float k=exp(-dot(d,d)*.55);int o=int(c.r*255.+.5);w[o]+=k;t[o]=c.gb;s+=k;}
   int m=0;for(int i=1;i<9;i++)if(w[i]>w[m])m=i;float n=0.;for(int i=0;i<9;i++)if(i!=m)n=max(n,w[i]);gl_FragColor=vec4(float(m)/255.,(w[m]-n)/s,t[m]);}` });
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), passMat); quad.frustumCulled = false; passScene.add(quad);
-const U = { map: { value: smooth.texture }, A: { value: Array.from({ length: 9 }, () => new THREE.Color()) }, B: { value: Array.from({ length: 9 }, () => new THREE.Color()) }, pat: { value: new Float32Array(9) }, cloth: { value: new THREE.Color() }, now: { value: 0 }, lim: { value: new Float32Array(128) }, ice: { value: Array.from({ length: 4 }, () => new THREE.Vector3(0, 0, -1)) }, night: { value: 0 }, eye: { value: new THREE.Vector2() } };
+const U = { map: { value: smooth.texture }, A: { value: Array.from({ length: 9 }, () => new THREE.Color()) }, B: { value: Array.from({ length: 9 }, () => new THREE.Color()) }, pat: { value: new Float32Array(9) }, cloth: { value: new THREE.Color() }, now: { value: 0 }, lim: { value: new Float32Array(128) }, ice: { value: Array.from({ length: 4 }, () => new THREE.Vector3(0, 0, -1)) }, cur: { value: Array.from({ length: 3 }, () => new THREE.Vector4(0, 0, 0, 0)) }, cua: { value: new Float32Array(3) }, cuv: { value: new Float32Array(3) }, sec: { value: 0 }, sea: { value: 0 }, night: { value: 0 }, eye: { value: new THREE.Vector2() } };
 const rugMat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
-  fragmentShader: `uniform sampler2D map;uniform vec3 A[9],B[9],cloth;uniform float pat[9],now,lim[128],night;uniform vec3 ice[4];uniform vec2 eye;varying vec3 w;
+  fragmentShader: `uniform sampler2D map;uniform vec3 A[9],B[9],cloth;uniform float pat[9],now,lim[128],night;uniform vec4 cur[3];uniform float cua[3],cuv[3],sec,sea;uniform vec3 ice[4];uniform vec2 eye;varying vec3 w;
   vec4 at(vec2 q){vec2 p=clamp((q/${W}.+.5)*${RT}.-.5,vec2(0.),vec2(${RT - 2}.));ivec2 i=ivec2(p);vec2 f=fract(p);
     vec4 a=texelFetch(map,i,0),b=texelFetch(map,i+ivec2(1,0),0),c=texelFetch(map,i+ivec2(0,1),0),d=texelFetch(map,i+ivec2(1,1),0);
     vec4 k=vec4((1.-f.x)*(1.-f.y),f.x*(1.-f.y),(1.-f.x)*f.y,f.x*f.y),o=vec4(a.r,b.r,c.r,d.r),g=vec4(a.g,b.g,c.g,d.g)*k;
@@ -45,7 +45,10 @@ const rugMat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying ve
   float motif(float k,vec2 q){vec2 c=q/2.6;vec2 f=fract(c)-.5;
     if(k<.5)return step(.5,fract(q.y/2.6+q.x*0.));if(k<1.5)return step(.5,fract(q.y/2.6+abs(fract(q.x/3.2)-.5)*1.2));if(k<2.5)return step(abs(f.x)+abs(f.y),.3);
     if(k<3.5)return step(length(fract(c+vec2(.5*mod(floor(c.y),2.),0.))-.5),.25);if(k<4.5)return mod(floor(q.x/1.7)+floor(q.y/1.7),2.);
-    if(k<5.5)return step(.5,fract(q.y/2.6+sin(q.x*1.6)*.17));vec2 g=abs(f);return step(min(g.x,g.y),.09)*step(max(g.x,g.y),.3);}
+    if(k<5.5)return step(.5,fract(q.y/2.6+sin(q.x*1.6)*.17));
+    if(k>8.5){vec2 g=fract(q/3.4),e=min(g,1.-g);float o=mod(floor(q.x/3.4)*2.+floor(q.y/3.4)*3.,5.)/5.;return min(e.x,e.y)<.06?1.:min(e.x,e.y)<.12&&fract((g.x+g.y)*8.)<.5?1.:o*.8;}
+    if(k>7.5){float a=atan(f.x,f.y),l=length(f);return step(l,.2+.13*cos(5.*a));}
+    if(k>6.5){vec2 g=fract(c+vec2(.5*mod(floor(c.y),2.),0.))-.5;float l=length(g);return max(step(abs(l-.31),.055),step(length(g-vec2(-.1,.1)),.07));}vec2 g=abs(f);return step(min(g.x,g.y),.09)*step(max(g.x,g.y),.3);}
   void main(){vec3 v=normalize(cameraPosition-w);vec2 off=v.xz/v.y;vec3 col;bool hit=false;
    for(int s=0;s<6;s++){float h=${H}*(1.-float(s)/6.);vec2 q=w.xz+off*h;vec4 c=at(q);int o=int(c.r*255.+.5);if(o==0||edge(q)<0.)continue;float t=age(c);if(t<0.)continue;
      float top=${H}*min(1.,t*4.);if(h>top)continue;hit=true;
@@ -58,6 +61,9 @@ const rugMat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying ve
      vec2 c=abs(fract(q/7.)-.5)*7.;float x=step(abs(c.x-c.y),.13)*step(max(c.x,c.y),.5);col=mix(col,col*1.45+.02,x*.6);
      for(int i=0;i<4;i++){float d=ice[i].z-length(q-ice[i].xy)+.35*sin(atan(q.y-ice[i].y,q.x-ice[i].x)*7.);if(ice[i].z>0.&&d>0.){float gl=step(.93,fract((q.x+q.y*.6)*.16))+.5*step(.95,fract((q.x+q.y*.6)*.16+.12));col=mix(vec3(.62,.86,.97),vec3(1.),max(gl*.7,1.-smoothstep(.25,.45,d)));}}
      vec4 sh=at(q+vec2(-.42,.55));if(sh.r>0.&&age(sh)>0.)col*=.66;}
+   if(sea>.5){vec2 q=w.xz*.42;float k=0.;for(int i=0;i<3;i++){q+=vec2(sin(q.y*1.3+sec*.7+float(i)),cos(q.x*1.2-sec*.6));k+=1./max(.35,abs(sin(q.x+q.y)*3.2));}col*=.86+.13*k*(hit?.35:.8);
+     for(int i=0;i<3;i++){if(cuv[i]<=0.)continue;float c=cos(cua[i]),s=sin(cua[i]);vec2 d=w.xz-cur[i].xy;float u=d.x*c+d.y*s,v=d.y*c-d.x*s;float in1=smoothstep(cur[i].z,cur[i].z-3.,abs(u))*smoothstep(cur[i].w,cur[i].w-.7,abs(v));
+       float ar=smoothstep(.62,.72,fract(u*.2-sec*.9+abs(v)*.16))*smoothstep(1.,.9,fract(u*.2-sec*.9+abs(v)*.16));float ln=step(.9,fract(v*.33+.15*sin(u*.5-sec*3.)));col=mix(col,vec3(.62,.95,1.),in1*(.13+.3*ar+.14*ln)*(hit?.6:1.));}}
    float e=edge(w.xz);if(e<-1.2)discard;col*=mix(.55,1.,smoothstep(0.,1.6,e));col*=mix(vec3(1.),mix(vec3(.2,.2,.42),vec3(1.05,1.,.9),1.-smoothstep(9.,21.,length(w.xz-eye))),night);gl_FragColor=vec4(col,1.);
    #include <colorspace_fragment>
   }` });
@@ -89,7 +95,7 @@ const blob = () => { const m = new THREE.Mesh(blobGeo, blobMat); m.renderOrder =
 // ---------- table, hoop and props around the arena ----------
 const world = new THREE.Group(); scene.add(world);
 const air = (() => { const g = new THREE.BufferGeometry(), a = new Float32Array(140 * 3); for (let i = 0; i < a.length; i++) a[i] = Math.random(); g.setAttribute('position', new THREE.BufferAttribute(a, 3));
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, c: { value: new THREE.Color() }, o: { value: new THREE.Vector3() }, px: { value: 1 } }, vertexShader: 'uniform float t,px;uniform vec3 o;varying float v;void main(){vec3 q=position;q.y=1.-fract(q.y+t*(.03+.03*q.x));q.x=fract(q.x+t*.012+sin(t*.6+q.z*30.)*.01-o.x/60.);q.z=fract(q.z-o.z/60.);v=q.y;vec4 p=viewMatrix*vec4(o.x+(q.x-.5)*60.,q.y*17.,o.z+(q.z-.5)*60.,1.);gl_Position=projectionMatrix*p;gl_PointSize=px*(190.+130.*position.x)/-p.z;}', fragmentShader: 'uniform vec3 c;varying float v;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(c,.75*smoothstep(.5,.3,d)*smoothstep(0.,.15,v)*smoothstep(1.,.85,v));\n#include <colorspace_fragment>\n}' });
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, c: { value: new THREE.Color() }, o: { value: new THREE.Vector3() }, px: { value: 1 }, up: { value: 0 } }, vertexShader: 'uniform float t,px,up;uniform vec3 o;varying float v;void main(){vec3 q=position;q.y=fract(q.y+t*(.03+.03*q.x));q.y=mix(1.-q.y,q.y,up);q.x=fract(q.x+t*.012+sin(t*.6+q.z*30.)*.01-o.x/60.);q.z=fract(q.z-o.z/60.);v=q.y;vec4 p=viewMatrix*vec4(o.x+(q.x-.5)*60.,q.y*17.,o.z+(q.z-.5)*60.,1.);gl_Position=projectionMatrix*p;gl_PointSize=px*(190.+130.*position.x)/-p.z;}', fragmentShader: 'uniform vec3 c;varying float v;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(c,.75*smoothstep(.5,.3,d)*smoothstep(0.,.15,v)*smoothstep(1.,.85,v));\n#include <colorspace_fragment>\n}' });
   m.color = m.uniforms.c.value; const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 5; scene.add(p); return p; })();
 function floorTex(kind) {
   const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), rnd = (() => { let q = 5; return () => (q = q * 16807 % 2147483647) / 2147483647; })(); x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 512);
@@ -98,6 +104,7 @@ function floorTex(kind) {
   if (kind === 1) { dots(420, (u, v, r) => { x.strokeStyle = r < .5 ? 'rgba(20,80,20,.2)' : 'rgba(255,255,190,.35)'; x.lineWidth = 4; x.lineCap = 'round'; x.beginPath(); x.moveTo(u, v); x.lineTo(u + r * 12 - 6, v - 12 - r * 10); x.stroke(); }); dots(16, (u, v, r) => { x.fillStyle = '#fff'; for (let k = 0; k < 5; k++) { x.beginPath(); x.arc(u + Math.cos(k * 1.257) * 7, v + Math.sin(k * 1.257) * 7, 5, 0, 7); x.fill(); } x.fillStyle = r < .5 ? '#ffd23f' : '#ff8dbd'; x.beginPath(); x.arc(u, v, 5, 0, 7); x.fill(); }); }
   if (kind === 2) for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { const g = x.createRadialGradient(a * 128 + 58, b * 128 + 54, 8, a * 128 + 64, b * 128 + 64, 88); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(110,150,200,.55)'); x.fillStyle = g; x.fillRect(a * 128, b * 128, 128, 128); x.strokeStyle = 'rgba(90,130,190,.5)'; x.lineWidth = 3; x.setLineDash([10, 8]); x.strokeRect(a * 128, b * 128, 128, 128); }
   if (kind === 3) { x.fillStyle = 'rgba(226,72,72,.42)'; for (let a = 0; a < 4; a++) { x.fillRect(a * 128, 0, 64, 512); x.fillRect(0, a * 128, 512, 64); } }
+  if (kind === 5) { for (let i = 0; i < 16; i++) { x.strokeStyle = i % 2 ? 'rgba(150,100,50,.2)' : 'rgba(255,255,255,.5)'; x.lineWidth = 6; x.beginPath(); for (let u = 0; u <= 512; u += 16) x.lineTo(u, i * 32 + 10 + 9 * Math.sin(u / 512 * 6.2832 * 2 + i * 1.3)); x.stroke(); } dots(26, (u, v, q) => { x.fillStyle = ['#ff9fae', '#fff', '#8fd8d0'][Math.floor(q * 3)]; x.beginPath(); x.arc(u, v, 5 + q * 4, Math.PI, 0); x.fill(); }); }
   if (kind === 4) dots(60, (u, v, r) => { x.fillStyle = r < .4 ? '#fff' : 'rgba(255,240,190,1)'; const g = x.createRadialGradient(u, v, 0, u, v, 5 + r * 7); g.addColorStop(0, 'rgba(255,245,200,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = 'rgba(30,20,70,.05)'; x.fillRect(u - 40, v - 40, 80, 80); x.fillStyle = g; x.fillRect(u - 14, v - 14, 28, 28); });
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(9, 9); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
@@ -114,7 +121,7 @@ const put = (n, x, y, z, s, r = 0) => { const m = new THREE.Mesh(geo[n], felt); 
 function buildWorld(L) {
   for (const m of world.children) if (m.userData.own) m.geometry.dispose(); world.clear();
   const f = SHAPES[L.shape]; U.cloth.value.set(L.cloth); tableMat.color.set(L.table); scene.background = new THREE.Color(L.table);
-  const Wd = WORLDS[L.world]; tableMat.map = floors[Wd.floor] ||= floorTex(Wd.floor); night = !!Wd.night; U.night.value = night ? 1 : 0; hemi.intensity = night ? 1.25 : 2.1; sun.intensity = night ? 1.3 : 2.2; hemi.color.set(night ? '#b9b5ff' : '#fff6ea'); sun.color.set(night ? '#cfd0ff' : '#fff1d8');
+  const Wd = WORLDS[L.world]; tableMat.map = floors[Wd.floor] ||= floorTex(Wd.floor); night = !!Wd.night; U.night.value = night ? 1 : 0; U.sea.value = Wd.sea ? 1 : 0; air.material.uniforms.up.value = Wd.sea ? 1 : 0; for (let i = 0; i < 3; i++) { const q = L.currents?.[i]; U.cuv.value[i] = q ? q.v : 0; if (q) { U.cur.value[i].set(q.x, q.z, q.l, q.w); U.cua.value[i] = q.a; } } hemi.intensity = night ? 1.25 : 2.1; sun.intensity = night ? 1.3 : 2.2; hemi.color.set(night ? '#b9b5ff' : '#fff6ea'); sun.color.set(night ? '#cfd0ff' : '#fff1d8');
   for (let i = 0; i < 4; i++) { const o = L.ice?.[i]; U.ice.value[i].set(o?.x || 0, o?.z || 0, o ? o.r : -1); }
   for (let i = 0; i < 128; i++) U.lim.value[i] = f(i / 128 * Math.PI * 2);
   for (const m of [hoop(f, -.15, 1.1, -1.4, 1, wood[0]), hoop(f, 1.2, 2.7, -1.4, .75, wood[1])]) { m.userData.own = true; world.add(m); }
@@ -159,6 +166,8 @@ const beadM = new THREE.InstancedMesh(new THREE.TorusGeometry(.42, .24, 7, 14), 
 const powM = [], powGroup = new THREE.Group(); scene.add(powGroup);
 
 const rollM = [], mothG = new THREE.Group(), wings = []; let mothS; scene.add(mothG); mothG.visible = false;
+const octoG = new THREE.Group(), arms = []; let octoM, octoS; scene.add(octoG); octoG.visible = false;
+const soap = Array.from({ length: MAX }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(2.2, 24, 16), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 } }, vertexShader: 'uniform float t;varying vec3 n,v;void main(){vec3 p=position*(1.+.03*sin(position.y*3.+t*5.));vec4 q=modelViewMatrix*vec4(p,1.);n=normalize(normalMatrix*normal);v=normalize(-q.xyz);gl_Position=projectionMatrix*q;}', fragmentShader: 'uniform float t;varying vec3 n,v;void main(){float f=pow(1.-max(0.,dot(n,v)),2.);vec3 c=.65+.35*cos(vec3(0.,2.1,4.2)+f*7.+n.y*3.+t);float h=smoothstep(.93,.97,dot(n,normalize(vec3(-.45,.65,.6))));gl_FragColor=vec4(mix(c,vec3(1.),h),.1+.75*f+.8*h);\n#include <colorspace_fragment>\n}' })); m.visible = false; m.renderOrder = 6; scene.add(m); return m; });
 // a fan on the cloth for what each rival sees: pale while it works, red when it is after you, gold when it runs
 const coneGeo = new THREE.BufferGeometry(); { const a = [0, 0, 0], ix = []; for (let i = 0; i <= 24; i++) a.push(i / 24 - .5, 1, 0); for (let i = 1; i <= 24; i++) ix.push(0, i, i + 1); coneGeo.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); coneGeo.setIndex(ix); }
 const cones = Array.from({ length: MAX }, () => { const m = new THREE.Mesh(coneGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color('#fff') }, k: { value: 0 }, f: { value: 2 }, r: { value: 12 } }, vertexShader: `uniform float f,r;varying float d;void main(){float a=position.x*f;d=position.y;vec4 p=modelMatrix*vec4(cos(a)*r*position.y,0.,sin(a)*r*position.y,1.);gl_Position=projectionMatrix*viewMatrix*p;}`, fragmentShader: 'uniform vec3 c;uniform float k;varying float d;void main(){gl_FragColor=vec4(c,k*(1.-d)*(1.-d*.3));\n#include <colorspace_fragment>\n}' })); m.frustumCulled = false; m.renderOrder = 1; m.visible = false; scene.add(m); return m; });
@@ -167,9 +176,10 @@ let sim, level = LEVELS[0], mode = 'home', acts = [], me, lives = 2, freeBest = 
 const threads = Array.from({ length: MAX }, () => new Thread()), bow = new THREE.Mesh(undefined, felt), camAt = new THREE.Vector3(), look = new THREE.Vector3(); scene.add(bow);
 function begin(L, playing) {
   level = L; mode = playing ? 'play' : 'home'; lives = 2; over = 0; combo = 0;
-  sim = new Sim({ shape: L.shape, obstacles: playing ? L.obs || [] : [...(L.obs || []), { x: 0, z: L.obs?.some(o => Math.hypot(o.x, o.z) < 8) ? 9 : 0, r: 6.5 }], count: L.bots + 1, diff: L.diff, goal: L.goal, ice: L.ice || [], rollers: playing ? L.rollers || [] : [], moth: playing ? (L.goal.type === 'moth' ? L.goal.n : L.moth || 0) : 0, night: !!WORLDS[L.world].night }); me = sim.players[0];
+  sim = new Sim({ shape: L.shape, obstacles: playing ? L.obs || [] : [...(L.obs || []), { x: 0, z: L.obs?.some(o => Math.hypot(o.x, o.z) < 8) ? 9 : 0, r: 6.5 }], count: L.bots + 1, diff: L.diff, goal: L.goal, ice: L.ice || [], rollers: playing ? L.rollers || [] : [], moth: playing ? (L.goal.type === 'moth' ? L.goal.n : L.moth || 0) : 0, night: !!WORLDS[L.world].night, currents: L.currents || [], bubbles: !!WORLDS[L.world].sea, octo: playing ? L.octo || 0 : 0 }); me = sim.players[0];
   if (!playing) { me.idle = true; sim.wipe(me); sim.players.forEach(p => p.id > 1 && Math.hypot(p.x, p.z) < 14 && (sim.wipe(p), p.alive = false, p.respawn = .5)); sim.spawn(me, [0, L.obs?.some(o => Math.hypot(o.x, o.z) < 8) ? 9 : 0]); }
   buildWorld(L); rollM.splice(0).forEach(m => scene.remove(m)); for (const o of sim.rollers) { const m = new THREE.Mesh(geo.roller, felt), b = blob(); m.scale.setScalar(o.r); m.rotation.order = 'YXZ'; b.scale.setScalar(1.3); scene.add(m, b); rollM.push(m, b); }
+  octoG.visible = !!sim.octo; octoS.visible = !!sim.octo;
   mothG.visible = !!sim.moth; mothS.visible = !!sim.moth;
   for (const a of acts) { scene.remove(a.g, a.s); a.mat.dispose(); a.el.remove(); }
   const pool = CHARS.filter(c => c.id !== save.hero).sort(() => Math.random() - .5), names = [...BOT_NAMES].sort(() => Math.random() - .5);
@@ -183,16 +193,17 @@ function begin(L, playing) {
   document.documentElement.style.setProperty('--me', chars[0].a);
   for (let i = 0; i < (playing ? 0 : 500); i++) sim.step(1 / 40); sim.events.length = 0; sim.touch(0, 0, N - 1, N - 1);
   show('home', !playing); show('hud', playing); show('names', playing); show('modal', false); $('eff').textContent = '';
-  tune(L.num ?? 10); camSnap = true; if (playing) { tip(save.seen ? '' : 'גררו אצבע לאן שרוצים ללכת'); tipStage = save.seen ? 9 : 0; if (save.seen) { tip(`${goalText(L.goal)}. ${WORLDS[L.world].hint}`); tipT = 4; } } hudT = 0;
+  tune(L.num ?? 10); camSnap = true; if (playing) { tip(save.seen ? '' : 'גררו אצבע לאן שרוצים ללכת'); tipStage = save.seen ? 9 : 0; if (save.seen) { tip(`${goalText(L.goal)}. ${L.hint || WORLDS[L.world].hint}`); tipT = 4; } } hudT = 0;
 }
 let camSnap = true, tipT = 0, tipStage = 9, hudT = 0;
 const clock = s => `${Math.floor(s / 60)}:${String(Math.ceil(s % 60) % 60).padStart(2, '0')}`;
-const goalText = g => ({ area: `לארוג ${g.n}% מהבד`, hunt: `לגזור ${g.n} חוטים`, loop: `לולאה אחת של ${g.n}%`, beads: `לאסוף ${g.n} חרוזים`, survive: `לשרוד ${g.n} שניות`, moth: `לגרש את העש ${g.n} פעמים` }[g.type] + (g.time ? ` תוך ${clock(g.time)} דקות` : ''));
+const goalText = g => ({ area: `לארוג ${g.n}% מהבד`, hunt: `לגזור ${g.n} חוטים`, loop: `לולאה אחת של ${g.n}%`, beads: `לאסוף ${g.n} חרוזים`, survive: `לשרוד ${g.n} שניות`, moth: `לגרש את העש ${g.n} פעמים`, octo: `להקיף את התמנון בלולאה ${g.n} פעמים` }[g.type] + (g.time ? ` תוך ${clock(g.time)} דקות` : ''));
 const tip = t => { $('tip').textContent = t; show('tip', !!t); };
 function pop(t) { const e = $('pop'); e.textContent = t; e.classList.remove('go2'); void e.offsetWidth; e.classList.add('go2'); }
 const buzz = ms => { try { if (save.fx) navigator.vibrate?.(ms); } catch {} };
 function handle(e) {
   if (e.e === 'moth') { sfx('power'); buzz(25); burst(e.x, e.z, ['#d8c3e6', '#8d7b9c', '#ffc83d'], 26, 8); pop(sim.goal.type === 'moth' ? `העש ברח! ${sim.moth.hits}/${sim.goal.n}` : 'העש ברח!'); return; }
+  if (e.e === 'octo') { burst(e.x, e.z, ['#7644b8', '#c9a4f2', '#ff7a3d'], 34, 12); if (e.p === me) { sfx('power'); buzz([30, 30, 60]); pop(`הקפתם אותו! ${sim.octo.hits}/${sim.octo.n}`); } return; }
   if (e.e === 'munch') { burst(e.x, e.z, ['#fff4e2', '#d8c3e6'], 8, 4); return; }
   const mine = e.p === me, a = acts[e.p.id - 1];
   if (e.e === 'capture') { if (mode === 'play' && mine) { sfx('capture', e.gain); buzz(12); if (e.gain > 60) pop(`\u2066+${(100 * e.gain / sim.total).toFixed(1)}%\u2069`); if (tipStage < 3) { tipStage = 9; tip(''); save.seen = true; store(); } } burst(e.p.x, e.p.z, [a.c.a, a.c.b], mine ? 16 : 6, 5); }
@@ -200,11 +211,11 @@ function handle(e) {
   if (e.e === 'mood' && mode === 'play' && e.k !== 'farm') { const s = { hunt: ['✂\uFE0E', '#ef4f4f'], flee: ['!', '#f2a516'], lost: ['?', '#7b8fd8'] }[e.k]; a.mood.textContent = s[0]; a.mood.style.background = s[1]; a.moodT = e.k === 'lost' ? 1.4 : 9; if (e.k === 'hunt' && e.at === 1 && me.out) sfx('spot'); }
   if (e.e === 'mood' && e.k === 'farm') a.moodT = 0;
   if (e.e === 'bead' && mine && mode === 'play') { sfx('bead', me.beads); burst(e.x, e.z, ['#ffc83d'], 4, 4); $('got').textContent = me.beads; }
-  if (e.e === 'power' && mine) { sfx('power'); pop({ shield: 'אצבעון! אי אפשר לגזור', speed: 'מגהץ! מהירות', freeze: 'כולם קפואים!' }[e.type]); }
+  if (e.e === 'power' && mine) { sfx('power'); pop({ shield: 'אצבעון! אי אפשר לגזור', speed: 'מגהץ! מהירות', freeze: 'כולם קפואים!', bubble: 'בועה! אף אחד לא רואה אתכם' }[e.type]); }
   if (e.e === 'kill') {
     burst(e.x, e.z, [a.c.a, a.c.b, '#fff4e2'], 34, 9);
     if (mode !== 'play') return;
-    if (mine) { sfx('die'); buzz([40, 40, 90]); over = 1.1; me.why = !e.by ? 'פקעת מתגלגלת גזרה לכם את החוט' : e.by === me ? 'דרכתם על החוט של עצמכם' : e.why === 'covered' ? `${acts[e.by.id - 1].name} כיסה את כל השטיח` : `החוט נגזר על ידי ${acts[e.by.id - 1].name}`; }
+    if (mine) { sfx('die'); buzz([40, 40, 90]); over = 1.1; me.why = !e.by && e.why === 'octo' ? 'זרוע של התמנון גזרה לכם את החוט' : !e.by ? 'פקעת מתגלגלת גזרה לכם את החוט' : e.by === me ? 'דרכתם על החוט של עצמכם' : e.why === 'covered' ? `${acts[e.by.id - 1].name} כיסה את כל השטיח` : `החוט נגזר על ידי ${acts[e.by.id - 1].name}`; }
     else if (e.by === me) { combo = sim.t - lastKill < 6 ? combo + 1 : 1; lastKill = sim.t; sfx('cut'); buzz(25); pop(['גזור!', 'גזירה כפולה!', 'גזירה משולשת!', 'מספריים אגדיים!'][Math.min(3, combo - 1)]); }
   }
 }
@@ -262,7 +273,7 @@ const v3 = new THREE.Vector3(); let last = 0, acc = 0, slow = 0, frames = 0;
 function view(dt, t) {
   const top = sim.players.filter(p => p.alive).sort((a, b) => b.count - a.count)[0]; bow.visible = false;
   sim.players.forEach((p, i) => {
-    const a = acts[i]; a.g.visible = a.s.visible = p.alive; threads[i].update(p); if (!p.alive) { a.el.style.opacity = 0; return; }
+    const a = acts[i]; a.g.visible = a.s.visible = p.alive; threads[i].update(p); if (!p.alive) { a.el.style.opacity = 0; soap[i].visible = false; return; }
     if (a.gen !== p.gen) { a.gen = p.gen; a.k = 0; } a.k = Math.min(1, a.k + dt * 3);
     const c = sim.idx(p.x, p.z), ty = c >= 0 && sim.own[c] ? H : 0; a.y += (ty - a.y) * Math.min(1, dt * 16);
     const ice = sim.freezeT > 0 && sim.freezeBy !== p.id, run = !p.idle && !ice && mode !== 'pause', w = t * 11 + i * 2, hop = run ? Math.abs(Math.sin(w)) : .15 + .15 * Math.sin(t * 2.4 + i), sq = run ? Math.sin(w * 2 - .6) * .07 : Math.sin(t * 2.4 + i) * .03;
@@ -270,6 +281,8 @@ function view(dt, t) {
     const k = 1.22 * (1 + 1.7 * (1 - a.k) * a.k) * a.k * (p === me && mode !== 'home' ? 1.08 : 1);
     a.g.position.set(p.x, a.y + hop * .34, p.z); a.g.scale.set(k * (1 - sq), k * (1 + sq), k * (1 - sq)); a.g.rotation.set(0, p.idle ? Math.sin(t * .8) * .35 : Math.PI / 2 - p.a, 0, 'YXZ'); a.g.rotation.z = Math.max(-.35, Math.min(.35, a.turn));
     a.mat.emissive.set(ice ? '#2b7fb8' : p.shield > 0 ? '#8a5a00' : p.safe > 0 && mode === 'play' && Math.sin(t * 16) > 0 ? '#3a3a3a' : '#000'); a.s.position.set(p.x, a.y + .06, p.z);
+    soap[i].visible = p.hidden > 0 && (p.hidden > 1.2 || Math.sin(t * 24) > 0); if (soap[i].visible) { soap[i].position.set(p.x, a.y + 1.7 + hop * .34, p.z); soap[i].material.uniforms.t.value = t; }
+    if (a.c.id === 'boaz') { const fear = p.mood === 'flee' || (p === me && sim.players.some(q => q.mood === 'hunt' && q.target === 1 && q.alive)); a.puff = (a.puff || 0) + ((fear ? 1 : 0) - (a.puff || 0)) * Math.min(1, dt * 9); a.g.scale.multiplyScalar(1 + .32 * a.puff); }   // Boaz puffs up when he is scared
     if (p === top && mode !== 'home') { bow.visible = true; bow.position.set(p.x, a.y + hop * .34 + 2.95 * k, p.z); bow.rotation.set(0, a.g.rotation.y, 0); bow.scale.setScalar(1.25); }
     if (mode !== 'home') { v3.set(p.x, a.y + 4.1 + (p === top ? .5 : 0), p.z).project(cam); a.el.style.opacity = v3.z < 1 && Math.abs(v3.x) < 1.2 && Math.abs(v3.y) < 1.1 ? 1 : 0; a.el.style.transform = `translate(${((v3.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v3.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-50%)`; }
   });
@@ -279,8 +292,13 @@ function view(dt, t) {
     const u = k.material.uniforms, on = p.mood === 'hunt' && p.target === 1; k.position.set(p.x, a.y + .08, p.z); k.rotation.y = -(p.a + a.look); u.f.value = sim.fov(p); u.r.value = sim.range(p); u.c.value.set(on ? '#ff4a4a' : p.mood === 'flee' ? '#ffc83d' : '#ffffff'); u.k.value += ((on ? .55 : p.mood === 'flee' ? .3 : .2) - u.k.value) * Math.min(1, dt * 6);
   }); for (let i = sim.players.length; i < MAX; i++) cones[i].visible = false; if (mode === 'home') cones.forEach(k => { k.visible = false; });
   sim.rollers.forEach((o, i) => { const m = rollM[i * 2], b = rollM[i * 2 + 1], v = Math.atan2(o.x1 - o.x0, o.z1 - o.z0), y = (sim.own[sim.idx(o.x, o.z)] ? H : 0); m.position.set(o.x, o.r + y, o.z); m.rotation.y = v; m.rotation.x = Math.hypot(o.x - o.x0, o.z - o.z0) / o.r; b.position.set(o.x, y + .05, o.z); });
+  for (let i = sim.players.length; i < MAX; i++) soap[i].visible = false;
+  if (sim.octo) {
+    const o = sim.octo, calmed = o.hits >= o.n, b = 1 + .03 * Math.sin(t * 2), jolt = o.rest > 3.6 ? Math.sin(t * 40) * .12 : 0; octoG.position.set(o.x, 0, o.z); const nap = octoG.userData.n = (octoG.userData.n || 0) + ((o.rest > 0 ? 1 : 0) - (octoG.userData.n || 0)) * Math.min(1, dt * 4); octoM.scale.set(1.5 * (2 - b) * (1 + .08 * nap), 1.5 * b * (1 - .2 * nap), 1.5 * (2 - b) * (1 + .08 * nap)); octoM.rotation.y = Math.atan2(camAt.x - o.x, camAt.z - o.z) * .5 + jolt;
+    arms.forEach((m, k) => { m.rotation.y = -(o.a + k * Math.PI * 2 / o.arms); m.scale.set((calmed ? 3.4 : o.len) / 10, 1, 1 + .25 * Math.sin(t * 2.4 + k)); });
+  }
   if (sim.moth) { const m = sim.moth, gone = sim.goal.type === 'moth' && m.hits >= m.hp, fl = Math.sin(t * (m.stun > 0 ? 38 : 17)); mothG.visible = mothS.visible = !gone; mothG.position.set(m.x, (m.eat > 0 ? 1 : 2.2) + .3 * Math.sin(t * 3), m.z); mothG.rotation.y = Math.PI / 2 - m.a; wings[0].rotation.z = -.15 - fl * .6; wings[1].rotation.z = .15 + fl * .6; mothS.position.set(m.x, .6, m.z); }
-  U.eye.value.set(camAt.x, camAt.z); air.material.uniforms.t.value = t; air.material.uniforms.o.value.set(camAt.x, 0, camAt.z); air.material.uniforms.px.value = dpr * innerHeight / 844 * .8;
+  U.sec.value = mode === 'pause' ? U.sec.value : (U.sec.value + dt) % 3600; U.eye.value.set(camAt.x, camAt.z); air.material.uniforms.t.value = t; air.material.uniforms.o.value.set(camAt.x, 0, camAt.z); air.material.uniforms.px.value = dpr * innerHeight / 844 * .8;
   for (let i = 0; i < PN; i++) { const q = pf[i]; if (q.l > 0) { q.l -= dt; q.vy -= 24 * dt; q.x += q.vx * dt; q.y = Math.max(.2, q.y + q.vy * dt); q.z += q.vz * dt; } tmp.position.set(q.x || 0, q.y || 0, q.z || 0); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(q.l > 0 ? q.s * Math.min(1, q.l * 3) : 0); tmp.updateMatrix(); puffs.setMatrixAt(i, tmp.matrix); } puffs.instanceMatrix.needsUpdate = true;
   beadM.count = Math.min(24, sim.beads.length); sim.beads.slice(0, 24).forEach((b, i) => { tmp.position.set(b.x, 1.1 + .2 * Math.sin(t * 3 + b.k * 9), b.z); tmp.rotation.set(0, t * 2 + b.k * 6, 0); tmp.scale.setScalar(1); tmp.updateMatrix(); beadM.setMatrixAt(i, tmp.matrix); }); beadM.instanceMatrix.needsUpdate = true;
   while (powM.length < sim.powers.length) { const m = new THREE.Mesh(geo.p_shield, felt); powM.push(m); powGroup.add(m); } powM.forEach((m, i) => { const w = sim.powers[i]; m.visible = !!w; if (w) { m.geometry = geo['p_' + w.type]; m.position.set(w.x, .8 + .25 * Math.sin(t * 2.5 + i), w.z); m.rotation.y = Math.sin(t * 1.6) * .7; m.scale.setScalar(1.55); } });
@@ -291,11 +309,11 @@ function view(dt, t) {
   U.now.value = Math.round(sim.t / TICK) & 65535;
 }
 function hud() {
-  const p = sim.pct(me); const g = sim.progress(), show1 = { area: `${p.toFixed(1)}%${level.free ? '' : ` מתוך ${g.need}%`}`, hunt: `נגזרו ${g.now} מתוך ${g.need}`, loop: `לולאה ${g.now.toFixed(1)}% מתוך ${g.need}%`, beads: `חרוזים ${g.now} מתוך ${g.need}`, survive: `עוד ${Math.ceil(g.need - g.now)} שניות`, moth: `העש ${g.now} מתוך ${g.need}` }[sim.goal.type];
+  const p = sim.pct(me); const g = sim.progress(), show1 = { area: `${p.toFixed(1)}%${level.free ? '' : ` מתוך ${g.need}%`}`, hunt: `נגזרו ${g.now} מתוך ${g.need}`, loop: `לולאה ${g.now.toFixed(1)}% מתוך ${g.need}%`, beads: `חרוזים ${g.now} מתוך ${g.need}`, survive: `עוד ${Math.ceil(g.need - g.now)} שניות`, moth: `העש ${g.now} מתוך ${g.need}`, octo: `התמנון ${g.now} מתוך ${g.need}` }[sim.goal.type];
   $('pct').textContent = show1; $('fill').style.width = Math.min(100, 100 * g.now / g.need) + '%'; $('clock').hidden = g.left == null; if (g.left != null) { $('clock').textContent = clock(g.left); $('clock').classList.toggle('hot', g.left < 15); } $('got').textContent = me.beads;
   const o = sim.players.filter(q => q.alive || q === me).sort((a, b) => b.count - a.count), top = o.slice(0, 3); if (!top.includes(me)) top[2] = me;
   $('rank').innerHTML = top.map(q => `<div class="${q === me ? 'me' : ''}"><i style="background:${chars[q.id - 1].a}"></i><span>${acts[q.id - 1].name}</span>${sim.pct(q).toFixed(0)}%</div>`).join('');
-  $('eff').innerHTML = [[me.shield, 'אצבעון'], [me.boost, 'מגהץ'], [sim.freezeBy === 1 ? sim.freezeT : 0, 'קיפאון']].filter(e => e[0] > 0).map(e => `<span>${e[1]} ${Math.ceil(e[0])}</span>`).join('');
+  $('eff').innerHTML = [[me.shield, 'אצבעון'], [me.boost, 'מגהץ'], [me.hidden, 'בועה'], [sim.freezeBy === 1 ? sim.freezeT : 0, 'קיפאון']].filter(e => e[0] > 0).map(e => `<span>${e[1]} ${Math.ceil(e[0])}</span>`).join('');
 }
 function frame(ms) {
   requestAnimationFrame(frame); const t = ms / 1000, dt = Math.min(.05, t - last || 0); const raw = t - last; last = t; if (!$('shop').hidden || !$('map').hidden) return;
@@ -317,6 +335,7 @@ import('./models/shtihon.js').then(m => {
     g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(new Int8Array(b.buffer, on, n * 3), v => v / 127), 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3, true)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b.buffer, oi, k), 1));
   }
   bow.geometry = geo.bow; mothG.add(new THREE.Mesh(geo.moth, felt)); for (const sx of [-1, 1]) { const w = new THREE.Mesh(geo.mothwing, felt), h = new THREE.Group(); w.scale.x = sx; h.position.set(sx * .3, 1.15, 0); h.add(w); mothG.add(h); wings.push(h); } mothG.scale.setScalar(1.35); mothS = blob(); mothS.scale.setScalar(1.3); scene.add(mothS);
+  octoM = new THREE.Mesh(geo.octo, felt); octoG.add(octoM); for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(geo.arm, felt); arms.push(m); octoG.add(m); } octoS = blob(); octoS.scale.setScalar(3); octoS.position.y = .05; octoG.add(octoS);
   setAudio(save); if (!LEVELS[save.level]) save.level = 0; begin(LEVELS[save.level], false); menu(); requestAnimationFrame(frame); show('load', false);
 }).catch(e => { console.error(e); failed(); });
 if (location.hostname === 'localhost') self.dbg = { get sim() { return sim; }, get me() { return me; }, get mode() { return mode; }, begin, LEVELS, daily, renderer, save };

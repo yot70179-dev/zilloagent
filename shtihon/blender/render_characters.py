@@ -2,7 +2,8 @@
 python render_characters.py [names...]   (after build_models.py)"""
 import bpy, os, math, sys
 H=os.path.dirname(os.path.abspath(__file__)); bpy.ops.wm.open_mainfile(filepath=H+'/shtihon.blend'); s=bpy.context.scene
-BG=dict(puntchi='#ffb58f',dokran='#8fd8c8',kaftor='#a9c9ff',pitri='#ffdc94',zumi='#ffe58f',livi='#a5e3f2',tzabar='#bfe6a8',slili='#cdb9ff',etzba='#ffc4d6',yanshi='#c4b3f2',shuali='#ffc29c',garbon='#f7a8cb')
+BG=dict(puntchi='#ffb58f',dokran='#8fd8c8',kaftor='#a9c9ff',pitri='#ffdc94',zumi='#ffe58f',livi='#a5e3f2',tzabar='#bfe6a8',slili='#cdb9ff',etzba='#ffc4d6',yanshi='#c4b3f2',shuali='#ffc29c',garbon='#f7a8cb',boaz='#a5e8dc',medi='#e3c4ff',susi='#ffd3a0',tzadfi='#ffc2cb',pansi='#a9b6f0',tzavi='#cfe3b0')
+SEA=['boaz','medi','susi','tzadfi','pansi','tzavi']
 def lin(h): return [((int(h[i:i+2],16)/255+.055)/1.055)**2.4 for i in (1,3,5)]
 m=bpy.data.materials['Felt']; t=m.node_tree; b=next(n for n in t.nodes if n.type=='BSDF_PRINCIPLED'); N=t.nodes.new; L=t.links.new
 # wool: fine fibres + a soft lumpy layer, and sheen for the fuzz at the edges
@@ -23,13 +24,13 @@ aim=bpy.data.objects.new('aim',None); s.collection.objects.link(aim); aim.locati
 light((-4,-5,6),420,2.5,(1,.93,.82)); light((5,-3,3),130,3,(.8,.9,1)); light((2,5,5),420,2,(1,.85,.7))
 cam=bpy.data.cameras.new('c'); cam.lens=70; k=bpy.data.objects.new('c',cam); s.collection.objects.link(k); s.camera=k; tr=k.constraints.new('TRACK_TO'); tr.target=aim; tr.track_axis='TRACK_NEGATIVE_Z'; tr.up_axis='UP_Y'
 s.render.engine='CYCLES'; s.cycles.samples=40; s.cycles.use_denoising=False; s.view_settings.view_transform='Standard'; s.view_settings.exposure=-.35; s.render.image_settings.file_format='JPEG'; s.render.image_settings.quality=88
-M=[o for o in bpy.data.objects if o.type=='MESH' and o.name!='floor']; os.makedirs(H+'/../portraits',exist_ok=True); want=sys.argv[1:] or [*BG,'group','icon']
+M=[o for o in bpy.data.objects if o.type=='MESH' and o.name!='floor']; os.makedirs(H+'/../portraits',exist_ok=True); want=sys.argv[1:] or [*BG,'group','sea','icon']
 home={o.name:o.location.copy() for o in M}
 for name in want:
     who='puntchi' if name=='icon' else name; fb.inputs['Base Color'].default_value=(*lin(BG.get(who,'#7cc3b8')),1)
-    for o in M: o.hide_render=o.name not in BG if name=='group' else o.name!=who; o.location=home[o.name] if name=='group' else (0,0,0); o.rotation_euler=(0,0,0) if name=='group' else (0,0,.38)
-    if name=='group':
-        aim.location=(0,1.3,1); k.location=(0,-22,9.5); cam.lens=44; s.render.resolution_x=1400; s.render.resolution_y=640; s.cycles.samples=48; out=H+'/characters.jpg'
+    for o in M: o.hide_render=o.name not in BG if name=='group' else o.name not in SEA if name=='sea' else o.name!=who; o.location=home[o.name] if name=='group' else ((SEA.index(o.name)-2.5)*2.75,0,0) if name=='sea' and o.name in SEA else (0,0,0); o.rotation_euler=(0,0,0) if name in('group','sea') else (0,0,.38)
+    if name in('group','sea'):
+        aim.location=(0,2.6,1) if name=='group' else (0,0,1.2); k.location=(0,-22,11) if name=='group' else (0,-23,6); cam.lens=44; s.render.resolution_x=1400; s.render.resolution_y=640; s.cycles.samples=48; out=H+('/characters.jpg' if name=='group' else '/sea.jpg')
         for o in bpy.data.objects:
             if o.type=='LIGHT': o.data.energy*=7; o.location*=2.2
     else:

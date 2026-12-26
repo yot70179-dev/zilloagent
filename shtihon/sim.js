@@ -23,8 +23,8 @@ const cellOf = v => Math.floor((v + W / 2) / CELL);
 const posOf = c => (c + .5) * CELL - W / 2;
 
 export class Sim {
-  constructor({ shape = 'hoop', obstacles = [], count = 7, diff = .5, rng = Math.random, powers = true, goal = null, ice = [], rollers = [], moth = 0, night = false }) {
-    Object.assign(this, { shape: SHAPES[shape], obstacles: obstacles.map(o => ({ ...o })), goal, ice, night, bigLoop: 0, diff, rng, usePowers: powers, t: 0, events: [], beads: [], powers: [], freezeBy: 0, freezeT: 0 });
+  constructor({ shape = 'hoop', obstacles = [], count = 7, diff = .5, rng = Math.random, powers = true, goal = null, ice = [], rollers = [], moth = 0, night = false, currents = [], octo = 0, bubbles = false }) {
+    Object.assign(this, { shape: SHAPES[shape], obstacles: obstacles.map(o => ({ ...o })), goal, ice, night, currents, bubbles, bigLoop: 0, diff, rng, usePowers: powers, t: 0, events: [], beads: [], powers: [], freezeBy: 0, freezeT: 0 });
     this.own = new Uint8Array(N * N); this.trail = new Uint8Array(N * N); this.birth = new Uint16Array(N * N);
     this.tage = new Float32Array(N * N); this.mask = new Uint8Array(N * N);
     this.seen = new Uint8Array(N * N); this.stack = new Int32Array(N * N);
@@ -35,10 +35,12 @@ export class Sim {
     }
     this.rollers = rollers.map(q => ({ ...q, x: q.x0, z: q.z0, moving: true })); this.obstacles.push(...this.rollers);
     this.moth = moth ? { x: 0, z: -30, a: 0, hp: moth, hits: 0, stun: 4, eat: 0, to: null } : null;
+    // the thread octopus sleeps in the middle; weave a loop right round it to tuck it in
+    this.octo = octo ? { x: 0, z: 0, r: 3.6, n: octo, hits: 0, a: rng() * TAU, len: 5, rest: 5, arms: 3 } : null; if (this.octo) this.obstacles.push(this.octo);
     this.players = [];
     for (let i = 0; i < count; i++) {
       const p = { id: i + 1, bot: i > 0, idle: false, alive: false, x: 0, z: 0, a: 0, want: 0, speed: 1, out: false, pts: [], cells: [], count: 0, kills: 0, beads: 0,
-        shield: 0, boost: 0, respawn: 0, safe: 0, think: 0, plan: null, gen: 0, mem: {}, mood: 'farm', look: 0, trait: TRAITS[(i + Math.floor(rng() * 2)) % TRAITS.length] };
+        shield: 0, boost: 0, hidden: 0, respawn: 0, safe: 0, think: 0, plan: null, gen: 0, mem: {}, mood: 'farm', look: 0, trait: TRAITS[(i + Math.floor(rng() * 2)) % TRAITS.length] };
       this.players.push(p); this.spawn(p);
     }
     for (let i = 0; i < 16; i++) this.addBead();
@@ -60,8 +62,9 @@ export class Sim {
     return best || [0, 0];
   }
   spawn(p, at) {
+    if (p.count) this.wipe(p);
     const [x, z] = at || this.freeSpot(6), b = Math.round(this.t / TICK) & 65535;
-    Object.assign(p, { x, z, a: this.rng() * TAU, alive: true, out: false, pts: [], cells: [], shield: 0, boost: 0, safe: 2.5, plan: null, mem: {}, mood: 'farm', count: 0, gen: p.gen + 1 });
+    Object.assign(p, { x, z, a: this.rng() * TAU, alive: true, out: false, pts: [], cells: [], shield: 0, boost: 0, hidden: 0, safe: 2.5, plan: null, mem: {}, mood: 'farm', count: 0, gen: p.gen + 1 });
     p.want = p.a;
     const R = 4.3, i0 = cellOf(x - R), i1 = cellOf(x + R), j0 = cellOf(z - R), j1 = cellOf(z + R);
     for (let j = Math.max(0, j0); j <= Math.min(N - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(N - 1, i1); i++) {
@@ -105,7 +108,13 @@ export class Sim {
     this.clearTrail(p); this.touch(i0, j0, i1, j1);
     for (let k = this.beads.length; k--;) { const b = this.beads[k]; if (own[this.idx(b.x, b.z)] === id) this.gotBead(p, k); }
     this.events.push({ e: 'capture', p, gain });
+    if (this.octo && own[this.idx(this.octo.x, this.octo.z)] === id) this.wrapped(p);
     for (const q of this.players) if (q !== p && q.alive && !q.idle && q.count < 14) this.kill(q, p, 'covered');
+  }
+  wrapped(p) {                                            // a loop closed round the octopus: it shakes the rug off
+    const o = this.octo, R = 9, i0 = cellOf(o.x - R), i1 = cellOf(o.x + R), j0 = cellOf(o.z - R), j1 = cellOf(o.z + R);
+    for (let j = Math.max(0, j0); j <= Math.min(N - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(N - 1, i1); i++) { const c = j * N + i, k = this.own[c]; if (k && !this.players[k - 1].idle && Math.hypot(posOf(i) - o.x, posOf(j) - o.z) < R) { this.own[c] = 0; this.players[k - 1].count--; } }
+    this.touch(i0, j0, i1, j1); o.rest = 4.5; if (p.id === 1) o.hits++; this.events.push({ e: 'octo', p, x: o.x, z: o.z });
   }
   take(c, p) {
     const o = this.own[c];
@@ -137,7 +146,7 @@ export class Sim {
     this.hazards(dt);
     for (const p of this.players) {
       if (!p.alive) { if (p.bot && (p.respawn -= dt) < 0) this.spawn(p); continue; }
-      p.shield -= dt; p.boost -= dt; p.safe -= dt;
+      p.shield -= dt; p.boost -= dt; p.safe -= dt; p.hidden -= dt;
       if (p.idle) continue;
       if (this.freezeT > 0 && this.freezeBy !== p.id) continue;
       if (p.bot && (p.think -= dt) < 0) { p.think = .09 + this.rng() * .05; this.ai(p); }
@@ -145,7 +154,7 @@ export class Sim {
     }
     while (this.beads.length < 16) this.addBead();
     if (this.usePowers && (this.nextPower -= dt) < 0) {
-      this.nextPower = 9; if (this.powers.length < 3) { const [x, z] = this.freeSpot(3); this.powers.push({ x, z, type: ['shield', 'speed', 'freeze'][Math.floor(this.rng() * 3)] }); }
+      this.nextPower = 9; if (this.powers.length < 3) { const [x, z] = this.freeSpot(3); this.powers.push({ x, z, type: this.bubbles && this.rng() < .5 ? 'bubble' : ['shield', 'speed', 'freeze'][Math.floor(this.rng() * 3)] }); }
     }
   }
   move(p, dt) {
@@ -154,6 +163,7 @@ export class Sim {
     while (left > 0 && p.alive) {
       const s = Math.min(.16, left); left -= s;
       p.x += Math.cos(p.a) * s; p.z += Math.sin(p.a) * s;
+      for (const q of this.currents) if (this.inCurrent(q, p.x, p.z)) { p.x += Math.cos(q.a) * s * q.v; p.z += Math.sin(q.a) * s * q.v; }
       for (const o of this.obstacles) { const dx = p.x - o.x, dz = p.z - o.z, l = Math.hypot(dx, dz) || 1, r = o.r + .75; if (l < r) { p.x = o.x + dx / l * r; p.z = o.z + dz / l * r; } }
       const th = Math.atan2(p.z, p.x), r = this.shape(th) - .4, l = Math.hypot(p.x, p.z);
       if (l > r) { p.x *= r / l; p.z *= r / l; }
@@ -163,9 +173,10 @@ export class Sim {
     for (let k = this.beads.length; k--;) if (Math.hypot(this.beads[k].x - p.x, this.beads[k].z - p.z) < 1.4) this.gotBead(p, k);
     for (let k = this.powers.length; k--;) { const w = this.powers[k]; if (Math.hypot(w.x - p.x, w.z - p.z) < 1.8) { this.powers.splice(k, 1); this.power(p, w.type); } }
   }
+  inCurrent(q, x, z) { const c = Math.cos(q.a), s = Math.sin(q.a), u = (x - q.x) * c + (z - q.z) * s, v = (z - q.z) * c - (x - q.x) * s; return Math.abs(u) < q.l && Math.abs(v) < q.w; }
   power(p, type) {
     if (type === 'freeze' && p.bot) type = 'shield';      // bots never freeze the player
-    if (type === 'shield') p.shield = 6; if (type === 'speed') p.boost = 5; if (type === 'freeze') { this.freezeBy = p.id; this.freezeT = 3; }
+    if (type === 'shield') p.shield = 6; if (type === 'speed') p.boost = 5; if (type === 'bubble') p.hidden = 5; if (type === 'freeze') { this.freezeBy = p.id; this.freezeT = 3; }
     this.events.push({ e: 'power', p, type });
   }
   cell(p) {
@@ -187,7 +198,7 @@ export class Sim {
   // ---------- goals: every arena asks for something different ----------
   progress() {                                            // { now, need, lost }
     const g = this.goal, p = this.players[0], left = g?.time ? Math.max(0, g.time - this.t) : null; if (!g) return { now: 0, need: 1 };
-    const now = { area: this.pct(p), hunt: p.kills, beads: p.beads, loop: this.bigLoop, moth: this.moth ? this.moth.hits : 0, survive: Math.min(this.t, g.n) }[g.type];
+    const now = { area: this.pct(p), hunt: p.kills, beads: p.beads, loop: this.bigLoop, moth: this.moth ? this.moth.hits : 0, octo: this.octo ? this.octo.hits : 0, survive: Math.min(this.t, g.n) }[g.type];
     return { now, need: g.n, left, won: now >= g.n && p.alive, lost: left === 0 && now < g.n };
   }
   // ---------- rolling yarn and the moth ----------
@@ -198,6 +209,15 @@ export class Sim {
       for (let a = 0; a < 9; a++) {
         const c = this.idx(o.x + (a ? Math.cos(a * TAU / 8) * o.r * .8 : 0), o.z + (a ? Math.sin(a * TAU / 8) * o.r * .8 : 0)), q = c >= 0 && this.trail[c] ? this.players[this.trail[c] - 1] : null;
         if (q && q.alive && q.shield <= 0 && q.safe <= 0) this.kill(q, null, 'roller');
+      }
+    }
+    const oc = this.octo;
+    if (oc && !(this.goal?.type === 'octo' && oc.hits >= oc.n)) {
+      if ((oc.rest -= dt) < -5.5 && oc.arms > 1) oc.rest = 7;     // it tires: arms out for 5.5 s, then curled up for 7
+      const want = oc.rest > 0 ? 3.4 : 9.5 + 2.5 * Math.sin(this.t * .8); oc.len += (want - oc.len) * Math.min(1, dt * 2.2); oc.a += (oc.rest > 0 ? .15 : .42 + .1 * oc.hits) * dt;
+      for (let k = 0; k < oc.arms; k++) for (let d = oc.r; d < oc.len; d += .3) {
+        const a = oc.a + k * TAU / oc.arms, c = this.idx(oc.x + Math.cos(a) * d, oc.z + Math.sin(a) * d), q = c >= 0 && this.trail[c] ? this.players[this.trail[c] - 1] : null;
+        if (q && q.alive && q.shield <= 0 && q.safe <= 0) this.kill(q, null, 'octo');
       }
     }
     const m = this.moth; if (!m || m.hits >= m.hp) return; m.stun -= dt; const me = this.players[0];
@@ -231,8 +251,8 @@ export class Sim {
     const react = .55 - .45 * this.diff, keep = 1.4 + 3 * this.diff;
     for (const q of this.players) {
       if (q === p) continue; let m = p.mem[q.id];
-      const head = q.alive && !q.idle && this.sees(p, q.x, q.z); let pts = null, root = false;
-      if (q.alive && q.out && q.shield <= 0 && q.safe <= 0) for (let k = 0; k < q.pts.length; k += 6) if (this.sees(p, q.pts[k], q.pts[k + 1])) { (pts ||= []).push(q.pts[k], q.pts[k + 1]); if (k < 6) root = true; }
+      const clear = q.hidden <= 0, head = clear && q.alive && !q.idle && this.sees(p, q.x, q.z); let pts = null, root = false;
+      if (clear && q.alive && q.out && q.shield <= 0 && q.safe <= 0) for (let k = 0; k < q.pts.length; k += 6) if (this.sees(p, q.pts[k], q.pts[k + 1])) { (pts ||= []).push(q.pts[k], q.pts[k + 1]); if (k < 6) root = true; }
       if (head || pts) {
         if (!m) m = p.mem[q.id] = { since: this.t, last: this.t, x: null };
         m.last = this.t; m.pts = pts; m.root = root ? [q.pts[0], q.pts[1]] : pts ? m.root : null; m.head = head;
@@ -305,6 +325,7 @@ export class Sim {
       let s = -d * .35 + this.rng() * 5 + (treat ? treat[2] : 0);
       for (const q of P.slice(1)) {
         const c = this.idx(q[0], q[1]); if (c < 0 || !this.mask[c]) s -= 9; else if (this.own[c] === p.id) s -= 5; else if (this.own[c]) s += 1.5 * T.hunt;
+        if (this.octo && Math.hypot(this.octo.x - q[0], this.octo.z - q[1]) < 12) s -= 5 * T.wary;
         for (const o of this.rollers) if (Math.hypot(o.x - q[0], o.z - q[1]) < 9) s -= 3 * this.diff * T.wary;
         for (const m of known) s -= Math.max(0, 13 - Math.hypot(m.x - q[0], m.z - q[1])) * .35 * T.wary * this.diff;   // stay clear of rivals it knows about
       }

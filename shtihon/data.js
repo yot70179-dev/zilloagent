@@ -1,4 +1,4 @@
-// Characters (each with its own rug) and arenas. pat: 0 stripes, 1 zigzag, 2 diamonds, 3 dots, 4 checks, 5 waves, 6 plus
+// Characters (each with its own rug) and arenas. pat: 0 stripes, 1 zigzag, 2 diamonds, 3 dots, 4 checks, 5 waves, 6 plus, 7 bubbles, 8 stars, 9 patches
 export const CHARS = [
   { id: 'puntchi', name: "פונצ'י", a: '#ff6f4e', b: '#ffd2a6', pat: 0, cost: 0 },
   { id: 'dokran', name: 'דוקרן', a: '#1fa08f', b: '#ffe08a', pat: 6, cost: 0 },
@@ -12,6 +12,12 @@ export const CHARS = [
   { id: 'yanshi', name: 'ינשי', a: '#6a4fb3', b: '#ffb45e', pat: 2, cost: 500 },
   { id: 'shuali', name: 'שועלי', a: '#ee6a2b', b: '#fff1df', pat: 1, cost: 650 },
   { id: 'garbon', name: 'גרבון', a: '#d43d7f', b: '#ffe08a', pat: 4, cost: 800 },
+  { id: 'boaz', name: 'בועז', a: '#2fbfa8', b: '#ffe58a', pat: 7, cost: 250 },
+  { id: 'medi', name: 'מדי', a: '#b86bf5', b: '#9ff5ea', pat: 5, cost: 320 },
+  { id: 'susi', name: 'סוסי', a: '#ff9f3f', b: '#5fd8cc', pat: 0, cost: 380 },
+  { id: 'tzadfi', name: 'צדפי', a: '#ff7d8e', b: '#fff4f2', pat: 3, cost: 450 },
+  { id: 'pansi', name: 'פנסי', a: '#3f4fa0', b: '#ffe58a', pat: 8, cost: 550 },
+  { id: 'tzavi', name: 'צבי', a: '#7fae5c', b: '#ffcf7a', pat: 9, cost: 700 },
 ];
 const B = (...a) => a.map(([x, z, r]) => ({ x, z, r }));
 const R = (...a) => a.map(([x0, z0, x1, z1, v]) => ({ x0, z0, x1, z1, v, r: 1.7 }));
@@ -23,10 +29,12 @@ export const WORLDS = [
   { name: 'כפר הצמר', hint: 'על הקרח קשה לפנות', floor: 2, ob: 'snowball', props: ['pine', 'mitten', 'pine', 'snowball', 'pine', 'mitten', 'pine'], air: '#ffffff' },
   { name: 'שעת התה', hint: 'פקעות מתגלגלות גוזרות כל חוט בדרכן', floor: 3, ob: 'cookie', props: ['teacup', 'cookie', 'teacup', 'cookie', 'cookie', 'teacup', 'cookie'], air: null },
   { name: 'לילה טוב', hint: 'בחושך כולם רואים פחות', floor: 4, ob: 'star', props: ['moon', 'cloud', 'star', 'cloud', 'star', 'cloud', 'moon'], air: '#ffe9a0', night: true },
+  { name: 'מצולות הצמר', hint: 'הזרם סוחף, והבועה מסתירה אתכם', floor: 5, ob: 'reef', props: ['kelp', 'chest', 'coral', 'kelp', 'shell', 'coral', 'kelp'], air: '#d8fbff', sea: true },
 ];
 // goal: area = weave n%, hunt = n snips, loop = one loop of n%, beads = collect n, survive = n seconds, moth = chase it off n times; time = seconds on the clock
 const L = (name, shape, cloth, table, bots, diff, goal, kills, more) => ({ name, shape, cloth, table, bots, diff, goal, kills, ...more });
-const area = (n, time) => ({ type: 'area', n, time }), hunt = (n, time) => ({ type: 'hunt', n, time }), loop = (n, time) => ({ type: 'loop', n, time }), beads = (n, time) => ({ type: 'beads', n, time }), survive = n => ({ type: 'survive', n }), moth = n => ({ type: 'moth', n });
+const area = (n, time) => ({ type: 'area', n, time }), hunt = (n, time) => ({ type: 'hunt', n, time }), loop = (n, time) => ({ type: 'loop', n, time }), beads = (n, time) => ({ type: 'beads', n, time }), survive = n => ({ type: 'survive', n }), moth = n => ({ type: 'moth', n }), octo = n => ({ type: 'octo', n });
+const C = (...a) => a.map(([x, z, l, w, deg, v]) => ({ x, z, l, w, a: deg * Math.PI / 180, v }));   // currents: centre, half length, half width, direction, strength
 export const LEVELS = [
   L('החישוק הראשון', 'hoop', '#1f6673', '#f3b48b', 3, .05, area(15), 1),
   L('כרית הסיכות', 'cushion', '#5b3a78', '#f2c94c', 4, .1, area(17), 1),
@@ -58,12 +66,17 @@ export const LEVELS = [
   L('עש הלילה', 'heart', '#54306e', '#5a4a8f', 6, .55, moth(6), 4),
   L('חלום על קרח', 'clover', '#27507a', '#484a85', 6, .6, area(15, 130), 4, { ice: B([0, 0, 10]), rollers: R([-28, 0, 28, 0, 9]) }),
   L('השטיח הגדול', 'hoop', '#1f3a5f', '#3f3d78', 7, .7, area(23), 5, { moth: 99, ice: B([0, 22, 7], [0, -22, 7]), rollers: R([-28, 0, 28, 0, 10]), obs: B([18, 12, 2.8], [-18, 12, 2.8], [18, -12, 2.8], [-18, -12, 2.8]) }),
+  L('גלישה ראשונה', 'hoop', '#1c6f8f', '#f3dca6', 5, .36, area(15), 2, { currents: C([0, 0, 34, 6, 0, .38]) }),
+  L('גן האלמוגים', 'clover', '#23588f', '#f7cfa8', 5, .4, beads(12, 150), 3, { currents: C([0, 14, 16, 5, 180, .4], [0, -14, 16, 5, 0, .4]), obs: B([0, 0, 3]) }),
+  L('הזרם הגדול', 'gear', '#17707a', '#efd9a0', 6, .48, loop(4), 3, { currents: C([-17, 0, 24, 6, 90, .45], [17, 0, 24, 6, -90, .45]) }),
+  L('יער האצות', 'flower', '#2a4a86', '#e8d7a0', 6, .5, hunt(4), 6, { currents: C([0, 0, 28, 5, 45, .42]), obs: B([15, -15, 2.8], [-15, 15, 2.8], [16, 14, 2.8], [-16, -14, 2.8]) }),
+  L('תמנון החוטים', 'hoop', '#2b2f6e', '#dcc79a', 4, .42, octo(2), 3, { octo: 2, hint: 'כשהוא מקפל זרועות, זה הזמן להקיף', currents: C([0, 30, 20, 5, 0, .4], [0, -30, 20, 5, 180, .4]) }),
 ].map((l, i) => ({ ...l, world: Math.floor(i / 5), num: i }));
 export const FREE = { ...L('אריגה חופשית', 'hoop', '#2c5872', '#ffb38a', 7, .45, area(99), 99), world: 0, free: true };
 // The daily challenge: the same for everyone on that date.
 export function daily(d = new Date()) {
   const key = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); let s = key * 7919 % 2147483647; const r = n => (s = s * 16807 % 2147483647) % n; r(9); r(9);
   const base = LEVELS[5 + r(LEVELS.length - 6)], g = [area(14, 120), hunt(3, 150), loop(4, 120), beads(14, 120), survive(45), moth(3)][r(6)];
-  return { ...base, name: 'האתגר היומי', goal: g, diff: .35, bots: 5, kills: 2, daily: key, moth: g.type === 'moth' ? 0 : base.moth };
+  return { ...base, name: 'האתגר היומי', goal: g, diff: .35, bots: 5, kills: 2, daily: key, octo: 0, moth: g.type === 'moth' ? 0 : base.moth };
 }
 export const BOT_NAMES = ['תותי', 'סרוגה', 'מיקי מחט', 'בומבה', 'לולאה', 'חוטי', 'צמרי', 'רוקם', 'פומפון', 'קשרי', 'טלאי', 'שנצי', 'כותנה', 'אריג', 'סיכה', 'גולי'];
