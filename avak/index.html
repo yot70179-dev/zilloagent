@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><title>אבק</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#121316">
+<style>
+@font-face{font-family:Heebo;font-weight:100 900;src:url(fonts/heebo-hebrew-wght-normal.woff2) format('woff2');unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Heebo;font-weight:100 900;src:url(fonts/heebo-latin-wght-normal.woff2) format('woff2')}
+:root{--o:#ff5a1f;--k:#121316;--w:#f6f3ec;--s:env(safe-area-inset-bottom);--l:max(18px,env(safe-area-inset-left));--r:max(18px,env(safe-area-inset-right))}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:var(--k);color:var(--w);font:500 16px/1.35 Heebo,Arial,sans-serif;user-select:none;-webkit-user-select:none;overscroll-behavior:none;touch-action:none}
+[hidden]{display:none!important}#c{position:fixed;inset:0;width:100%;height:100%;display:block}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0;touch-action:manipulation}button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.scr{position:fixed;inset:0;padding:max(18px,env(safe-area-inset-top)) var(--r) calc(20px + var(--s)) var(--l)}
+#menu{display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(to left,#121316e0,#12131680 32%,#12131600 58%)}
+h1{margin:0;font-weight:900;font-size:clamp(64px,13vh,132px);line-height:.8;letter-spacing:-.04em}
+#menu .in{width:min(400px,100%)}#bn{font-weight:900;font-size:32px;line-height:1.05;direction:ltr;text-align:right}#bk{opacity:.8}
+.nav{display:flex;align-items:center;gap:8px;margin-top:10px}.nav>button{width:44px;height:44px;border-radius:50%;background:#fff2;font-size:22px;line-height:1}#dots{display:flex;gap:2px}#dots button{width:36px;height:44px;display:grid;place-items:center}#dots button::after{content:"";width:22px;height:22px;border-radius:50%;background:var(--c);border:2px solid #fff6}#dots [aria-current]::after{border-color:#fff;transform:scale(1.25)}
+#bs{margin:12px 0;display:grid;gap:5px}#bs div{display:grid;grid-template-columns:56px 84px 1fr;align-items:center;font-size:15px}#bs i{height:5px;background:linear-gradient(to left,var(--w) calc(var(--k)*100%),#fff3 0);border-radius:3px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.opt{padding:10px 16px;min-height:44px;border-radius:8px;background:#fff2;font-weight:700}.opt[aria-pressed=true]{background:var(--w);color:var(--k)}.sm .opt{font-size:14px;padding:8px 12px;font-weight:500}
+.go{background:var(--o);color:#1a0a02;font-weight:900;font-size:23px;padding:14px 34px;border-radius:8px}.go.b{background:var(--w)}.go:active,.opt:active{transform:translateY(1px)}#rec{min-height:22px;font-variant-numeric:tabular-nums}
+.mid{display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;background:#121316b0}.mid h2{font-weight:900;font-size:54px;margin:0;line-height:1}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 6px #000a}#hud button{pointer-events:auto}
+#dash{position:absolute;left:var(--l);bottom:calc(20px + var(--s));direction:ltr;display:flex;align-items:flex-end;gap:12px}#spd{font-weight:900;font-size:84px;line-height:.78;letter-spacing:-.04em;font-variant-numeric:tabular-nums;min-width:128px;text-align:right}#dash small{display:block;opacity:.85}#gear{font-weight:900;font-size:36px;line-height:1}#rpm{position:absolute;bottom:-12px;left:0;right:0;height:5px;background:#fff3;border-radius:3px;overflow:hidden}#rpm::after{content:"";display:block;height:100%;background:linear-gradient(to right,#fff 60%,var(--o) 85%);width:100%;transform-origin:left;transform:scaleX(var(--r));clip-path:inset(0)}
+#info{position:absolute;right:var(--r);top:max(16px,env(safe-area-inset-top))}#pos{font-weight:900;direction:ltr;text-align:right;line-height:.85}#pos b{font-size:76px}#pos small{font-size:28px}#tm{font-weight:800;font-size:25px;font-variant-numeric:tabular-nums;direction:ltr;text-align:right}
+#map{position:absolute;left:var(--l);top:max(14px,env(safe-area-inset-top));width:128px;height:128px}#tools{position:absolute;left:calc(var(--l) + 138px);top:max(16px,env(safe-area-inset-top));display:flex;gap:8px}#tools button{width:44px;height:44px;border-radius:8px;background:#1213168c;display:grid;place-items:center}#tools svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#msg{position:absolute;top:21%;inset-inline:0;text-align:center;font-weight:800;font-size:27px}#cnt{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:min(40vh,240px)}
+#tc{display:none}@media (pointer:coarse){#tc{display:block}#dash{bottom:auto;top:max(20px,env(safe-area-inset-top));left:50%;transform:translateX(-50%)}#spd{font-size:54px;min-width:84px}#gear{font-size:25px}#keys{display:none}#map{width:96px;height:96px}#tools{left:calc(var(--l) + 104px)}#pos b{font-size:54px}}
+#stick{position:absolute;pointer-events:auto;left:calc(var(--l) + 6px);bottom:calc(20px + var(--s));width:148px;height:148px;border-radius:50%;background:#12131659;border:2px solid #fff4;display:grid;place-items:center;touch-action:none}#stick i{width:64px;height:64px;border-radius:50%;background:#fffc}
+.ped{position:absolute;bottom:calc(20px + var(--s));border-radius:14px;background:#12131673;border:2px solid #fff5;font-weight:800;touch-action:none}.ped.on{background:var(--o);color:#1a0a02}#gas{right:var(--r);width:94px;height:132px}#brk{right:calc(var(--r) + 106px);width:80px;height:92px}
+#load{position:fixed;inset:0;background:var(--k);display:grid;place-content:center;font-weight:800;font-size:22px;z-index:9}
+@media (orientation:portrait){#menu{background:linear-gradient(#12131699,#0000 24%,#0000 44%,#121316d9 62%)}#msg{top:27%}}
+@media (orientation:portrait) and (pointer:coarse){#dash{top:124px;left:var(--l);transform:none}}
+@media (max-height:520px){h1{font-size:46px}#menu{overflow:auto;touch-action:pan-y}#menu .in{display:grid;gap:4px}#bn{font-size:24px}#bs{margin:4px 0;gap:0}#bs div{font-size:13px}.go{padding:10px 26px;font-size:19px}.sm{display:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script></head>
+<body><canvas id="c"></canvas>
+<section id="menu" class="scr" hidden><h1>אבק</h1><div class="in">
+<div id="bn"></div><div id="bk"></div><div class="nav"><button id="prev" aria-label="הקודם">›</button><div id="dots"></div><button id="next" aria-label="הבא">‹</button></div><div id="bs"></div>
+<div class="row"><button class="opt" data-w="forest">יער אורנים</button><button class="opt" data-w="desert">מדבר</button></div><div id="rec"></div>
+<div class="row"><button class="go" id="race">מרוץ</button><button class="go b" id="free">רכיבה חופשית</button></div>
+<div class="row sm" style="margin-top:12px"><button class="opt" data-q="low">גרפיקה קלה</button><button class="opt" data-q="mid">רגילה</button><button class="opt" data-q="high">מלאה</button></div></div></section>
+<div id="hud" hidden><div id="info"><div id="pos"></div><div id="tm"></div><div id="lap"></div><div id="bst"></div></div><canvas id="map" width="300" height="300"></canvas>
+<div id="tools"><button id="pau" aria-label="השהיה"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button><button id="cam" aria-label="החלפת מצלמה"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 11l6-3v8l-6-3"/></svg></button><button id="fix" aria-label="חזרה לשביל"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6M4 4v4h4"/></svg></button></div>
+<div id="msg" role="status"></div><div id="cnt"></div><div id="dash"><div id="spd">0</div><div><div id="gear">1</div><small>km/h</small></div><div id="rpm"></div></div>
+<div id="tc"><div id="stick"><i></i></div><button class="ped" id="brk">בלם</button><button class="ped" id="gas">גז</button></div></div>
+<section id="paused" class="scr mid" hidden><h2>השהיה</h2><div class="row"><button class="go" id="res">המשך</button><button class="go b" data-a="again">מהתחלה</button><button class="go b" data-a="home">תפריט</button></div><button class="opt" id="snd">צליל</button><p id="keys">חיצים או WASD לנהיגה · Shift הישענות אחורה · רווח הישענות קדימה<br>C מצלמה · R חזרה לשביל</p></section>
+<section id="end" class="scr mid" hidden><h2 id="endt"></h2><p id="endd" style="font-size:21px;margin:0"></p><div class="row"><button class="go" data-a="again">שוב</button><button class="go b" data-a="home">תפריט</button></div></section>
+<div id="load">טוען…</div><script type="module" src="game.js"></script></body></html>
