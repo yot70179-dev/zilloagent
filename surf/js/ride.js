@@ -12,7 +12,8 @@ export class Ride {
     const a = [0, 0, 0], c = [0, 0, 0], d = [0, 0, 0], e = [0, 0, 0], o = this.pos = [0, 0, 0]; this.u = this.at(this.p, this.q, o) * LAND; this.at(this.p, this.q + .28, a); this.at(this.p, this.q - .28, c); this.at(this.p + .5, this.q, d); this.at(this.p - .5, this.q, e);
     this.tq = norm(a.map((v, i) => v - c[i])); this.tx = norm(d.map((v, i) => v - e[i])); this.n = norm(cross(this.tq, this.tx)).map(v => -v); if (this.n[1] < 0 && this.b < .5) this.n = this.n.map(v => -v); this.slope = this.tq[1];
   }
-  say(name, pts, big) { this.combo = this.comboT > 0 ? Math.min(this.combo + 1, 6) : 1; this.comboT = 3.2; const k = 1 + (this.combo - 1) * .2; const seen = this.tricks.filter(t => t.name === name).length; pts = Math.round(pts * k * Math.max(.12, .68 ** seen));   // judges tire of repeats this.points += pts; this.tricks.push({ name, pts, big, combo: this.combo }); this.onTrick?.(name, pts, big, this.combo); }
+  // judges tire of repeats: every repeat of the same trick is worth less
+  say(name, pts, big) { this.combo = this.comboT > 0 ? Math.min(this.combo + 1, 6) : 1; this.comboT = 3.2; const k = 1 + (this.combo - 1) * .2; const seen = this.tricks.filter(t => t.name === name).length; pts = Math.round(pts * k * Math.max(.12, .68 ** seen)); this.points += pts; this.tricks.push({ name, pts, big, combo: this.combo }); this.onTrick?.(name, pts, big, this.combo); }
   get score() { return Math.min(10, 10 * (1 - Math.exp(-this.points / 2400))); }
   fall(why) { if (this.state !== 'ride') return; this.state = 'fall'; this.why = why; this.fallT = 0; this.onFall?.(why); }
   // steer: -1 down the face .. +1 up; push: -1 stall (hand in the wall) .. +1 tuck for speed
