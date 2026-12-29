@@ -286,3 +286,5 @@ for p in parts:
 bpy.ops.wm.save_as_mainfile(filepath=HERE+'/bike.blend',compress=True)
 bpy.ops.export_scene.gltf(filepath=HERE+'/../models/bike.glb',export_format='GLB',export_yup=True,export_apply=False,export_vertex_color='ACTIVE',export_texcoords=False)
 print('tris',sum(sum(len(f.vertices)-2 for f in o.data.polygons) for o in objs.values()),{n:len(o.data.polygons) for n,o in objs.items()},os.path.getsize(HERE+'/../models/bike.glb')//1024,'KB')
+import base64
+raw=open(HERE+'/../models/bike.glb','rb').read(); open(HERE+'/../models/bike.js','w').write('// made by blender/build_bike.py from bike.glb, so that the model loads anywhere a script does\nexport default "'+base64.b64encode(raw).decode()+'";\n')

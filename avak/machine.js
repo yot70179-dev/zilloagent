@@ -1,6 +1,6 @@
 // The motorcycle and rider you see: loads the Blender model, dresses it per bike, and poses every joint from the simulation.
 import * as THREE from 'three'; import { GLTFLoader } from './lib/jsm/loaders/GLTFLoader.js'; import { CG, SAG, WB } from './sim.js'; import { clamp } from './terrain.js';
-let src; export const loadBike = async () => (src ??= await new GLTFLoader().loadAsync('models/bike.glb'));
+let src; export const loadBike = async () => (src ??= await new GLTFLoader().parseAsync(Uint8Array.from(atob((await import('./models/bike.js')).default), c => c.charCodeAt(0)).buffer, ''));
 const V = (x, y, z) => new THREE.Vector3(x, y, z), VAR = ['shroud_sharp', 'shroud_round', 'frame_steel', 'frame_alu', 'exhaust_4t', 'exhaust_2t', 'plate_mx', 'light_enduro'];
 const AX = V(.705, -.58, 0).sub(V(.44, 0, 0)).setY(-.58).normalize(), PV = V(-.17, .43, 0), HIP = [.42, .465], ARM = [.29, .29], X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
 const RIDERS = [['#ff6a08', '#15171b'], ['#eef0f0', '#1b3157'], ['#c40712', '#191a1d'], ['#0a35c4', '#14161c'], ['#2fae14', '#131514']];
