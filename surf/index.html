@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><title>חבית</title>
+<meta name="claude:search" content="Photorealistic 3D surfing game in Hebrew. The player rides a breaking reef wave, pulls into the barrel, carves cutbacks and lands airs, with touch or keyboard, over heats of three scored waves. Tropical noon, golden hour or pre-storm light. Also known as a surf simulator or tube riding game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#06303b">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Karantina:wght@400;700&family=Assistant:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--foam:#f6f3ea;--sea:#06303b;--coral:#ff5a36}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}[hidden]{display:none!important}
+body{margin:0;background:var(--sea);color:var(--foam);font:500 17px/1.45 Assistant,Heebo,Arial,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:700 17px/1 Assistant,Heebo,Arial,sans-serif;color:inherit;background:none;border:0;min-height:44px;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid var(--foam);outline-offset:3px}
+h1,h2,.num,#trick b{font-family:Karantina,Impact,sans-serif;font-weight:700;line-height:.82;margin:0}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:max(26px,4vh) max(5vw,20px);pointer-events:none}#menu>*{pointer-events:auto}
+#menu h1{font-size:clamp(120px,27vmin,270px);text-shadow:0 2px 40px #04242d66;pointer-events:none}#menu header p{margin:10px 0 0;font-size:clamp(17px,2.4vmin,22px);max-width:22em;text-shadow:0 1px 12px #04242dcc;pointer-events:none}
+.foot{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end;justify-content:space-between}
+.main{background:var(--coral);color:#fff;font-size:22px;padding:19px 34px;border-radius:4px}.main:hover{background:#ff6f4e}
+#spots{display:flex;flex-wrap:wrap;gap:2px 22px}#spots button{padding:0;text-shadow:0 1px 10px #04242dcc;border-bottom:3px solid transparent;font-weight:500}#spots button[aria-pressed=true]{border-color:var(--coral);font-weight:700}
+#best{margin:6px 0 0;font-size:15px;text-shadow:0 1px 10px #04242dcc}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 12px #04242daa}#hud button{pointer-events:auto;width:48px;height:48px}
+.tl{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right))}.tl .num{font-size:clamp(64px,13vmin,104px)}.tl small,.sp small{font-size:15px;display:block}
+.tr{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));display:flex;direction:ltr}
+svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 4px #04242d)}
+.sp{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));right:max(18px,env(safe-area-inset-right))}.sp .num{font-size:52px}
+#tube{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;opacity:0;transition:opacity .25s;font-size:17px}#tube.on{opacity:1}#tube .num{font-size:clamp(56px,11vmin,92px);display:block}
+#trick{position:absolute;top:19%;left:0;right:0;text-align:center;opacity:0}#trick b{display:block;font-size:clamp(52px,11vmin,96px)}#trick span{font-weight:700;font-size:20px}#trick.big b{font-size:clamp(72px,16vmin,140px)}#trick.show{animation:t 1.7s both}
+@keyframes t{0%{opacity:0;transform:scale(1.25)}10%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
+#hint{position:absolute;bottom:13%;left:16px;right:16px;text-align:center;opacity:0;transition:opacity .5s;font-size:18px;line-height:1.5}#hint.on{opacity:1}
+#stick{position:fixed;left:-56px;top:-56px;width:112px;height:112px;border:2px solid #f6f3ea88;border-radius:50%;pointer-events:none}#stick i{position:absolute;left:32px;top:32px;width:44px;height:44px;border-radius:50%;background:#f6f3eacc}
+#card,#paused{position:fixed;inset:0;display:grid;place-items:center;align-content:center;padding:18px;background:#04242d59}.box{width:min(420px,100%);max-height:100%;overflow:auto;background:#06303bf2;padding:26px;border-radius:6px}.box h2{font-size:44px}.box .num{font-size:128px;color:#fff;margin:10px 0 6px}
+#cList{list-style:none;margin:0 0 16px;padding:0}#cList li{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid #f6f3ea26}
+#cWaves{display:flex;gap:8px}#cWaves i{flex:1;font:700 30px/1 Karantina,Impact,sans-serif;text-align:center;padding:10px;background:#f6f3ea14;border-radius:3px}#cWaves .on{background:#f6f3ea;color:var(--sea)}#cTotal{margin:12px 0 18px}
+.row{display:flex;gap:14px;align-items:center}.row .main{flex:1}
+@media(max-height:480px){.box{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;width:min(720px,100%);padding:18px 24px}.box .num{font-size:92px;grid-row:2/4}#cTotal{margin:8px 0}.box #cList{margin:0}#menu header p{display:none}}
+#load{position:fixed;inset:0;display:none;place-items:center;align-content:center;gap:18px;background:var(--sea);text-align:center;padding:24px;font-size:18px}body[data-mode=load] #load{display:grid}#load h1{font-size:120px}#load div{width:200px;height:4px;background:#f6f3ea2e}#bar{display:block;height:100%;background:var(--coral);transform:scaleX(.03);transform-origin:right;transition:transform .3s}
+</style></head><body data-mode="load">
+<canvas id="view" aria-label="משחק גלישה"></canvas>
+<div id="load"><h1>חבית</h1><div><i id="bar"></i></div>הגל בדרך</div>
+<section id="menu" hidden><header><h1>חבית</h1><p>תפוס גל, היכנס מתחת לליפ והישאר בפנים כמה שאפשר.</p></header>
+<div class="foot"><div><div id="spots"></div><p id="best"></p></div><button class="main" id="go">לתפוס גל</button></div></section>
+<section id="hud" hidden><div class="tl"><div class="num" id="scr">0.0</div><small>ניקוד הגל</small></div>
+<div class="tr"><button id="stop" aria-label="השהיה"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button><button id="cam" aria-label="החלפת מצלמה"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button id="snd" aria-label="השתקה" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 8a6 6 0 010 8M18.5 5.5a9.5 9.5 0 010 13"/></svg></button></div>
+<div id="trick" aria-live="polite"></div><div id="hint">שמאלה מטפס על הגל, ימינה יורד.<br>למטה מאט ומכניס לחבית, למעלה מאיץ החוצה.</div>
+<div id="tube"><span class="num" id="tubeT">0.0</span>שניות בתוך החבית</div><div class="sp"><div class="num" id="spd">0</div><small>קמ״ש</small></div></section>
+<div id="stick" hidden><i></i></div>
+<section id="card" hidden><div class="box"><h2 id="cTitle"></h2><div class="num" id="cScore"></div><ul id="cList"></ul><div><div id="cWaves"></div><p id="cTotal"></p><div class="row"><button class="main" id="next"></button><button id="home">לתפריט</button></div></div></div></section>
+<section id="paused" hidden><div class="box"><h2>הפסקה</h2><p>מקלדת: חצים לשליטה, C למצלמה, M להשתקה.</p><div class="row"><button class="main" id="resume">להמשיך</button><button id="quit">לתפריט</button></div></div></section>
+<script type="module" src="js/main.js"></script>
+</body></html>
