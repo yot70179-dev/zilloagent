@@ -1,5 +1,5 @@
-import { K, swell, chop, offShore } from './storm.js';
-import { nearest, clearOf, depthAt, anchorage } from './isles.js';
+import { K, swell, chop } from './storm.js';
+import { nearest, clearOf, depthAt, ground, route } from './isles.js';
 // An 11 m sloop in a gale. Pure logic, runs in Node. World as in storm.js: wind blows to +x, swell rolls to +z.
 // Heading h: the bow points at (cos h, sin h) in (X, Z). phi: heel, positive = starboard rail down.
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), D = Math.PI / 180, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), G = 9.81;
@@ -42,22 +42,22 @@ export class Boat {
   // heading the autopilot wants: straight at the mark, or as close to the wind as she goes
   course() {
     const W = Math.PI + this.veer; if (this.anc > .5) return W; if (this.live && this.pmode === 'hold') return this.hdg; if (this.live && this.pmode === 'wind') return W - this.twa;
-    const b = Math.atan2(this.mark[1] - this.Z, this.mark[0] - this.X), d = wrap(b - W), a = Math.abs(d); if (this.engine === 2 && a < 50 * D) return b;
+    const b = Math.atan2(this.mark[1] - this.Z, this.mark[0] - this.X), d = wrap(b - W), a = Math.abs(d); if (this.motor) { if (a < (this.up ? 62 : 52) * D) { if (!this.up && this.fuel > 0) { this.up = true; this.engine = 2; this.onMotor?.(true); } if (this.up) return b; } else if (this.up) { this.up = false; this.engine = 0; this.onMotor?.(false); } } if (this.engine === 2 && a < 50 * D) return b;
     if (a < (this.direct ? 44 : 50) * D) { if (this.direct || !this.tk) this.tk = Math.sign(d) || 1; this.direct = false; return W + this.tk * 50 * D; }
     this.direct = true; if (a > 158 * D) { this.rs ||= Math.sign(d) || 1; return W + this.rs * 154 * D; } this.rs = 0; return b;
   }
-  goal() { const h = this.course(); return this.world && this.live && this.pmode === 'mark' ? clearOf(this.X, this.Z, h, Math.PI + this.veer, this.mark) : h; }
+  goal() { const h = this.course(); return this.world && this.live && this.pmode === 'mark' ? clearOf(this.X, this.Z, h, this.u) : h; }
   // drop the hook here; sails come down with it
-  drop() { this.moor = [this.X - Math.cos(this.veer) * 13, this.Z - Math.sin(this.veer) * 13]; this.pilot = false; this.engine = 0; this.anchor = false; }
+  drop() { this.moor = [this.X - Math.cos(this.veer) * 13, this.Z - Math.sin(this.veer) * 13]; this.pilot = this.up = this.motor = false; this.engine = 0; this.anchor = false; }
   weigh() { this.moor = null; this.u = Math.max(this.u, .6); this.rs = 0; this.direct = true; this.tk = 0; }
-  head(p, name) { this.marks = [p]; this.at = 0; this.goalName = name; this.arrived = false; if (this.moor) this.weigh(); this.setPilot('mark'); }
+  head(p, name) { this.marks = route(this.X, this.Z, p); this.at = 0; this.goalName = name; this.arrived = false; if (this.moor) this.weigh(); this.setPilot('mark'); }
   steer() { const e = wrap(this.goal() - this.h); const q = this.tq, k = .088 * Math.max(Math.abs(this.flow || 0), 1.2); return cl(e * 1.5 - this.w * 1.7 - cl((q.sail + q.jet) / k, -.6, .6), -1, 1) * (this.u < -.3 ? -1 : 1); }
   // the steering cables: gybes, slams and forcing the wheel wear them; at nothing they part and the rudder hardly answers
   wear(k) { if (!this.live || this.gear <= 0) return; this.gear -= k; if (this.gear <= 0) { this.gear = 0; this.onSnap?.(); } }
   weather() { const f = this.front; if (!f || !this.live) return; const t = this.t; let i = 0; while (i < f.length && t >= f[i][0]) i++; const a = f[Math.max(0, i - 1)], b = f[Math.min(i, f.length - 1)], q = a === b ? 0 : (t - a[0]) / (b[0] - a[0]); this.kn = a[1] + (b[1] - a[1]) * q; this.wave0 = a[2] + (b[2] - a[2]) * q; this.veer = .45 * cl((t - f[0][0]) / 160); if (i !== this.stage) { this.stage = i; this.onFront?.(i); } }
   // sx: wheel, starboard +; sy: sheets, + eases, - hauls in (only when auto trim is off)
   step(dt, sx = 0, sy = 0) {
-    if (this.done) return; this.t += dt; const t = this.t, tired = this.energy < 22 ? .45 : 1; if (this.bat <= 0) { this.pilot = this.pump = this.lights = false; } this.weather(); if (this.world) K.isle = nearest(this.X, this.Z); this.stow += cl((this.moor ? 1 : 0) - this.stow, -.22 * dt, .35 * dt);
+    if (this.done) return; this.t += dt; const t = this.t, tired = this.energy < 22 ? .45 : 1; if (this.bat <= 0) { this.pilot = this.pump = this.lights = false; } this.weather(); if (this.world) K.isle = nearest(this.X, this.Z); this.stow += cl((this.moor || this.up ? 1 : 0) - this.stow, -.22 * dt, .35 * dt);
     const pil = this.pilot || !this.live, cmd = pil ? this.steer() : this.below ? 0 : sx; this.rud += (cmd - this.rud) * (1 - Math.exp(-dt * (pil ? 4 : 5.5 * tired))); this.wheel += (this.rud * 2.6 - this.wheel) * (1 - Math.exp(-dt * 9));
     // --- wind, true then apparent
     this.gust = .55 * Math.sin(t * .31 + 1) + .3 * Math.sin(t * .83) + .15 * Math.sin(t * 2.1 + 2); const dir = this.veer + .10 * Math.sin(t * .11) + .05 * Math.sin(t * .47), tw = this.kn * .5144 * (1 + .17 * this.gust); this.tw = tw;
@@ -72,7 +72,7 @@ export class Boat {
     load = Math.max(fm / 6800, fj / 6000); this.load = load; if (fm > 6800) this.main -= (fm / 6800 - 1) * dt * .10; if (fj > 6000) this.genoa -= (fj / 6000 - 1) * dt * .10; this.main -= this.flap * dt * .004;
     this.main = Math.max(0, this.main); this.genoa = Math.max(0, this.genoa); if (this.main <= 0 && this.reef < 4) { this.reef = 4; this.main = 0; this.onTear?.('main'); } if (this.genoa <= 0 && this.jib < 4) { this.jib = 4; this.genoa = 0; this.onTear?.('jib'); }
     // --- sea
-    const P = this.hullPts(), sf = (P.b - P.s) / 8.2, sr = (P.r - P.l) / 2.8, m = 6800 * (1 + this.bilge / 160); const pr = this.engine; drive += pr === 2 ? 3800 : pr === 1 ? 1700 : pr === -1 ? -2300 : 0; this.keelT += cl((this.keel ? 1 : 0) - this.keelT, -.25 * dt, .25 * dt); this.anc += cl((this.anchor ? 1 : 0) - this.anc, -.3 * dt, .4 * dt); const kt = this.keelT, an = Math.max(this.anc, this.moor ? 1 : 0);
+    const P = this.hullPts(), sf = (P.b - P.s) / 8.2, sr = (P.r - P.l) / 2.8, m = 6800 * (1 + this.bilge / 160); const pr = this.engine; drive += pr === 2 ? 3800 + (this.up ? 34 * this.aws * this.aws * .25 : 0) : pr === 1 ? 1700 : pr === -1 ? -2300 : 0; this.keelT += cl((this.keel ? 1 : 0) - this.keelT, -.25 * dt, .25 * dt); this.anc += cl((this.anchor ? 1 : 0) - this.anc, -.3 * dt, .4 * dt); const kt = this.keelT, an = Math.max(this.anc, this.moor ? 1 : 0);
     // --- surge, sway, yaw
     const u = this.u, fast = Math.max(0, Math.abs(u) - 3.9); drive -= an * (2600 * u + 2400 * u * Math.abs(u)); drive -= (104 + 26 * kt) * u * Math.abs(u) + 2600 * fast * fast * Math.sign(u) + m * G * cl(sf, -.32, .32) * .42; this.u += drive / m * dt; this.v += (lee * side - this.v * ((1300 + 3900 * kt + 5000 * an) * (Math.abs(this.u) + .6) + 2500 * Math.abs(this.v)) - m * G * cl(sr, -.4, .4) * .05) / m * dt;
     const flow = this.flow = pr > 0 ? Math.max(this.u, pr === 2 ? 2.6 : 1.7) : this.u, over = Math.max(0, Math.abs(this.phi) - 24 * D); const T = this.tq, sA = Math.sin(ab);
@@ -89,14 +89,14 @@ export class Boat {
     // --- systems
     if (this.moor) { const q = 1 - Math.exp(-dt * .25); this.X += (this.moor[0] + Math.cos(this.veer) * 13 - this.X) * q - this.cur[0] * dt; this.Z += (this.moor[1] + Math.sin(this.veer) * 13 - this.Z) * q - this.cur[1] * dt; }
     // the bottom: with the keel down she needs 2.2 m, with it up 1.1
-    if (this.world) { this.depth = depthAt(this.X, this.Z); const dft = 1.1 + 1.1 * kt; if (this.depth < dft) { const i = K.isle, a = Math.atan2(this.Z - i.z, this.X - i.x); this.X += Math.cos(a) * 1.6 * dt; this.Z += Math.sin(a) * 1.6 * dt; this.u *= Math.exp(-dt * 3); this.v *= Math.exp(-dt * 3); if (!this.aground) { this.wear(.12); this.onGround?.(); } this.aground = 3; } else this.aground = Math.max(0, this.aground - dt); }
+    if (this.world) { this.depth = depthAt(this.X, this.Z); const dft = 1.1 + 1.1 * kt; if (this.depth < dft) { const gx = ground(this.X + 5, this.Z) - ground(this.X - 5, this.Z), gz = ground(this.X, this.Z + 5) - ground(this.X, this.Z - 5), a = Math.atan2(-gz, -gx); this.X += Math.cos(a) * 1.6 * dt; this.Z += Math.sin(a) * 1.6 * dt; this.u *= Math.exp(-dt * 3); this.v *= Math.exp(-dt * 3); if (!this.aground) { this.wear(.12); this.onGround?.(); if (this.motor && this.marks.length) { this.marks = route(this.X, this.Z, this.marks[this.marks.length - 1]); this.at = 0; } } this.aground = 3; } else this.aground = Math.max(0, this.aground - dt); }
     const hd = Math.abs(this.phi) / D, dr = (n, r) => this[n] = cl(this[n] + r * dt, 0, 100); this.bilge = cl(this.bilge + ((hd > 34 ? (hd - 34) * .045 : 0) * (this.hatch ? 1 : .35) + .035) * dt, 0, 100); if (this.pump && this.bilge > .5) { dr('bilge', -.95); dr('bat', -.16); }
-    dr('bat', .012 * (this.aws - 8) * .6 - .05 - (this.pilot ? .13 : 0) - (this.lights ? .03 : 0) + (this.engine ? .35 + .15 * Math.abs(this.engine) : 0)); if (this.engine) { dr('fuel', this.engine === 2 ? -.26 : -.10); if (this.fuel <= 0) { this.engine = 0; this.onEmpty?.(); } }
+    dr('bat', .012 * (this.aws - 8) * .6 - .05 - (this.pilot ? .13 : 0) - (this.lights ? .03 : 0) + (this.engine ? .35 + .15 * Math.abs(this.engine) : 0)); if (this.engine) { dr('fuel', (this.engine === 2 ? -.26 : -.10) * (this.world ? .15 : 1)); if (this.fuel <= 0) { this.engine = 0; this.onEmpty?.(); } }
     if (this.live) { if (this.sleep) { dr('energy', 2.1); this.slept += dt; if (this.energy >= 100) this.onRested?.(); } else dr('energy', this.pilot || this.below ? .05 : -.20 - .1 * cl(hd / 40)); if (!this.pilot && !this.below) this.hands += dt; }
     if (Math.abs(this.rud) > .92 && this.u > 3) this.wear(.004 * dt); if (this.fix) { if (!this.below || this.sleep) this.fix = false; else { this.gear = Math.min(1, Math.max(0, this.gear) + dt / 9); dr('energy', -.8); if (this.gear >= 1) { this.fix = false; this.onFixed?.(); } } }
     if (hd > 68 && !this.kd) { this.kd = 1; this.bilge = cl(this.bilge + 14, 0, 100); this.main -= .12; this.onKnock?.(); } if (hd < 40) this.kd = 0;
     this.best = Math.max(this.best, this.u / .5144); this.maxHeel = Math.max(this.maxHeel, hd); this.wave = Math.max(this.wave, swell(this.X, this.Z) + .5 * chop(this.X, this.Z) + .4);
-    if (this.live && this.world) { if (this.range < 15 && !this.arrived && !this.moor) { this.arrived = true; this.onArrive?.(); } } else if (this.live && this.range < 24) { this.at++; if (this.at >= this.marks.length) { this.done = true; this.why = 'home'; this.onDone?.(); } else { this.direct = true; this.tk = 0; this.onMark?.(this.at); } }
+    if (this.live && this.world) { this.motor = this.pilot && this.pmode === 'mark' && !this.arrived && !!this.goalName; if (!this.motor && this.up) { this.up = false; this.engine = 0; } if (this.motor && this.at < this.marks.length - 1 && this.range < 17) { this.at++; } else if (this.range < 13 && this.at === this.marks.length - 1 && !this.arrived && !this.moor) { this.arrived = true; this.onArrive?.(); } } else if (this.live && this.range < 24) { this.at++; if (this.at >= this.marks.length) { this.done = true; this.why = 'home'; this.onDone?.(); } else { this.direct = true; this.tk = 0; this.onMark?.(this.at); } }
     if (this.live && this.bilge >= 99) { this.done = true; this.why = 'sunk'; this.onDone?.(); }
   }
 }

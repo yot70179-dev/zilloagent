@@ -13,7 +13,7 @@ export const MAST = { x: 1.62, base: 1.5, top: 15.4 }, GOOSE = { x: 1.48, y: 2.7
 
 export class Yacht {
   constructor(img) {
-    const g = this.g = new THREE.Group(); this.parts = new Map(); this.sunU = { uSunD: { value: v3(0, 1, 0) }, uSunK: { value: new THREE.Color() } }; this.mats(img); this.hull(); this.deck(); this.cockpit(); this.rig(); this.cabin(); this.flush(g); this.wheelUp(); this.sails(); this.lamps(); this.moving();
+    const g = this.g = new THREE.Group(); this.parts = new Map(); this.sunU = { uSunD: { value: v3(0, 1, 0) }, uSunK: { value: new THREE.Color() } }; this.mats(img); this.hull(); this.deck(); this.cockpit(); this.rig(); this.cabin(); this.cruise(); this.flush(g); this.wheelUp(); this.sails(); this.lamps(); this.moving();
   }
   // ---------- materials
   mats(img) {
@@ -45,6 +45,25 @@ export class Yacht {
   ring(m, x, y, z, R, r, rx, ry, rz, arc = 6.2832) { this.add(m, new THREE.TorusGeometry(R, r, 8, 36, arc), this.at(x, y, z, rx, ry, rz)); }
   // a sheet over a grid: f(i, j) -> point
   sheet(m, A, B, f, skip) { const P = [], I = []; for (const a of A) for (const b of B) P.push(...f(a, b)); const n = B.length; for (let i = 0; i < A.length - 1; i++) for (let j = 0; j < n - 1; j++) { if (skip && skip((A[i] + A[i + 1]) / 2, (B[j] + B[j + 1]) / 2)) continue; const o = i * n + j; I.push(o, o + 1, o + n, o + 1, o + n + 1, o + n); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); this.add(m, g); }
+  // ---------- what a boat collects after a year in the islands
+  cruise() {
+    const top = x => sheer(x) + .62, coil = (m, x, y, z, R = .15, ry = 0) => { for (let i = 0; i < 5; i++) this.ring(m, x + .012 * (i % 3), y - .012 * i, z + .014 * (i % 2), R + .012 * Math.sin(i * 2), .009, .12 * Math.sin(i * 3), ry, 0); this.tube(m, [[x, y + R, z], [x + .02, y + R + .08, z], [x, y + R + .15, z]], .009, 8); };
+    // halyards coiled at the mast, sheets on the coachroof and by the winches
+    coil('ropeR', MAST.x - .14, 2.75, .12); coil('ropeB', MAST.x - .14, 2.62, -.13, .17); coil('rope', MAST.x + .13, 2.55, .04, .14, 1.2); for (const [m, x, z] of [['ropeB', -1.0, .42], ['ropeR', -.95, -.45], ['rope', 3.9, .55]]) for (let i = 0; i < 5; i++) this.ring(m, x, (x < 3 ? roofY(x, z) : deckY(x, z)) + .015 + .012 * i, z, .13 - .012 * i, .009, Math.PI / 2);
+    // lazy jacks hold the stowed sail
+    for (const s of [-1, 1]) { const p = [1.5, 8.2, s * .10]; for (const x of [.6, -.8, -2.3]) this.rod('rope', p, [x, 3.05, s * .19], .0045, 5); }
+    // cowl vents, brass-dark mouths forward
+    for (const s of [-1, 1]) { const y = roofY(.9, .5); this.cyl('teak', .9, y + .05, s * .52, .11, .12, .11, 14); this.tube('steel', [[.9, y + .08, s * .52], [.9, y + .26, s * .52], [.99, y + .36, s * .52]], .055, 12, false, 12); this.cyl('red', 1.04, y + .38, s * .52, .105, .05, .07, 18, 0, 0, -1.15); }
+    // cans lashed to a board, dive tanks, a rail grill, rods
+    { const x = -.2, z = -beam(x) + .20; this.box('teak', x, sheer(x) + .30, z - .02, 1.5, .16, .03); for (const [i, m] of ['yel', 'ropeB', 'red'].entries()) { this.pad(m, x - .46 + i * .46, sheer(x) + .27, z + .13, .32, .44, .18, .04); this.tube(m, [[x - .54 + i * .46, sheer(x) + .49, z + .13], [x - .46 + i * .46, sheer(x) + .55, z + .13], [x - .38 + i * .46, sheer(x) + .49, z + .13]], .014, 8); } }
+    for (const i of [0, 1]) { const x = -4.88, z = -.42 - i * .24, y = sheer(x); this.cyl(i ? 'yel' : 'alu', x, y + .36, z, .095, .58, .095, 18); this.add(i ? 'yel' : 'alu', new THREE.SphereGeometry(.095, 16, 8, 0, 6.3, 0, 1.57), this.at(x, y + .65, z)); this.cyl('black', x, y + .77, z, .03, .07); this.ring('black', x, y + .38, z, .102, .01, Math.PI / 2); }
+    { const x = -4.95, z = -1.12, y = top(x) + .16; this.cyl('steel', x, y, z, .19, .16, .15, 22); this.add('steel', new THREE.SphereGeometry(.19, 22, 10, 0, 6.3, 0, 1.4), this.at(x, y + .08, z)); this.cyl('teak', x, y + .28, z, .018, .06); }
+    for (const s of [0, 1]) this.rod('black', [-5.02, sheer(-5) + .3, .62 + s * .12], [-5.9 - s * .2, sheer(-5) + 3.1, .75 + s * .25], .014, 6, .003);
+    // jib sheets run aft along the side decks
+    for (const s of [-1, 1]) this.tube(s > 0 ? 'ropeB' : 'ropeR', [3.6, 2, .6, -.8, -2.1].map(x => [x, deckY(x, beam(x) - .32) + .03, s * (beam(x) - .32 + (x < -1.5 ? .02 : 0))]), .009, 40);
+    // towels and a wetsuit drying on the lifelines
+    const cloth = (color, x, w, h, stripe) => { const [c, k] = canvas(128, 128); k.fillStyle = color; k.fillRect(0, 0, 128, 128); if (stripe) { k.fillStyle = stripe; for (let i = 10; i < 128; i += 34) k.fillRect(0, i, 128, 13); } const m = new THREE.MeshStandardMaterial({ map: tex(c), roughness: 1, side: THREE.DoubleSide }), z = -(beam(x) - .07), y = top(x); this.sheet(m, range(-w / 2, w / 2, 14), range(-1, 1, 14), (a, q) => [x + a, y - Math.abs(q) * h * (q > 0 ? 1 : .75) + .02 * (1 - q * q), z + q * .035 + .022 * Math.sin(a * 17 + q) * Math.abs(q)]); }; cloth('#f3efe2', -1.35, .62, .52, '#2f8ea3'); cloth('#ff7a4d', -2.15, .5, .46); cloth('#1a1d20', 1.9, .34, .55);
+  }
   // ---------- hull
   hull() {
     const [c, x] = canvas(2048, 512), H = y => 512 - (y + .7) / 2.3 * 512, L = v => (v - STERN) / (BOW - STERN) * 2048; x.fillStyle = '#f1efe8'; x.fillRect(0, 0, 2048, 512); const gr = x.createLinearGradient(0, H(1.4), 0, H(.2)); gr.addColorStop(0, '#0d3142'); gr.addColorStop(1, '#0a2532'); x.fillStyle = gr; x.beginPath(); x.moveTo(0, H(1.6)); x.lineTo(2048, H(1.6)); x.lineTo(2048, H(.36)); x.lineTo(0, H(.20)); x.fill(); x.strokeStyle = CORAL; x.lineWidth = 15; x.beginPath(); x.moveTo(0, H(.90)); x.lineTo(2048, H(1.20)); x.stroke(); x.strokeStyle = FOAM; x.lineWidth = 5; x.beginPath(); x.moveTo(0, H(.82)); x.lineTo(2048, H(1.12)); x.stroke();

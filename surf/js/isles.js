@@ -1,35 +1,41 @@
-import { K, RF, shape, offShore, deep } from './storm.js';
-// The open world: six places on one sea. Pure data and heights, runs in Node; the models are in islescene.js.
-// kind: palms (sandy bay under a green hill), reef (no land, coral heads awash), cliff (sandstone, no beach), cone (black volcano, no beach), bar (white sandbank), dunes (long low sand)
+import { F, W, H, CELL, X0, Z0, get, load } from './atoll.js';
+// Nine places on the real reef: who breaks where, where the boat lies, how to sail between them. Pure logic, runs in Node.
+// x, z: roughly where the wave peels; wave: size as a share of the sea outside
 export const ISLES = [
-  { k: 'palms', name: 'מפרץ הדקלים', note: 'חוף חול וגל רך', spot: 'beach', kind: 'palms', x: 330, z: -1330, R: 84, s: .6, hgt: 26, land: 1 },
-  { k: 'reef', name: 'שונית התכלת', note: 'בלי חוף. חבית מעל אלמוגים', spot: 'day', kind: 'reef', x: 90, z: -1950, R: 58, s: 2.1, hgt: 1, land: 0 },
-  { k: 'cliff', name: 'צוק המגדלור', note: 'בלי חוף. חבית בשעת הזהב', spot: 'gold', kind: 'cliff', x: 690, z: -1820, R: 74, s: 3.4, hgt: 36, land: 0 },
-  { k: 'cone', name: 'ההר השחור', note: 'בלי חוף. גל כבד ומהיר', spot: 'storm', kind: 'cone', x: -330, z: -2360, R: 125, s: 1.2, hgt: 92, land: 0 },
-  { k: 'bar', name: 'הלשון הלבנה', note: 'שרטון חול באמצע הים, גל זכוכית', spot: 'glass', kind: 'bar', x: -580, z: -1700, R: 46, s: 4.4, hgt: 1.7, land: 1 },
-  { k: 'dunes', name: 'אי הדיונות', note: 'חוף ארוך ורוח לקייט', spot: 'kite', kind: 'dunes', x: -430, z: -1060, R: 88, s: 5.3, hgt: 7, land: 1 }];
-const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, t) => a + (b - a) * t;
-const hs = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
-export function noise(x, y) { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return mix(mix(hs(i, j), hs(i + 1, j), u), mix(hs(i, j + 1), hs(i + 1, j + 1), u), v); }
-const fb = (x, y) => noise(x, y) * .55 + noise(x * 2.1 + 7, y * 2.1) * .28 + noise(x * 4.3, y * 4.3 + 3) * .17;
-// height of the ground, metres over mean sea level
-export function ground(i, X, Z) {
-  const t = -offShore(i, X, Z), n = fb(X * .030, Z * .030), m = fb(X * .10 + 9, Z * .10); if (t < 0) return Math.max(-3, t * .09); const q = cl(t / (i.R * .8));
-  if (i.kind === 'palms') return Math.min(t, 24) * .075 + ss(18, 34, t) * (.9 + 1.4 * m) + ss(26, 74, t) * i.hgt * (.45 + .85 * n);
-  if (i.kind === 'bar') return Math.min(t * .06, i.hgt) + .35 * ss(6, 20, t) * m;
-  if (i.kind === 'dunes') return Math.min(t, 20) * .065 + ss(15, 30, t) * (i.hgt * n * 1.3 + 1.6 * m);
-  if (i.kind === 'reef') return -.55 + ss(.60, .80, noise(X * .11, Z * .11)) * (1.3 + m) * ss(1, 9, t) + .25 * m;
-  if (i.kind === 'cliff') { const st = (v, k) => { const a = v * k, f = Math.floor(a); return (f + ss(.55, 1, a - f)) / k; }; const e = t - 10 * ss(.35, .8, noise(X * .075 + 3, Z * .075)) - 3.5 * noise(X * .21, Z * .21); return ss(-.5, 5, t) * (1.1 + 2.2 * m) + ss(-.5, 6 + 5 * m, e) * i.hgt * .58 * (.72 + .5 * n) * (.86 + .14 * st(cl(t / 8), 4)) + ss(6, 50, t) * i.hgt * .34 * (.5 + n); }
-  const a = Math.atan2(Z - i.z, X - i.x), rg = Math.abs(Math.sin(a * 5.5 + 3 * n)); return ss(-.5, 6, t - 5 * noise(X * .09, Z * .09)) * (3 + 10 * m) + ss(-.5, 4, t) * 1.5 * m + i.hgt * q ** 1.35 * (.74 + .44 * rg * (1 - q)) + 5 * m * ss(8, 40, t) - 9 * ss(.97, 1.15, t / (i.R * .8));
+  { k: 'cokes', name: 'קוקס', isle: 'תולוסדו', note: 'ימני חזק וחלול בקצה התעלה', spot: 'storm', wave: 1.15, x: -742, z: -1428 },
+  { k: 'chickens', name: 'צ׳יקנס', isle: 'וילינגילי הקטן', note: 'שמאלי ארוך, מול קוקס', spot: 'day', left: 1, wave: 1, x: -806, z: -1470 },
+  { k: 'lohis', name: 'לוהיס', isle: 'לוהיפושי', note: 'שמאלי מהיר על שונית רדודה', spot: 'gold', left: 1, wave: .95, x: -98, z: -1372 },
+  { k: 'pasta', name: 'פסטה פוינט', isle: 'קנו הורה', note: 'שמאלי מסודר, גל אחרי גל', spot: 'glass', left: 1, wave: .9, x: 456, z: -1482 },
+  { k: 'sultans', name: 'סולטנס', isle: 'תמבורודו', note: 'ימני ארוך עם סוף חלול', spot: 'day', wave: 1.05, x: 538, z: -1420 },
+  { k: 'honkys', name: 'הונקיס', isle: 'תמבורודו', note: 'הצד השני של אותו אי, שמאלי מתעקל', spot: 'gold', left: 1, wave: .9, x: 578, z: -1404 },
+  { k: 'jails', name: 'ג׳יילברייקס', isle: 'הימאפושי', note: 'ימני נקי בשלושה קטעים', spot: 'glass', wave: .85, x: 660, z: -1418 },
+  { k: 'ninjas', name: 'נינג׳אס', isle: 'קניפינולו', note: 'גל רך ליד חוף חול', spot: 'beach', wave: .65, x: 1182, z: -1478 },
+  { k: 'lagoon', name: 'לגונת הקייט', isle: 'השרטון הלבן', note: 'מים שטוחים, חול לבן ורוח', spot: 'kite', wave: 1, x: -1052, z: -1438 }];
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+export const ground = (X, Z) => get(X, Z, 0), depthAt = (X, Z) => Math.max(0, -get(X, Z, 0)), plants = (X, Z) => get(X, Z, 3);
+// coarse chart for the skipper: cells of 12.5 m with the least depth in each, and the way round shallow ones
+const Q = 5, GW = Math.floor(W / Q), GH = Math.floor(H / Q); let G;
+const cell = (X, Z) => [Math.min(GW - 1, Math.max(0, Math.floor((X - X0) / CELL / Q))), Math.min(GH - 1, Math.max(0, Math.floor((Z - Z0) / CELL / Q)))], mid = c => [X0 + (c % GW + .5) * Q * CELL, Z0 + (Math.floor(c / GW) + .5) * Q * CELL];
+export async function setup() {
+  await load(); if (G) return; const D = new Float32Array(GW * GH).fill(1e3); for (let j = 0; j < GH * Q; j++) for (let i = 0; i < GW * Q; i++) { const c = Math.floor(j / Q) * GW + Math.floor(i / Q); D[c] = Math.min(D[c], -F[(j * W + i) * 4]); }
+  G = new Float32Array(GW * GH); for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { let m = 1e3, n = 1e3; for (let b = -2; b < 3; b++) for (let a = -2; a < 3; a++) { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= GW || y >= GH) continue; const d = D[y * GW + x]; if (Math.abs(a) < 2 && Math.abs(b) < 2) m = Math.min(m, d); n = Math.min(n, d); } G[j * GW + i] = m < 3.4 ? 0 : n < 3.4 ? 3.2 : D[j * GW + i] < 6 ? 1.6 : 1; }
+  // reach the main ocean from here? (closed lagoons are out)
+  const sea = new Uint8Array(GW * GH), st = [Math.floor(GW / 2)]; sea[st[0]] = 1; while (st.length) { const c = st.pop(), x = c % GW; for (const n of [x ? c - 1 : -1, x < GW - 1 ? c + 1 : -1, c - GW, c + GW]) if (n >= 0 && n < sea.length && !sea[n] && G[n]) { sea[n] = 1; st.push(n); } } for (let c = 0; c < G.length; c++) if (!sea[c]) G[c] = 0;
+  for (const i of ISLES) {
+    // the line-up: strongest white water starting near the mark. The boat: nearest deep spot where the swell is small and nothing breaks
+    let b = -1; for (let z = i.z - 30; z <= i.z + 30; z += 2.5) for (let x = i.x - 30; x <= i.x + 30; x += 2.5) { const d = -get(x, z, 0), s = get(x, z, 1) * (d > 1.6 && d < 5 ? 1 : .2) - Math.hypot(x - i.x, z - i.z) * .012; if (s > b) { b = s; i.line = [x, z - 4]; } }
+    if (i.spot === 'kite') i.line = [i.x, i.z + 22]; b = 1e9; for (let c = 0; c < G.length; c++) { if (!G[c]) continue; const p = mid(c), d = Math.hypot(p[0] - i.line[0], p[1] - i.line[1]); if (d > 260) continue; const s = d + (get(p[0], p[1], 1) > .95 ? 25 : 0) + (get(p[0], p[1], 2) > .1 ? 90 : 0) + (d < 38 ? 60 : 0) + (p[1] < i.line[1] - 10 ? 45 : 0); if (s < b) { b = s; i.boat = p; } }
+  }
 }
-export const nearest = (X, Z) => { let b = null, d = 1e9; for (const i of ISLES) { const e = Math.hypot(X - i.x, Z - i.z) - i.R; if (e < d) { d = e; b = i; } } return b; };
-export const around = (i, a, s) => { const r = i.R * shape(a, i.s) + s; return [i.x + Math.cos(a) * r, i.z + Math.sin(a) * r]; };
-// where the boat anchors (out of the swell and the wind) and where surfers wait for waves
-export const anchorage = i => around(i, -.18, RF + 21), lineup = i => around(i, -.18 - Math.min(.95, 60 / i.R), RF + 10);
-export const depthAt = (X, Z) => K.isle ? deep(offShore(K.isle, X, Z)) : 40;
-// a heading that keeps clear of every island on the way
-export function clearOf(X, Z, h, W, near = 0) {
-  for (const i of ISLES) { const dx = i.x - X, dz = i.z - Z, d = Math.hypot(dx, dz), safe = i.R * 1.2 + RF + 24; if (d > safe + 170 || near && Math.hypot(near[0] - i.x, near[1] - i.z) < safe + 20 && offShore(i, X, Z) < RF + 75 && Math.cos(Math.atan2(near[1] - Z, near[0] - X) - h) > .2 && offShore(i, (X + near[0]) / 2, (Z + near[1]) / 2) > RF + 9) continue;
-    const b = Math.atan2(dz, dx), e = Math.atan2(Math.sin(h - b), Math.cos(h - b)), g = d <= safe ? 1.62 + .5 * cl((safe - d) / 25) : Math.asin(cl(safe / d)); if (Math.abs(e) >= g) continue; let s = Math.sign(e) || 1; const bad = k => Math.abs(Math.atan2(Math.sin(b + k * g - W), Math.cos(b + k * g - W))) < .72; if (bad(s) && !bad(-s)) s = -s; h = b + s * g; }
-  return h;
+export const nearest = (X, Z) => { let b = null, d = 1e9; for (const i of ISLES) { const e = Math.min(Math.hypot(X - i.boat[0], Z - i.boat[1]), Math.hypot(X - i.line[0], Z - i.line[1])); if (e < d) { d = e; b = i; } } return b; };
+export const anchorage = i => i.boat, lineup = i => i.line;
+const clear = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6); for (let k = 0; k <= n; k++) { const [x, z] = cell(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n), g = G[z * GW + x]; if (!g || g > 3) return false; } return true; };
+// way points from here to there through deep water
+export function route(X, Z, p) {
+  const id = (x, z) => { const [i, j] = cell(x, z); let b = j * GW + i, d = 1e9; if (G[b]) return b; for (let c = 0; c < G.length; c++) if (G[c]) { const m = mid(c), e = Math.hypot(m[0] - x, m[1] - z); if (e < d) { d = e; b = c; } } return b; }, a = id(X, Z), z = id(p[0], p[1]), g = new Float32Array(G.length).fill(1e9), from = new Int32Array(G.length).fill(-1), open = [[0, a]], zx = z % GW, zy = Math.floor(z / GW); g[a] = 0;
+  const push = e => { let i = open.push(e) - 1; while (i) { const u = (i - 1) >> 1; if (open[u][0] <= open[i][0]) break; [open[u], open[i]] = [open[i], open[u]]; i = u; } }, pop = () => { const t = open[0], l = open.pop(); if (open.length) { open[0] = l; let i = 0; for (;;) { let m = 2 * i + 1; if (m >= open.length) break; if (m + 1 < open.length && open[m + 1][0] < open[m][0]) m++; if (open[i][0] <= open[m][0]) break; [open[m], open[i]] = [open[i], open[m]]; i = m; } } return t; };
+  while (open.length) { const c = pop()[1]; if (c === z) break; const x = c % GW, y = Math.floor(c / GW); for (let b = -1; b < 2; b++) for (let e = -1; e < 2; e++) { const i = x + e, j = y + b; if (!e && !b || i < 0 || j < 0 || i >= GW || j >= GH) continue; const n = j * GW + i; if (!G[n]) continue; const s = g[c] + Math.hypot(e, b) * G[n]; if (s < g[n] - 1e-4) { g[n] = s; from[n] = c; push([s + Math.hypot(i - zx, j - zy), n]); } } }
+  const P = []; for (let c = z; c >= 0 && c !== a; c = from[c]) P.push(mid(c)); P.reverse(); if (!P.length) return [p]; const R = []; let o = [X, Z], k = 0; while (k < P.length) { let m = k; for (let q = Math.min(P.length - 1, k + 60); q > k; q--) if (clear(o, P[q])) { m = q; break; } R.push(o = P[m]); k = m + 1; } R[R.length - 1] = p; return R;
 }
+// a heading near h that keeps off the shallows just ahead
+export function clearOf(X, Z, h, u) { const L = 16 + 7 * u, bad = a => { let s = 0; for (const q of [.4, .7, 1]) { const d = depthAt(X + Math.cos(a) * L * q, Z + Math.sin(a) * L * q); if (d < 3) s += (3 - d) * (1.6 - q); } return s; }; let b = h, m = bad(h); if (!m) return h; for (let k = 1; k < 13; k++) for (const s of [1, -1]) { const a = h + s * k * .22, v = bad(a) + k * .02; if (v < m - .05) { m = v; b = a; } } return b; }

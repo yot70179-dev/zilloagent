@@ -119,7 +119,7 @@ void main(){
   if(uKite>.5){ // whitecaps where the wind sea is steepest, spindrift streaks drawn out down the wind behind them
     vec2 wq=vec2(vS.x-uT*2.2,vS.y); float patchy=texture2D(tFoam,wq/71.).b*.6+texture2D(tFoam,wq.yx/29.+.3).b*.4, cap=s3(.20,.46,kc.x/uKW+(patchy-.5)*.75), gate=s3(.44,.72,texture2D(tFoam,vec2(wq.x/97.,wq.y/43.)+.2).b*.6+texture2D(tFoam,wq/17.).b*.4), wy=wq.y+3.2*(texture2D(tFoam,wq/53.).b-.5)+1.2*(texture2D(tFoam,wq/11.).b-.5), str=texture2D(tFoam,vec2(wq.x/31.,wy/5.3)).b, str2=texture2D(tFoam,vec2(wq.x/9.,wy/1.7)).b;
     cov=max(cov*.6,cap*(.42+.55*low2)*s3(.32,.62,patchy)); cov=max(cov,s3(.46,.86,str*.55+str2*.45)*(.26+.34*uKW)*(.25+1.1*gate)); cov=max(cov,s3(.62,1.,vD.z)*(1.-vD.x)*.50*low2*2.); cov*=s3(.22,.52,uKW); cov=max(cov,vD.x*(.6+.5*low2)); if(hullD<1.6) cov=max(cov,(1.-s3(.05,1.5,hullD+(low2-.5)*.9))*uHullOn*.62); }
-  if(uKite>.5&&uIsle.z>1.){ float sh=offsh(vS)+1.7*sin(vS.x*.13+vS.y*.17+uT*.6)+.9*sin(vS.x*.37-vS.y*.29-uT*.9); cov=max(cov,(1.-s3(.5,8.,sh))*(.24+.5*low2)); }
+  if(uAtoll>.5){ vec4 at=atoll(vS); float sh=-at.x+.10*sin(vS.x*.13+vS.y*.17+uT*.6)+.06*sin(vS.x*.37-vS.y*.29-uT*.9); cov=max(cov,(1.-s3(.02,.34,sh))*(.24+.5*low2)*s3(-.25,.0,-at.x)); }
   if(uShore>1.){ float w=vW.z-uShore; float sw=2.6*sin(vS.x*.12+uT*.55)+1.5*sin(vS.x*.31-uT*.8); cov=max(cov,s3(-8.,-1.,w+sw)*(.25+.5*low2)); }
   vec2 fsq=st*mix(1.,iL,.6)/vec2(1.,mix(1.,2.1,face)); if(U>4.6&&U<7.4) fsq=st*iL/vec2(.55,mix(1.,3.2,s3(.55,.8,B)));
   vec3 f1=texture2D(tFoam,fsq/6.3).rgb,f2=texture2D(tFoam,fsq.yx/2.35+vec2(uT*.01,.1)).rgb; float bw=max(s3(1.02,1.22,B)*s3(2.,4.,U)*(1.-s3(12.6,13.4,U)),s3(.1,.4,vD.y)); if(bw>.01){ vec2 wz=vec2(vS.x,vW.z+uFlow*.35-vW.y*.8)*mix(1.,iL,.6); f1=mix(f1,texture2D(tFoam,wz/4.7).rgb,bw); f2=mix(f2,texture2D(tFoam,wz.yx/1.9+vec2(0.,uT*.05)).rgb,bw); } float fv=clamp(f1.r*.68+f2.r*.36,0.,1.);
@@ -142,7 +142,7 @@ void main(){
   body+=uScat*uSunCol*vec3(.4,.85,1.)*.042*lit*exp(-T*.06)*(1.+thr*2.2);
   vec3 dark=uDeep*uAmb*(.35+.9*ao)+uScat*uSunCol*thru*lit*.12;
   // --- the sea floor through the surface
-  vec3 rf=refract(-V,n,.752); float dp=depthOf(vS)+max(vW.y,-.5); if(uKite>.5&&uIsle.z>1.){ float sh=offsh(vS); dp=min(dp,(sh<38.?clamp(.10+sh*.07,.03,1.5+.9*(low2-.5)):1.5+11.*s3(38.,64.,sh))+max(vW.y,-.4)*.5); } if(uShore>1.) dp=min(dp,max(.0,(uShore-vW.z)*.055+.02)+.25*step(vW.z,uShore));
+  vec3 rf=refract(-V,n,.752); float dp=depthOf(vS)+max(vW.y,-.5); if(uAtoll>.5){ float sh=-atoll(vS).x; dp=min(max(sh,.03)+.5*(low2-.5)*s3(.4,2.,sh),14.)+max(vW.y,-.4)*.5; } if(uShore>1.) dp=min(dp,max(.0,(uShore-vW.z)*.055+.02)+.25*step(vW.z,uShore));
   float Lp=dp/max(-rf.y,.18); if(rf.y<-.02&&(U>9.4||U<4.2)&&Lp<14.){ vec2 q=vec2(vS.x+rf.x*Lp,vW.z+uFlow+rf.z*Lp+(U<11.?vW.y*.0:0.)); vec3 tr=exp(-${EXT}*Lp); vec3 bed=bedColor(q,dp,clamp(log2(1.+dist*.05/max(V.y,.12)),0.,6.),uSunCol*max(uSun.y,.25)*mix(clear,1.,.35),uAmb,uT); float k=exp(-Lp*.22); body=body*(1.-k*.85)+bed*tr; }
   // --- reflections. On the flats the wave itself stands in the mirror, with a hard torn edge against the sky
   vec3 R=reflect(-V,n); float NV=clamp(dot(n,V),0.,1.); float F=.02+.98*pow(1.-NV,mix(uFex,5.,face*(1.-s3(11.4,12.6,U)))); float crest=s3(.34,.52,crst); { float far=s3(14.,90.,dist)*s3(12.3,13.,U)+s3(14.,90.,dist)*(1.-s3(.5,3.,U)); far=min(far,1.);
@@ -198,7 +198,7 @@ export class Water {
     const dt = a => { const t = new THREE.DataTexture(a, NU, NB, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }, v = value => ({ value });
     this.u = { tGeo: v(dt(geo)), tLight: v(dt(new Float32Array(NU * NB * 4))), tWater: v(tex.water), tFoam: v(tex.foam), tBed: v(tex.bed), tCaus: v(tex.caustic), tRefl: v(null), tEnv: v(sky.rt.texture), uKite: v(0), uKH: v(1.8), uKW: v(1), uKT: v(0),
       uH: v(3), uL: v(1), uTube: v(9), uX: v(0), uFlow: v(0), uT: v(0), uFade: v(1), uChop: v(.1), uSets: v(1), uShore: v(0), uOut: v(0), uBrk: v(0), uRise: v(1), uDep: v(3), uReef: v(1), uRip: v(1), uFex: v(5), uSink: v(0), uRes: v(new THREE.Vector2(1, 1)), uSun: sky.u.uSun, uSunCol: sky.u.uSunCol, uHor: sky.u.uHor,
-      uAmb: v(new THREE.Color()), uDeep: v(new THREE.Color()), uScat: v(new THREE.Color()), uFog: v(new THREE.Color()), uBoard: v(new THREE.Vector4(0, 0, 0, 0)), uBoardDir: v(new THREE.Vector3(1, 0, 0)), uReach: v(4.5), uHull: v(new THREE.Matrix4()), uHullOn: v(0), uIsle: v(new THREE.Vector4()) };
+      uAmb: v(new THREE.Color()), uDeep: v(new THREE.Color()), uScat: v(new THREE.Color()), uFog: v(new THREE.Color()), uBoard: v(new THREE.Vector4(0, 0, 0, 0)), uBoardDir: v(new THREE.Vector3(1, 0, 0)), uReach: v(4.5), uHull: v(new THREE.Matrix4()), uHullOn: v(0), uAtoll: v(0), tAtoll: v(null) };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: vs, fragmentShader: fs, side: THREE.DoubleSide })); this.mesh.frustumCulled = false;
   }
   // call after setWave: refreshes the profile, the light table and the colours
