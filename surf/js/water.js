@@ -67,14 +67,17 @@ void main(){
   float U=vK.x,B=vK.y,p=vK.z; vec3 V=cameraPosition-vW; float dist=length(V); V/=dist; float iL=1./max(uL,.45);
   vec3 N=normalize(vN); vec3 Ts=normalize(vTs-N*dot(vTs,N)+vec3(0.,0.,1e-5)), Tx=cross(Ts,N); if(Tx.x<0.) Tx=-Tx;
   float face=s3(.25,.8,1.-N.y); vec2 st=vS; if(U<7.4) st.y=U>4.5?vC-uFlow*.55:vC+uFlow;   // the thrown lip and the back flow on their own
-  float flats=s3(12.2,13.,U);
+  float flats=s3(11.5,12.5,U);
   // --- surface texture: wind ripples on the flats, long glassy threads where water is drawn up the face
   vec4 a=texture2D(tWater,st*iL/vec2(mix(17.,3.6,face),mix(9.,15.,face))+vec2(uT*.006,0.));
   vec4 b=texture2D(tWater,vec2(st.y,-st.x)*iL/vec2(mix(3.3,9.,face),mix(6.8,1.6,face))+vec2(.3,uT*.011));
   float th1=texture2D(tWater,vec2(st.x/1.55,st.y/17.)*iL).b, th2=texture2D(tWater,vec2(st.x/.47+.3,st.y/9.)*iL).b; float thr=(th1*.6+th2*.4-.5)*face*(.35+.65*texture2D(tFoam,st*iL/vec2(9.,31.)).b)*.30*(.3+1.2*texture2D(tFoam,st*iL/vec2(23.,40.)).b);
   vec4 c=texture2D(tWater,st.yx/47.+vec2(uT*.004,.2)); vec4 d=texture2D(tWater,st/vec2(.93,mix(.93,2.4,face))+uT*.02); float gust=texture2D(tFoam,st/113.).b;
   vec2 sl=(a.xy-.502)*.62+vec2(-b.y+.502,b.x-.502)*mix(.5,.30,face)+(c.xy-.502)*.60*(1.-face)+(d.xy-.502)*.30*exp(-dist*.06)*gust;
-  sl.x*=mix(.55,1.,face); sl*=uRip*mix(.55+.9*gust,.50,face)*(1.-.45*s3(18.,160.,dist)-.25*s3(160.,900.,dist)); float hgt=a.z*.5+b.z*.35+c.z*.15;
+  sl.x*=mix(.55,1.,face); sl*=uRip*mix(.55+.9*gust,.50,face)*(1.-.45*s3(18.,160.,dist)-.25*s3(160.,900.,dist)); 
+  // glassy water seen low: long thin bands lying along the crests, bright sky one side and deep blue the other
+  { vec2 lo=vec2(texture2D(tWater,st*iL/vec2(9.5,1.9)+vec2(uT*.010,uT*.016)).g,texture2D(tWater,st*iL/vec2(4.1,.72)+vec2(.4,-uT*.03)).g)-.502; sl.x*=mix(1.,.55,flats); sl.y+=(lo.x*.75+lo.y*.45*exp(-dist*.035))*flats*uRip*(1.-.4*s3(200.,900.,dist)); }
+  float hgt=a.z*.5+b.z*.35+c.z*.15;
   sl.x+=(texture2D(tWater,vec2(st.x/1.55,st.y/17.)*iL).r-.5)*face*.30*uRip; vec3 n=normalize(N-Tx*sl.x*1.25-Ts*sl.y*1.25);
   // --- foam cover is needed by every branch
   float low=texture2D(tFoam,st/67.).b, low2=texture2D(tFoam,st.yx*iL/23.+.37).b;
@@ -92,7 +95,7 @@ void main(){
   cov=max(cov,s3(10.2,11.6,U)*(1.-s3(12.6,13.2,U))*s3(.5,.95,low)*.24*uRip);
   cov=max(cov,face*.10*s3(.5,.95,low2)*(1.-tubeIn));
   cov=max(cov,uReef*s3(.72,.95,shoalX)*s3(9.6,11.,U)*(1.-s3(13.,14.,U))*(.12+.34*low2));      // boils where the ledge comes up
-  cov=max(cov,s3(.40,.62,vD.z)*(.16+.5*low2*s3(.35,.7,low))*uRip);
+  cov=max(cov,s3(.40,.58,vD.z)*(.34+.5*low2)*s3(20.,90.,dist));
   cov=max(cov,vD.y*1.02);
   if(uShore>1.){ float w=vW.z-uShore; float sw=2.6*sin(vS.x*.12+uT*.55)+1.5*sin(vS.x*.31-uT*.8); cov=max(cov,s3(-8.,-1.,w+sw)*(.25+.5*low2)); }
   vec2 fsq=st*mix(1.,iL,.6)/vec2(1.,mix(1.,2.1,face)); if(U>4.6&&U<7.4) fsq=st*iL/vec2(.55,mix(1.,3.2,s3(.55,.8,B)));
@@ -117,15 +120,19 @@ void main(){
   vec3 rf=refract(-V,n,.752); float dp=depthOf(vS)+max(vW.y,-.5); if(uShore>1.) dp=min(dp,max(.0,(uShore-vW.z)*.055+.02)+.25*step(vW.z,uShore));
   float Lp=dp/max(-rf.y,.18); if(rf.y<-.02&&(U>9.4||U<4.2)&&Lp<14.){ vec2 q=vec2(vS.x+rf.x*Lp,vW.z+uFlow+rf.z*Lp+(U<11.?vW.y*.0:0.)); vec3 tr=exp(-${EXT}*Lp); vec3 bed=bedColor(q,dp,clamp(log2(1.+dist*.05/max(V.y,.12)),0.,6.),uSunCol*max(uSun.y,.25)*mix(clear,1.,.35),uAmb,uT); float k=exp(-Lp*.22); body=body*(1.-k*.85)+bed*tr; }
   // --- reflections. On the flats the wave itself stands in the mirror, with a hard torn edge against the sky
-  vec3 R=reflect(-V,n); float NV=clamp(dot(n,V),0.,1.); float F=.02+.98*pow(1.-NV,mix(uFex,5.,face*(1.-s3(11.4,12.6,U)))); F*=mix(1.,.80,s3(20.,500.,dist));
+  vec3 R=reflect(-V,n); float NV=clamp(dot(n,V),0.,1.); float F=.02+.98*pow(1.-NV,mix(uFex,5.,face*(1.-s3(11.4,12.6,U)))); float crest=s3(.34,.52,vD.z); { float far=s3(14.,90.,dist)*s3(12.3,13.,U)+s3(14.,90.,dist)*(1.-s3(.5,3.,U)); far=min(far,1.);
+    float band=texture2D(tFoam,vec2(vS.x/120.,vW.z/9.)).b*.55+texture2D(tWater,vec2(vS.x/38.,vW.z/2.7)).b*.45;      // wind-shivered bands: many small facets tip the mirror down into the blue
+    F*=mix(1.,mix(uFex<3.?.13:.34,1.,s3(uFex<3.?.50:.38,uFex<3.?.98:.74,band+.20*s3(700.,2000.,dist)+.5*crest)),far*.8); }
+
   float an=atan(R.y,R.z+1e-5); float open=s3(vL.z-.05,vL.z+.10,an)*(1.-s3(vL.w-.12,vL.w+.05,an));
   open=max(open*s3(-.05,.03,R.y),s3(.62,.93,R.x)*.85*step(-.02,R.y));
   open=max(open,.80*max(s3(12.3,13.,U),1.-s3(3.,4.4,U)));      // on the flats a ray that dips under the horizon finds more bright ripples
   vec3 wall=mix(dark,uHor*vec3(.05,.07,.09),.45)+uScat*uSunCol*.05*exp(-ext*1.6);
-  if(U>12.4&&R.z<-.02&&vW.z>uH*.4){ float t=(vW.z-uH*.12)/-R.z, hp=p+R.x*t, hy=vW.y+R.y*t, hb=phaseOf(hp); float top=uH*ampOf(hp)*mix(mix(.78,1.,s3(0.,.33,hb)),.60,s3(1.,1.7,hb)); float hit=1.-s3(top*.97,top*1.03+.05,hy); hit*=s3(12.4,13.,U)*step(0.,hy+.5);
-    float up=clamp(hy/max(top,.1),0.,1.); vec3 wc=dark*.9+uScat*uSunCol*(.05+.32*up*up)*s3(.1,.5,hb)*(1.-s3(.8,1.,hb)); vec3 wf=(uSunCol*.24+uAmb*.45); wc=mix(wc,wf*(.75+.4*low2),max(s3(1.05,1.3,hb),s3(.8,.95,hb)*s3(.75,.95,up)*.6)); wall=mix(wall,wc,hit); open=mix(open,1.-hit,s3(12.4,13.,U)); }
+  float aw=min(fwidth(R.y/min(R.z,-.02)),1.); if(U>10.9&&R.z<-.02){ float t=max(vW.z-uH*.12,uH*.05)/-R.z, hp=p+R.x*t, hy=vW.y+R.y*t, hb=phaseOf(hp); float top=uH*ampOf(hp)*mix(mix(.78,1.,s3(0.,.33,hb)),.60,s3(1.,1.7,hb)); float sf=top*.03+.03+min(aw*max(vW.z-uH*.12,0.)*.6,top*.5); float hit=1.-s3(top-sf,top+sf,hy); hit*=s3(10.9,11.6,U)*step(0.,hy+.5);
+    float up=clamp(hy/max(top,.1),0.,1.); vec3 wc=dark*.9+uScat*uSunCol*(.05+.32*up*up)*s3(.1,.5,hb)*(1.-s3(.8,1.,hb)); vec3 wf=(uSunCol*.24+uAmb*.45); wc=mix(wc,wf*(.75+.4*low2),max(s3(1.05,1.3,hb),s3(.8,.95,hb)*s3(.75,.95,up)*.6)); wall=mix(wall,wc,hit); open=mix(open,1.-hit,s3(10.9,11.6,U)); }
   float rough=clamp(log2(1.+dist*.03),0.,2.6);
   vec3 env=textureLod(tEnv,vec3(R.x,abs(R.y)+.004,R.z),rough).rgb;
+  if(uFex<3.) env*=mix(vec3(1.),vec3(.74,.87,1.),s3(14.,90.,dist)*(1.-s3(600.,1800.,dist)));
   vec3 mirror=mix(wall,env,open);
   vec4 rs=texture2D(tRefl,gl_FragCoord.xy/uRes+vec2(sl.x,sl.y*1.6)*vec2(.05,.09)*s3(1.2,.0,.4/dist)); float near=exp(-pow(length(vW-uBoard.xyz)/4.5,4.)); float Fb=F; if(rs.a>.01){ float ra=rs.a*near*uBoard.w; mirror=mix(mirror,rs.rgb/max(rs.a,.01),ra); Fb=mix(F,max(F,.17),ra); }
   vec3 col=mix(body,mirror,Fb);
