@@ -26,7 +26,8 @@
 | `sim.js` | פיזיקת האופנוע ונהיגת היריבים |
 | `world.js`, `machine.js`, `game.js` | קרקע, שמיים וצמחייה; האופנוע והרוכב; מסכים ומצלמות |
 | `engine.js`, `audio.js` | צליל מנוע שנוצר בקוד, 2 ו־4 פעימות |
-| `blender/build_bike.py` | בונה את האופנוע והרוכב ב־Blender (`pip install bpy`) |
+| `blender/build_bike.py` | בונה את האופנוע ב־Blender (`pip install bpy`) |
+| `blender/build_rider.py` | מפסל את הרוכב, הבגדים והקסדה (`pip install numpy scikit-image fast-simplification`). `rig.json` הוא תנוחת הבסיס של המפרקים |
 | `blender/make_textures.py` | יוצר את כרטיסי הצמחייה ואת החול, `pine grass fern bush leaf sand` (`pip install numpy scipy pillow`) |
 | `promo/trailer.cjs`, `promo/sound.mjs` | מצלמים את הטריילר מתוך המשחק ויוצרים את הפסקול |
 
