@@ -189,7 +189,7 @@ export class Surfer {
     for (const n of 'lr') { const z = n === 'l' ? -1 : 1, q = a + (n === 'l' ? Math.PI : 0), sw = Math.max(0, Math.sin(q)), bk = Math.max(0, Math.cos(q)), hip = pel.clone().add(at('thigh_' + n, 'pelvis', Rp));       // swing: heel comes up behind, knee drives through
       const foot = v3(-.37 * Math.cos(q) * f + .03, .088 + (sw * .20 + bk * sw * .30 + bk * .06) * f, z * mix(.10, .065, f)); this.ik(hip, 'thigh_' + n, 'calf_' + n, 'foot_' + n, foot, v3(1, .1, z * .08), v3(0, 0, 1)); const pt = f * (bk * 48 - Math.max(0, -Math.cos(q)) * 14); R[ix['foot_' + n]] = E(90 - z * 6, pt, 0); R[ix['ball_' + n]] = E(90 - z * 6, pt * .45, 0);
       R[ix['clavicle_' + n]] = R3.clone(); const sh = p3.clone().add(at('clavicle_' + n, 'spine_03', R3)).add(at('upperarm_' + n, 'clavicle_' + n, R3));
-      if (n === 'r') this.ik(sh, 'upperarm_r', 'lowerarm_r', 'hand_r', v3(.10, .875, .315), v3(-.35, -.1, 1), v3(0, -.3, -1)); else this.ik(sh, 'upperarm_l', 'lowerarm_l', 'hand_l', sh.clone().add(v3(mix(.05, .16 + .24 * Math.cos(q + Math.PI), f), mix(-.50, -.30 + .10 * Math.max(0, -Math.cos(q)), f), mix(-.08, .02, f))), v3(-1, -.45, -.25), v3(0, -.3, -1)); }
+      if (n === 'r' && !s.free) this.ik(sh, 'upperarm_r', 'lowerarm_r', 'hand_r', v3(.10, .875, .315), v3(-.35, -.1, 1), v3(0, -.3, -1)); else this.ik(sh, 'upperarm_' + n, 'lowerarm_' + n, 'hand_' + n, sh.clone().add(v3(mix(.05, .16 + .24 * Math.cos(q + Math.PI), f), mix(-.50, -.30 + .10 * Math.max(0, -Math.cos(q)), f), -z * mix(-.08, .02, f))), v3(-1, -.45, z * .25), v3(0, -.3, -1)); }
     this.hands(.45);
   }
   // flat on the deck. push: 0 chest down, 1 arms locked, chest up, one knee on the tail (duck dive and first half of the pop-up). pad: 0..1 stroking
