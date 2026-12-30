@@ -81,8 +81,11 @@ function boom(n = 60) { const [x, y, z] = ride.pos; for (let i = 0; i < n; i++) 
 
 /* ---------- rider placement ---------- */
 const mB = new THREE.Matrix4(), qT = new THREE.Quaternion();
+// the small stuff on top of the swell, same sums as the water shader, so whoever floats rides it
+const smooth = (x, y) => .5 * Math.sin(x * .21 + y * .13 + time * .7) + .34 * Math.sin(x * -.33 + y * .41 + time * 1.1) + .22 * Math.sin(x * .77 + y * .52 - time * 1.6) + .14 * Math.sin(x * 1.3 - y * 1.05 + time * 2.1);
+function bob(p, z) { sample(1, phase(p, ride.tube), S); const s = z + (S[2] - S[0]) * ride.H + ride.flow, d = z - out.shore + 7 + 4 * Math.sin(p * .045 + ride.x * .045) + 1.6 * Math.sin((p + ride.x) * .21); return smooth(p + ride.x, s) * water.u.uChop.value + (z < 9 ? 0 : .30 * ss(-7, -.6, d) * (1 - ss(-.6, .5, d))); }
 function placeOut(dt) {
-  const o = out, s = surfer.s, g = surfer.g; g.visible = true; g.position.set(o.p, o.y + .03, o.z); g.rotation.set(0, 0, 0); g.quaternion.setFromEuler(new THREE.Euler(o.roll * .8, Math.PI / 2, 0, 'YXZ')).multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 0, 1), (.05 + -o.pitch * .95) * (1 - o.d * .3) + (o.roll ? o.roll : 0)));
+  const o = out, s = surfer.s, g = surfer.g; g.visible = true; const wet0 = o.state === 'run' ? 0 : (o.state === 'mount' ? ss(.2, .9, o.m) : 1) * (1 - ss(.1, .6, o.d)); let lift = 0; if (wet0 > 0) { lift = Math.max(bob(o.p, o.z), bob(o.p, o.z - .6) - .05, bob(o.p, o.z + .6) - .05); lift += ss(o.front + 5 * sc, o.front + 1, o.z) * (.10 + .04 * Math.max(0, ride.H - 4)) * ride.H; } g.position.set(o.p, o.y + .03 + lift * wet0, o.z); g.rotation.set(0, 0, 0); g.quaternion.setFromEuler(new THREE.Euler(o.roll * .8, Math.PI / 2, 0, 'YXZ')).multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 0, 1), (.05 + -o.pitch * .95) * (1 - o.d * .3) + (o.roll ? o.roll : 0)));
   const dry = o.state === 'run' ? 1 : o.state === 'mount' ? 1 - ss(.10, .85, o.m) : 0; surfer.board.position.set(0, 0, 0); surfer.board.rotation.set(0, 0, 0); Object.assign(s, { run: dry, step: o.step0, pace: o.pace, grab: 0 }); if (dry) g.quaternion.setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)); shore.u.uMan.value.set(o.p, o.z, o.sh < 2 ? dry : 0);
   Object.assign(s, { t: time, pop: 1, prone: 1, stroke: o.stroke, paddle: o.state === 'tumble' ? .4 : 1, duck: ss(.08, .6, o.d) }); surfer.pose();
   const li = Math.exp(-o.d * .9); sun.intensity = 2.5 * mix(.35, 1, li); scene.environmentIntensity = mix(.55, 1, li); sun.position.copy(g.position).addScaledVector(spot.sun, 9); sun.target.position.copy(g.position); sun.target.updateMatrixWorld(); water.u.uBoard.value.set(o.p, o.y, o.z, cl(1 - o.d * 2.5) * (1 - dry)); water.u.uBoardDir.value.set(0, 0, -1);
@@ -108,7 +111,7 @@ function place(dt) {
 /* ---------- cameras ---------- */
 function floorAt(p, z) { const b = phase(p, ride.tube); let y = 0; for (let l = 10; l <= 14; l += .25) { sample(U(l), b, S); if (S[0] * ride.H >= z) { y = S[1] * ride.H * amp(p); break; } } return y; }
 function shoot(dt) {
-  const r = ride, H = r.H, [x, y, z] = out ? [out.p, out.y, out.z] : r.pos, L1 = r.L, por = innerHeight > innerWidth, P = V3(), L = V3(); let f = 62;
+  const r = ride, H = r.H, [x, y, z] = out ? [out.p, Math.max(out.y, surfer.g.position.y - .03), out.z] : r.pos, L1 = r.L, por = innerHeight > innerWidth, P = V3(), L = V3(); let f = 62;
   if (out && (out.state === 'run' || out.state === 'mount')) {        // opens on the surfer and the dunes, then swings round behind to face the waves
     const k = ss(.9, 5.2, out.time), a = mix(por ? 2.5 : 2.25, .16, k), R = mix(por ? 4.9 : 4.3, por ? 4.5 : 3.8, k) - ss(0, 1, out.m) * .6, gy = Math.max(y, -.1); P.set(x + Math.sin(a) * R, Math.max(gy + mix(1.05, 1.95, k), .75), z + Math.cos(a) * R); L.set(x + mix(0, -.1, k), gy + mix(1.05, 1.0, k), z - mix(0, 3, k)); f = por ? 62 : 50; }
   else if (out) { const u = ss(.12, .75, out.d); P.set(x + mix(.5, 1.5, u), mix(Math.max(y, 0) + 1.25, y - .10, u), z + mix(3.5, 2.7, u)); L.set(x + mix(0, -.1, u), mix(Math.max(y, 0) + .55, y + .28, u), z - mix(3.5, 1.4, u)); f = por ? 74 : 60; }
