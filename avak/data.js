@@ -8,6 +8,6 @@ export const BIKES = [
   { id: 'kawasaki', name: 'Kawasaki KX450', kind: 'מוטוקרוס · 4 פעימות', cc: 449, kg: 112, hp: 55, two: false, grip: 1, stiff: 1.05, parts: ['shroud_round', 'frame_alu', 'exhaust_4t', 'plate_mx'], a: '#2fbf12', b: '#101214', frame: '#aeb2b5', rim: '#0c0c0e', fork: '#5a5d63', num: 7 },
 ];
 export const WORLDS = {
-  forest: { name: 'יער אורנים', sub: 'שביל צר, שורשים ובוץ', seed: 11, base: 'forest', grip: .95, roll: 170, hill: 30, width: 3.1, sun: [-.55, .52, .62], sunCol: '#ffdfb0', sunI: 4.4, sky: ['#3f74b8', '#b9cbd6'], fog: '#a9b9bf', fogD: .0062, env: .95, dust: '#8a7258', dustA: .5, laps: 2 },
+  forest: { name: 'יער אורנים', sub: 'שביל צר, שורשים ובוץ', seed: 11, base: 'forest', grip: .95, roll: 170, hill: 30, width: 3.1, sun: [-.55, .52, .62], sunCol: '#ffdfb0', sunI: 4.4, sky: ['#3f74b8', '#b9cbd6'], fog: '#a9b9bf', fogD: .0062, env: 1.15, dust: '#8a7258', dustA: .5, laps: 2 },
   desert: { name: 'מדבר', sub: 'דיונות, ואדיות ומצוקים', seed: 8, base: 'gravel', grip: .86, roll: 230, hill: 38, width: 4, sun: [.72, .34, .45], sunCol: '#ffcf94', sunI: 5, sky: ['#2f6fb8', '#e6d3b6'], fog: '#dcc4a2', fogD: .0026, env: .85, dust: '#d6b288', dustA: 1, laps: 2 },
 };

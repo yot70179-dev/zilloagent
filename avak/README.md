@@ -27,12 +27,14 @@
 | `world.js`, `machine.js`, `game.js` | קרקע, שמיים וצמחייה; האופנוע והרוכב; מסכים ומצלמות |
 | `engine.js`, `audio.js` | צליל מנוע שנוצר בקוד, 2 ו־4 פעימות |
 | `blender/build_bike.py` | בונה את האופנוע והרוכב ב־Blender (`pip install bpy`) |
-| `blender/make_textures.py` | יוצר את טקסטורות הקרקע והצמחייה (`pip install numpy scipy pillow`) |
+| `blender/make_textures.py` | יוצר את כרטיסי הצמחייה ואת החול, `pine grass fern bush leaf sand` (`pip install numpy scipy pillow`) |
 | `promo/trailer.cjs`, `promo/sound.mjs` | מצלמים את הטריילר מתוך המשחק ויוצרים את הפסקול |
 
 ## לפני הפצה מסחרית
 
 שמות הדגמים האמיתיים הם סימני מסחר של היצרנים. אין במשחק לוגואים, אבל לפני מכירה או פרסום בחנות צריך רישיון, או להחליף את השמות והצבעים ב־`data.js`. נתוני ההספק והמשקל הם קירוב לצורך התחושה, לא נתוני יצרן.
+
+טקסטורות הקרקע, הסלע והקליפה הן סריקות מ־Poly Haven (רישיון CC0): mud_forest, stony_dirt_path, gravelly_sand, dry_ground_rocks, cliff_side, rock_face_03, pine_bark.
 
 הגופן Heebo (רישיון OFL) ב־`fonts/`. הספרייה Three.js (רישיון MIT) ב־`lib/`.
 

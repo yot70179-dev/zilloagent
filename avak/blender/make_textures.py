@@ -100,4 +100,4 @@ def bark():
     rng=np.random.default_rng(5); fb=fbm(rng,1.4); x=np.arange(N)[None]/N; w=fbm(rng,2,1,20); g=np.abs(((x*11+w*.35+nd.zoom(fb[::4,:],(4,1),order=1)*.12)%1)-.5)*2; H=np.clip(g*2.2-.35,0,1)*14+fb*2.2; t=np.clip(H/16+.1*fb,0,1)[...,None]; finish('bark',H,col('2a1d14')*(1-t)+col('8a6a4e')*t,.16)
 def run(n): (ground if n in('forest','trail','sand','gravel','rock') else bark if n=='bark' else card)(*(() if n=='bark' else (n,)))
 if __name__=='__main__':
-    with ProcessPoolExecutor(4) as ex: list(ex.map(run,sys.argv[1:] or ['forest','gravel','trail','sand','rock','bark','pine','grass','fern','bush','leaf']))
+    with ProcessPoolExecutor(4) as ex: list(ex.map(run,sys.argv[1:] or ['sand','pine','grass','fern','bush','leaf']))
