@@ -1,5 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { geo, NU, NB, bakeLight, bedGLSL, W } from './wave.js';
+import { stormGLSL, K } from './storm.js';
 // The whole ocean is one mesh. x is distance from the peel point, the second axis walks along the wave profile.
 export const waveGLSL = /* glsl */`
 uniform highp sampler2D tGeo, tLight; uniform float uH, uL, uTube, uX, uFlow, uT, uFade, uChop, uSets, uShore, uOut, uBrk, uRise;
@@ -21,6 +22,7 @@ vec4 tab(highp sampler2D t,float i,float b){float f=clamp(b/2.*${NB - 1}.,0.,${N
 const vs = /* glsl */`
 varying vec3 vW,vN,vTs; varying vec2 vS; varying vec4 vL; varying vec3 vK; varying vec3 vD; varying float vC,vP;
 ${waveGLSL}
+${stormGLSL}
 float chop(vec2 q){ return .5*sin(q.x*.21+q.y*.13+uT*.7)+.34*sin(q.x*-.33+q.y*.41+uT*1.1)+.22*sin(q.x*.77+q.y*.52-uT*1.6)+.14*sin(q.x*1.3-q.y*1.05+uT*2.1); }
 float ragged(float p,float b){ float x=(p+uX)/uL; return b+(n1(x*.9)-.5+.45*(n1(x*2.6+7.)-.5))*.085*s3(.58,.78,b)*(1.-s3(.9,1.04,b)); }
 vec3 surf(float p,float i,float ext,float b,out float s){
@@ -32,7 +34,12 @@ vec3 surf(float p,float i,float ext,float b,out float s){
   return vec3(p,y,z);
 }
 void main(){
-  float p=position.x,i=position.y,ext=position.z; float b=ragged(p,phaseOf(p)),s,s0; vec3 P=surf(p,i,ext,b,s);
+  float p=position.x,i=position.y,ext=position.z;
+  if(uKite>.5){ // open storm sea: no single wave to ride, the whole field moves
+    float z=(i/${NU - 1}.-.5)*28.+ext; vec2 q=vec2(p+uX,z+uFlow); float D=length(vec2(p,z)),e=max(.12,D*.012); vec2 w=kswell(q); vec2 wx=kswell(q+vec2(e,0.)),wz=kswell(q+vec2(0.,e)); float ch=kchop(q,max(.16,D*.05)).x; vec3 P=vec3(p,w.x+ch,z),N=normalize(vec3(w.x-wx.x,e,w.x-wz.x));
+    float boil=w.y; vP=.5; if(boil>.01){ vec2 o=q-vec2(0.,uT*1.2); float big=n3(vec3(o.x,P.y,o.y)*.62+vec3(0.,-uT*.7,0.)); float h=dome(o*.8+big).x*.62+dome(o*1.9+3.7).x*.38; vP=h; P+=normalize(N+vec3(.2,.55,.25))*boil*((h-.45)*.34+(big-.4)*.42); }
+    vW=P; vN=N; vTs=vec3(0.,0.,1.); vS=q; vC=0.; vL=vec4(s3(.25,1.,w.x/uKH)*.32+max(ch,0.)*.22,1.,-.05,3.2); vK=vec3(14.,0.,p); vD=vec3(boil,0.,w.x/uKH); gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); return; }
+  float b=ragged(p,phaseOf(p)),s,s0; vec3 P=surf(p,i,ext,b,s);
   float e=max(.18,abs(p)*.012); vec3 dp=surf(p+e,i,ext,ragged(p+e,phaseOf(p+e)),s0)-surf(p-e,i,ext,ragged(p-e,phaseOf(p-e)),s0);
   float de=abs(ext)>0.?max(.8,abs(ext)*.01):0.; vec3 du=surf(p,min(i+1.,${NU - 1}.),ext+de,b,s0)-surf(p,max(i-1.,0.),ext-de,b,s0);
   vec3 N=normalize(cross(du,dp)); float U=i/${NU - 1}.*14.;
@@ -61,6 +68,7 @@ precision highp float;
 varying vec3 vW,vN,vTs; varying vec2 vS; varying vec4 vL; varying vec3 vK; varying vec3 vD; varying float vC,vP;
 uniform sampler2D tWater,tFoam,tBed,tCaus,tRefl; uniform samplerCube tEnv; uniform float uH,uL,uTube,uT,uFlow,uX,uFade,uRip,uSink,uShore,uFex,uBrk,uRise; uniform vec2 uRes; uniform vec3 uSun,uSunCol,uAmb,uDeep,uScat,uHor,uFog; uniform vec4 uBoard; uniform vec3 uBoardDir;
 ${bedGLSL}
+${stormGLSL}
 float s3(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}
 float phaseOf(float p){p=(p+uBrk)/uL;float tb=uTube/uL;return .33*(1.-s3(14.,75.,p))+.22*(1.-s3(4.5,17.,p))+.2*(1.-s3(1.2,7.,p))+.25*(1.-s3(-1.6,2.6,p))+(1.-s3(-tb-9.,-tb,p));}
 float ampOf(float p){p=(p+uBrk)/uL;return uRise*(1.-s3(20.,230.,p))*mix(.55,1.,s3(-90.,-14.,p))*uFade;}
@@ -85,9 +93,10 @@ void main(){
   // glassy water seen low: long thin bands lying along the crests, bright sky one side and deep blue the other
   { vec2 lo=vec2(texture2D(tWater,st*iL/vec2(9.5,1.9)+vec2(uT*.010,uT*.016)).g,texture2D(tWater,st*iL/vec2(4.1,.72)+vec2(.4,-uT*.03)).g)-.502; sl.x*=mix(1.,.55,flats); sl.y+=(lo.x*.75+lo.y*.45*exp(-dist*.035))*flats*uRip*(1.-.4*s3(200.,900.,dist)); }
   float hgt=a.z*.5+b.z*.35+c.z*.15;
-  sl.x+=(texture2D(tWater,vec2(st.x/1.55,st.y/17.)*iL).r-.5)*face*.30*uRip; vec3 n=normalize(N-Tx*sl.x*1.25-Ts*sl.y*1.25);
+  sl.x+=(texture2D(tWater,vec2(st.x/1.55,st.y/17.)*iL).r-.5)*face*.30*uRip; vec3 n=normalize(N-Tx*sl.x*1.25-Ts*sl.y*1.25); vec3 kc=vec3(0.);
+  if(uKite>.5){ float px=max(fwidth(vS.x),fwidth(vS.y)); kc=kchop(vS,px); n=normalize(vec3(N.x-kc.y*N.y,N.y,N.z-kc.z*N.y)-Tx*sl.x*1.05-Ts*sl.y*1.05); }
   // --- foam cover is needed by every branch
-  float low=texture2D(tFoam,st/67.).b, low2=texture2D(tFoam,st.yx*iL/23.+.37).b;
+  float crst=uKite>.5?0.:vD.z; float low=texture2D(tFoam,st/67.).b, low2=texture2D(tFoam,st.yx*iL/23.+.37).b;
   float tubeIn=s3(.62,.8,B)*s3(7.,8.,U)*(1.-s3(12.2,12.8,U));
   float cov=0.; float shoalX=shoal(vS.x);
   float lipS=s3(5.05,5.9,U)*(1.-s3(6.7,7.5,U))*s3(.50,.74,B)*mix(.35,1.,s3(.8,3.2,dist));
@@ -102,8 +111,11 @@ void main(){
   cov=max(cov,s3(10.2,11.6,U)*(1.-s3(12.6,13.2,U))*s3(.5,.95,low)*.24*uRip);
   cov=max(cov,face*.10*s3(.5,.95,low2)*(1.-tubeIn));
   cov=max(cov,uReef*s3(.72,.95,shoalX)*s3(9.6,11.,U)*(1.-s3(13.,14.,U))*(.12+.34*low2));      // boils where the ledge comes up
-  cov=max(cov,s3(.40,.58,vD.z)*(.34+.5*low2)*s3(20.,90.,dist));
+  cov=max(cov,s3(.40,.58,crst)*(.34+.5*low2)*s3(20.,90.,dist));
   cov=max(cov,vD.y*1.02);
+  if(uKite>.5){ // whitecaps where the wind sea is steepest, spindrift streaks drawn out down the wind behind them
+    vec2 wq=vec2(vS.x-uT*2.2,vS.y); float patchy=texture2D(tFoam,wq/71.).b*.6+texture2D(tFoam,wq.yx/29.+.3).b*.4, cap=s3(.20,.46,kc.x/uKW+(patchy-.5)*.75), gate=s3(.44,.72,texture2D(tFoam,vec2(wq.x/97.,wq.y/43.)+.2).b*.6+texture2D(tFoam,wq/17.).b*.4), wy=wq.y+3.2*(texture2D(tFoam,wq/53.).b-.5)+1.2*(texture2D(tFoam,wq/11.).b-.5), str=texture2D(tFoam,vec2(wq.x/31.,wy/5.3)).b, str2=texture2D(tFoam,vec2(wq.x/9.,wy/1.7)).b;
+    cov=max(cov*.6,cap*(.42+.55*low2)*s3(.32,.62,patchy)); cov=max(cov,s3(.46,.86,str*.55+str2*.45)*(.26+.34*uKW)*(.25+1.1*gate)); cov=max(cov,s3(.62,1.,vD.z)*(1.-vD.x)*.50*low2*2.); cov=max(cov,vD.x*(.6+.5*low2)); }
   if(uShore>1.){ float w=vW.z-uShore; float sw=2.6*sin(vS.x*.12+uT*.55)+1.5*sin(vS.x*.31-uT*.8); cov=max(cov,s3(-8.,-1.,w+sw)*(.25+.5*low2)); }
   vec2 fsq=st*mix(1.,iL,.6)/vec2(1.,mix(1.,2.1,face)); if(U>4.6&&U<7.4) fsq=st*iL/vec2(.55,mix(1.,3.2,s3(.55,.8,B)));
   vec3 f1=texture2D(tFoam,fsq/6.3).rgb,f2=texture2D(tFoam,fsq.yx/2.35+vec2(uT*.01,.1)).rgb; float bw=max(s3(1.02,1.22,B)*s3(2.,4.,U)*(1.-s3(12.6,13.4,U)),s3(.1,.4,vD.y)); if(bw>.01){ vec2 wz=vec2(vS.x,vW.z+uFlow*.35-vW.y*.8)*mix(1.,iL,.6); f1=mix(f1,texture2D(tFoam,wz/4.7).rgb,bw); f2=mix(f2,texture2D(tFoam,wz.yx/1.9+vec2(0.,uT*.05)).rgb,bw); } float fv=clamp(f1.r*.68+f2.r*.36,0.,1.);
@@ -129,7 +141,7 @@ void main(){
   vec3 rf=refract(-V,n,.752); float dp=depthOf(vS)+max(vW.y,-.5); if(uShore>1.) dp=min(dp,max(.0,(uShore-vW.z)*.055+.02)+.25*step(vW.z,uShore));
   float Lp=dp/max(-rf.y,.18); if(rf.y<-.02&&(U>9.4||U<4.2)&&Lp<14.){ vec2 q=vec2(vS.x+rf.x*Lp,vW.z+uFlow+rf.z*Lp+(U<11.?vW.y*.0:0.)); vec3 tr=exp(-${EXT}*Lp); vec3 bed=bedColor(q,dp,clamp(log2(1.+dist*.05/max(V.y,.12)),0.,6.),uSunCol*max(uSun.y,.25)*mix(clear,1.,.35),uAmb,uT); float k=exp(-Lp*.22); body=body*(1.-k*.85)+bed*tr; }
   // --- reflections. On the flats the wave itself stands in the mirror, with a hard torn edge against the sky
-  vec3 R=reflect(-V,n); float NV=clamp(dot(n,V),0.,1.); float F=.02+.98*pow(1.-NV,mix(uFex,5.,face*(1.-s3(11.4,12.6,U)))); float crest=s3(.34,.52,vD.z); { float far=s3(14.,90.,dist)*s3(12.3,13.,U)+s3(14.,90.,dist)*(1.-s3(.5,3.,U)); far=min(far,1.);
+  vec3 R=reflect(-V,n); float NV=clamp(dot(n,V),0.,1.); float F=.02+.98*pow(1.-NV,mix(uFex,5.,face*(1.-s3(11.4,12.6,U)))); float crest=s3(.34,.52,crst); { float far=s3(14.,90.,dist)*s3(12.3,13.,U)+s3(14.,90.,dist)*(1.-s3(.5,3.,U)); far=min(far,1.);
     float band=texture2D(tFoam,vec2(vS.x/120.,vW.z/9.)).b*.55+texture2D(tWater,vec2(vS.x/38.,vW.z/2.7)).b*.45;      // wind-shivered bands: many small facets tip the mirror down into the blue
     F*=mix(1.,mix(uFex<3.?.13:.34,1.,s3(uFex<3.?.50:.38,uFex<3.?.98:.74,band+.20*s3(700.,2000.,dist)+.5*crest)),far*.8); }
 
@@ -137,8 +149,9 @@ void main(){
   open=max(open*s3(-.05,.03,R.y),s3(.62,.93,R.x)*.85*step(-.02,R.y));
   open=max(open,.80*max(s3(12.3,13.,U),1.-s3(3.,4.4,U)));      // on the flats a ray that dips under the horizon finds more bright ripples
   vec3 wall=mix(dark,uHor*vec3(.05,.07,.09),.45)+uScat*uSunCol*.05*exp(-ext*1.6);
-  float aw=min(fwidth(R.y/min(R.z,-.02)),1.); if(U>10.9&&R.z<-.02){ float t=max(vW.z-uH*.12,uH*.05)/-R.z, hp=p+R.x*t, hy=vW.y+R.y*t, hb=phaseOf(hp); float top=uH*ampOf(hp)*mix(mix(.78,1.,s3(0.,.33,hb)),.60,s3(1.,1.7,hb)); float sf=top*(.05+.95*s3(9.,60.,dist))+.03+min(aw*max(vW.z-uH*.12,0.)*.6,top*.5); float hit=1.-s3(top-sf,top+sf,hy); hit*=s3(10.9,11.6,U)*s3(-.9*top-.3,.05,hy);
+  float aw=min(fwidth(R.y/min(R.z,-.02)),1.); if(uKite<.5&&U>10.9&&R.z<-.02){ float t=max(vW.z-uH*.12,uH*.05)/-R.z, hp=p+R.x*t, hy=vW.y+R.y*t, hb=phaseOf(hp); float top=uH*ampOf(hp)*mix(mix(.78,1.,s3(0.,.33,hb)),.60,s3(1.,1.7,hb)); float sf=top*(.05+.95*s3(9.,60.,dist))+.07+min(aw*max(vW.z-uH*.12,0.)*1.3,top*.6); float hit=1.-s3(top-sf,top+sf,hy); hit*=s3(10.9,11.6,U)*s3(-.9*top-.3,.05,hy);
     float up=clamp(hy/max(top,.1),0.,1.); vec3 wc=dark*.9+uScat*uSunCol*(.05+.32*up*up)*s3(.1,.5,hb)*(1.-s3(.8,1.,hb)); vec3 wf=(uSunCol*.24+uAmb*.45); wc=mix(wc,wf*(.75+.4*low2),max(s3(1.05,1.3,hb),s3(.8,.95,hb)*s3(.75,.95,up)*.6)); wall=mix(wall,wc,hit); open=mix(open,1.-hit,s3(10.9,11.6,U)); }
+  open=max(open,s3(.80,.93,vW.y/max(uH*ampOf(p),.1))*s3(-.05,.2,N.y)*.92*(1.-s3(8.,10.,U)));   // along the very top of the wave there is only sky to mirror
   float rough=clamp(log2(1.+dist*.03),0.,2.6);
   vec3 env=textureLod(tEnv,vec3(R.x,abs(R.y)+.004,R.z),rough).rgb;
   if(uFex<3.) env*=mix(vec3(1.),vec3(.74,.87,1.),s3(14.,90.,dist)*(1.-s3(600.,1800.,dist)));
@@ -179,7 +192,7 @@ export class Water {
     for (let a = 0; a < xs.length - 1; a++) for (let b = 0; b < n - 1; b++) { const o = a * n + b; I[k++] = o; I[k++] = o + 1; I[k++] = o + n; I[k++] = o + 1; I[k++] = o + n + 1; I[k++] = o + n; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
     const dt = a => { const t = new THREE.DataTexture(a, NU, NB, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }, v = value => ({ value });
-    this.u = { tGeo: v(dt(geo)), tLight: v(dt(new Float32Array(NU * NB * 4))), tWater: v(tex.water), tFoam: v(tex.foam), tBed: v(tex.bed), tCaus: v(tex.caustic), tRefl: v(null), tEnv: v(sky.rt.texture),
+    this.u = { tGeo: v(dt(geo)), tLight: v(dt(new Float32Array(NU * NB * 4))), tWater: v(tex.water), tFoam: v(tex.foam), tBed: v(tex.bed), tCaus: v(tex.caustic), tRefl: v(null), tEnv: v(sky.rt.texture), uKite: v(0), uKH: v(1.8), uKW: v(1), uKT: v(0),
       uH: v(3), uL: v(1), uTube: v(9), uX: v(0), uFlow: v(0), uT: v(0), uFade: v(1), uChop: v(.1), uSets: v(1), uShore: v(0), uOut: v(0), uBrk: v(0), uRise: v(1), uDep: v(3), uReef: v(1), uRip: v(1), uFex: v(5), uSink: v(0), uRes: v(new THREE.Vector2(1, 1)), uSun: sky.u.uSun, uSunCol: sky.u.uSunCol, uHor: sky.u.uHor,
       uAmb: v(new THREE.Color()), uDeep: v(new THREE.Color()), uScat: v(new THREE.Color()), uFog: v(new THREE.Color()), uBoard: v(new THREE.Vector4(0, 0, 0, 0)), uBoardDir: v(new THREE.Vector3(1, 0, 0)) };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: vs, fragmentShader: fs, side: THREE.DoubleSide })); this.mesh.frustumCulled = false;
@@ -189,5 +202,5 @@ export class Water {
     const u = this.u; u.tGeo.value.needsUpdate = true; this.light = bakeLight(s.sun); const t = u.tLight.value; t.image.data = this.light; t.needsUpdate = true;
     u.uAmb.value.copy(s.amb); u.uDeep.value.copy(s.deep); u.uScat.value.copy(s.scat); u.uFog.value.copy(s.scat).multiply(s.sunCol).multiplyScalar(.30).add(s.deep.clone().multiply(s.amb).multiplyScalar(1.3)); u.uRip.value = s.rip; u.uFex.value = s.fex; u.uShore.value = s.shore || 0; this.size(s);
   }
-  size(s) { const u = this.u; u.uH.value = W.H; u.uL.value = W.L; u.uDep.value = W.dep; u.uReef.value = W.reef; u.uChop.value = .13 * s.chop * Math.min(1, .35 + W.H * .2); }
+  size(s) { const u = this.u; u.uKite.value = s.kite ? 1 : 0; u.uKH.value = K.H; u.uKW.value = K.wind; u.uH.value = W.H; u.uL.value = W.L; u.uDep.value = W.dep; u.uReef.value = W.reef; u.uChop.value = .13 * s.chop * Math.min(1, .35 + W.H * .2); }
 }

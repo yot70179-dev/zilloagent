@@ -18,11 +18,11 @@ export class Spray {
     A[i * 4] = x; A[i * 4 + 1] = y; A[i * 4 + 2] = z; A[i * 4 + 3] = size; B[i * 4 + 1] = Math.random() * 6.28; B[i * 4 + 2] = kind + Math.min(.98, lit); B[i * 4 + 3] = amb; V[i * 3] = vx; V[i * 3 + 1] = vy; V[i * 3 + 2] = vz;
     L.set([life, life, size, grow, alpha, drag], i * 6);
   }
-  step(dt, vp, wind) {
+  step(dt, vp, wind, wx = null, vz = 0) {
     const { A, B, V, L } = this;
     for (let i = 0; i < this.max; i++) { const l = L[i * 6]; if (l <= 0) { B[i * 4] = 0; continue; }
-      const k = L[i * 6 + 5], f = Math.exp(-k * dt), age = 1 - l / L[i * 6 + 1], heavy = k < 1.2 ? 1 : 1 / k; V[i * 3] = (V[i * 3]) * f; V[i * 3 + 1] = V[i * 3 + 1] * f - 9.8 * heavy * dt * (k < 1.2 ? 1 : .35); V[i * 3 + 2] = (V[i * 3 + 2] - wind) * f + wind;
-      A[i * 4] += (V[i * 3] - vp) * dt; A[i * 4 + 1] += V[i * 3 + 1] * dt; A[i * 4 + 2] += V[i * 3 + 2] * dt; A[i * 4 + 3] = L[i * 6 + 2] * (1 + L[i * 6 + 3] * age); B[i * 4 + 1] += dt * .25 * (i & 1 ? 1 : -1);
+      const k = L[i * 6 + 5], f = Math.exp(-k * dt), age = 1 - l / L[i * 6 + 1], heavy = k < 1.2 ? 1 : 1 / k; V[i * 3] = wx === null ? V[i * 3] * f : (V[i * 3] - wx) * f + wx; V[i * 3 + 1] = V[i * 3 + 1] * f - 9.8 * heavy * dt * (k < 1.2 ? 1 : .35); V[i * 3 + 2] = (V[i * 3 + 2] - wind) * f + wind;
+      A[i * 4] += (V[i * 3] - vp) * dt; A[i * 4 + 1] += V[i * 3 + 1] * dt; A[i * 4 + 2] += (V[i * 3 + 2] - vz) * dt; A[i * 4 + 3] = L[i * 6 + 2] * (1 + L[i * 6 + 3] * age); B[i * 4 + 1] += dt * .25 * (i & 1 ? 1 : -1);
       if (A[i * 4 + 1] < -.6) L[i * 6] = 0; else L[i * 6] = l - dt; B[i * 4] = L[i * 6 + 4] * Math.min(1, age * 9) * Math.pow(1 - age, 1.1); }
     this.a.needsUpdate = this.b.needsUpdate = true;
   }

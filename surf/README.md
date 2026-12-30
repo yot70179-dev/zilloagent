@@ -1,12 +1,14 @@
 # חבית (Havit)
 
-A photorealistic 3D surfing game for phones and desktop. Three.js, no build step.
+A photorealistic 3D surfing and kitesurfing game for phones and desktop. Three.js, no build step.
 
 Run: `python3 -m http.server -d surf 8000`, then open http://localhost:8000
 
 Controls in the water: drag or arrow keys to paddle and turn, big button or Space to paddle hard, dive button or Z to duck dive (hold to go deeper), X or the board button to let go of the board or climb back on. Nothing is automatic: to catch a wave, point at the beach and paddle hard as it lifts you. Without the board you can swim and bodysurf. Shallow reef cuts; three cuts end the heat.
 
 Controls on the wave: from the side camera, up climbs and down drops, back stalls you into the barrel, forward speeds up. Space or the big button: air (sideways spins, up or down flips, both make a rodeo, hold to grab). X: snap (tap twice for a tail slide), cutback, floater, 360, hand drag, or hang ten on small waves. Z: dive off the wave. C camera, P pause, M mute.
+
+Kite storm (`סערת קייט`): sideways flies the kite and sets direction, down digs the edge in, up lets the board run. Hold Space or the jump button to load, release to jump. In the air: sideways rolls, X grabs (with down: board-off), Z loops the kite. In the water with the kite down, hold sideways to relaunch. The slider sets the wind, 18 to 45 knots.
 
 | File | What it does |
 |---|---|
@@ -16,6 +18,9 @@ Controls on the wave: from the side camera, up climbs and down drops, back stall
 | `js/sea.js` | Everything off the wave: beach run, paddling, duck dive, swimming, bodysurfing, wave forces, reef cuts, catching a wave |
 | `js/ride.js` | Physics, tricks, scoring. Pure logic, runs in Node |
 | `js/surfer.js` | Skinned rider, procedural stance, carbon board |
+| `js/kite.js` | Kite and rider physics, tricks, scoring. Pure logic, runs in Node |
+| `js/gear.js`, `js/kitescene.js` | Kite, lines, bar, twin-tip; rain, lightning, spray, cameras |
+| `js/storm.js` | Wind sea and swell, the same sums in JS and GLSL |
 | `js/spray.js`, `js/post.js`, `js/sky.js`, `js/audio.js` | Particles, tone mapping, skies and spots, sound |
 | `tools/` | Offline generators for `img/` and `js/human.js` |
 

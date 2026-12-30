@@ -8,6 +8,9 @@ import { Sound } from './audio.js';
 import { Ride, autopilot } from './ride.js';
 import { Sea } from './sea.js';
 import { Bed, Shore } from './world.js';
+import { K } from './storm.js';
+import { Kiter, pilot } from './kite.js';
+import { KiteScene } from './kitescene.js';
 import { W, phase, amp, sample, setWave, surfaceY, U, NU, NB, LAND } from './wave.js';
 
 const $ = i => document.getElementById(i), cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
@@ -17,7 +20,7 @@ const V3 = (...a) => new THREE.Vector3(...a);
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const loader = new THREE.TextureLoader(), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .12, 6000);
-let bed, shore, out = null, wash = 0, sink = 0, refl, size = 3, sc = 1;
+let kt = null, ks, kview = store.get('kview', 0), bed, shore, out = null, wash = 0, sink = 0, refl, size = 3, sc = 1;
 let sky, water, post, surfer, spray, sun, trail, ride, spot, sound = new Sound();
 let mode = 'load', view = store.get('view', 3), time = 0, wet = 0, under = 0, shake = 0, heat = [], spotName = store.get('spot', 'glass'), paused = false, resultT = 0, scale = 1, ema = 16, hurt = 0, sting = 0, carry = 0, camP = V3(), camL = V3(), snap = true, tubeMix = 0;
 if (!SPOTS[spotName]) spotName = 'glass';
@@ -30,7 +33,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && mod
 const pad = $('view'); pad.addEventListener('pointerdown', e => { if (mode !== 'ride' || paused) return; pad.setPointerCapture(e.pointerId); Object.assign(stick, { on: true, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }); knob(); });
 pad.addEventListener('pointermove', e => { if (!stick.on || e.pointerId !== stick.id) return; const R = 58; let dx = e.clientX - stick.x, dy = e.clientY - stick.y; const l = Math.hypot(dx, dy); if (l > R * 1.35) { const k = 1 - R * 1.35 / l; stick.x += dx * k; stick.y += dy * k; dx *= 1 - k; dy *= 1 - k; } stick.dx = cl(dx / R, -1, 1); stick.dy = cl(dy / R, -1, 1); knob(); });
 // big thumb buttons: they work while the other thumb is steering
-const held = {}; function press(k) { if (mode !== 'ride' || paused) return; const r = ride; if (out) { if (k === 'trick') { const h = out.toggle(); if (h) hint(h, 1800); } return; } if (k === 'dive') { if (r.dive()) { boom(40); sound.burst(1, 420, 1.3); } return; } if (k === 'air' && r.air) return; const h = r.want(k); if (h) hint(h, 1800); }
+const held = {}; function press(k) { if (mode !== 'ride' || paused) return; const r = ride; if (kt) { if (k === 'dive') kt.want('loop'); return; } if (out) { if (k === 'trick') { const h = out.toggle(); if (h) hint(h, 1800); } return; } if (k === 'dive') { if (r.dive()) { boom(40); sound.burst(1, 420, 1.3); } return; } if (k === 'air' && r.air) return; const h = r.want(k); if (h) hint(h, 1800); }
 for (const k of ['air', 'trick', 'dive']) { const b = $('b-' + k); b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); held[k] = 1; b.classList.add('on'); press(k); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => { held[k] = 0; b.classList.remove('on'); }); b.addEventListener('contextmenu', e => e.preventDefault()); }
 const raw = () => [(keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0) || (stick.on ? stick.dx : 0), (keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0) || (stick.on ? -stick.dy : 0)];
 for (const n of ['pointerup', 'pointercancel']) pad.addEventListener(n, e => { if (e.pointerId === stick.id) { stick.on = false; stick.dx = stick.dy = 0; knob(); } });
@@ -142,22 +145,53 @@ function shoot(dt) {
 
 /* ---------- flow ---------- */
 function newRide() {
+  if (spot?.kite) return newKite(); if (kt) { kt = null; ks.show(false); $('hud').dataset.kite = 0; } surfer.full.value = spotName === 'storm' ? 1 : 0;
   ride = new Ride(); out = null; wash = 0; sc = Math.sqrt(ride.hs); tubeMix = 0; spray.clear(); trail.pts = []; snap = true; under = 0;
   ride.onTrick = (n, p, big, c) => { if (mode !== 'ride') return; const e = $('trick'); e.innerHTML = ''; const a = document.createElement('b'), b = document.createElement('span'); a.textContent = n; b.textContent = `+${p}` + (c > 1 ? `  ·  רצף ${c}` : ''); e.append(a, b); e.className = ''; void e.offsetWidth; e.className = big ? 'show big' : 'show'; sound.chime(big); };
   ride.onSpit = () => mode === 'ride' && spit(); ride.onAir = () => { if (mode === 'ride') sound.burst(.5, 2400, .4); boom(34); }; ride.onLand = () => { boom(34); shake = .5; if (mode === 'ride') sound.burst(.8, 700, .5); };
   ride.onFall = () => { boom(80); if (mode !== 'ride') return; shake = 1; wet = 1; sound.burst(1.3, 500, 1.6); navigator.vibrate?.(120); }; ride.onDone = () => { };
 }
-function setSize(h) { size = cl(h, .8, 6); store.set('size.' + spotName, size); setWave(size, spot.hol, Math.max(1.0, spot.dep * size), spot.reef); water.size(spot); $('szv').textContent = size.toFixed(1); $('sz').value = size; $('best').textContent = best() ? `השיא שלך כאן: ${best().toFixed(2)} מתוך 20` : spot.note; }
+function setSize(h) { if (spot.kite) return setWind(h); $('tag').textContent = 'אתה מחליט מתי לחתור, מתי לצלול ואיזה גל לתפוס. והשונית רדודה.'; $('scl').textContent = 'ניקוד הגל'; $('szl').firstElementChild.textContent = 'גובה הגל'; $('szl').lastElementChild.textContent = 'מטר'; $('sz').min = .8; $('sz').max = 6; $('sz').step = .2; $('sz').setAttribute('aria-label', 'גובה הגל במטרים'); $('go').textContent = 'לתפוס גל'; size = cl(h, .8, 6); store.set('size.' + spotName, size); setWave(size, spot.hol, Math.max(1.0, spot.dep * size), spot.reef); water.size(spot); $('szv').textContent = size.toFixed(1); $('sz').value = size; $('best').textContent = best() ? `השיא שלך כאן: ${best().toFixed(2)} מתוך 20` : spot.note; }
 const best = () => store.get('best.' + spotName, 0);
 async function setSpot(n) {
-  spotName = n; store.set('spot', n); spot = await sky.load(n); size = store.get('size.' + n, spot.H); setWave(size, spot.hol, Math.max(1.0, spot.dep * size), spot.reef); water.setSpot(spot); setSize(size); scene.environment = sky.env.texture; post.fin.uniforms.expo.value = spot.expo; shore.mesh.visible = !!spot.shore;
+  spotName = n; store.set('spot', n); spot = await sky.load(n); document.body.classList.toggle('kt', !!spot.kite); if (spot.kite && !ks) ks = new KiteScene({ scene, cam, surfer, spray, sun, water, sound, foam: trail.u.t.value, detail }); size = spot.kite ? spot.H : store.get('size.' + n, spot.H); setWave(size, spot.hol, Math.max(1.0, spot.dep * size), spot.reef); water.setSpot(spot); setSize(size); scene.environment = sky.env.texture; post.fin.uniforms.expo.value = spot.expo; shore.mesh.visible = !!spot.shore; if (ks) { ks.wc.value.copy(spot.amb).multiplyScalar(.78).add(spot.sunCol.clone().multiplyScalar(.16)); ks.ru.uC.value.copy(spot.hor).multiplyScalar(1.15); ks.gear.u.uSunD.value.copy(spot.sun); ks.gear.u.uSunK.value.copy(spot.sunCol); ks.gear.lu.uA.value.copy(spot.amb).add(spot.sunCol.clone().multiplyScalar(.16)); }
   const pk = Math.max(spot.sunCol.r, 1); sun.color.copy(spot.sunCol).multiplyScalar(1 / pk); if (spot.disc || n === 'gold') sun.color.multiplyScalar(1.25); else sun.color.multiplyScalar(.5); sun.intensity = 2.5; spray.u.uAmb.value.copy(spot.amb); trail.u.c.value.copy(spot.amb).multiplyScalar(.75).add(spot.sunCol.clone().multiplyScalar(.17)); document.body.dataset.sky = n === 'glass' ? 'light' : ''; document.querySelectorAll('#spots button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === n));
 }
-function show(m) { mode = m; document.body.dataset.mode = m; $('menu').hidden = m !== 'menu'; $('hud').hidden = m !== 'ride'; $('hud').dataset.out = out ? 1 : 0; $('b-air').textContent = out ? 'חתור' : 'אייר'; if (!out) { $('b-trick').textContent = 'תרגיל'; $('b-trick').style.opacity = 1; } $('hud').dataset.run = 0; $('card').hidden = m !== 'result'; stick.on = false; knob(); }
-function menu() { newRide(); show('menu'); }
+function show(m) { mode = m; document.body.dataset.mode = m; $('menu').hidden = m !== 'menu'; $('hud').hidden = m !== 'ride'; $('hud').dataset.out = out ? 1 : 0; $('b-dive').textContent = 'צלילה'; $('b-air').textContent = out ? 'חתור' : 'אייר'; if (!out) { $('b-trick').textContent = 'תרגיל'; $('b-trick').style.opacity = 1; } $('hud').dataset.run = 0; $('card').hidden = m !== 'result'; stick.on = false; knob(); }
+function menu() { setSize(+$('sz').value); newRide(); show('menu'); }
 function hint(t, ms) { const h = $('hint'); h.textContent = t; h.className = 'on'; clearTimeout(hint.t); hint.t = setTimeout(() => h.className = '', ms); }
 function say(t, sub) { const e = $('trick'), b = document.createElement('b'), c = document.createElement('span'); b.textContent = t; c.textContent = sub || ''; e.replaceChildren(b, c); e.className = ''; void e.offsetWidth; e.className = 'show'; }
 const rideHint = () => { if (store.get('hint3', 0) > 1) return; store.set('hint3', store.get('hint3', 0) + 1); hint(view === 3 ? 'למעלה מטפס, למטה יורד. אחורה נכנס לחבית, קדימה מאיץ. באוויר: צדדים לסיבוב, למעלה או למטה לסלטה, והחזקת ״אייר״ לגראב.' : 'שמאלה מטפס, ימינה יורד. למטה נכנס לחבית, למעלה מאיץ. באוויר: צדדים לסיבוב, למעלה או למטה לסלטה, והחזקת ״אייר״ לגראב.', 6500); };
+// ---------- kite session
+const kbest = () => store.get('best.kite', { p: 0, h: 0 });
+function setWind(kn) { $('tag').textContent = 'סערה, רוח מהצד ועפיפון תשעה מטר. טוענים, משחררים ועפים.'; $('scl').textContent = 'נקודות'; if (kn < 12) kn = store.get('wind', 32); size = spot.H; kn = cl(Math.round(kn), 18, 45); store.set('wind', kn); K.wind = kn / 32; K.H = .75 + (kn - 18) / 27 * 2.05; const s = $('sz'); s.min = 18; s.max = 45; s.step = 1; s.value = kn; s.setAttribute('aria-label', 'עוצמת הרוח בקשרים'); $('szl').firstElementChild.textContent = 'רוח'; $('szl').lastElementChild.textContent = 'קשר'; $('szv').textContent = kn; $('go').textContent = 'להרים עפיפון'; water.size(spot); const b = kbest(); $('best').textContent = b.p ? `השיא שלך: ${b.p.toLocaleString('he')} נק׳  ·  הקפיצה הגבוהה ${b.h.toFixed(1)} מ׳` : spot.note; }
+function newKite(live) {
+  ride ||= new Ride(); out = null; wash = 0; under = 0; sc = 1; tubeMix = 0; trail.pts = []; wet = 0; hurt = 0; sting = 0; surfer.cut.value = 0; const o = ride; o.onTrick = o.onSpit = o.onAir = o.onLand = o.onFall = null; Object.assign(surfer.s, { prone: 0, duck: 0, run: 0, sit: 0, swim: 0, reach: 0, pop: 1 });
+  kt = new Kiter(+$('sz').value); kt.live = !!live; if (!live) { Object.assign(kt, { state: 'ride', st: 2, vz: -9, Z: -150, a: -.8, sm: -1 }); } ks.show(true); ks.start(kt); ks.snap2 = undefined; snap = true; $('hud').dataset.kite = live ? 1 : 0; const k = kt;
+  k.onUp = () => { ks.burst(30, .7); if (live) { sound.burst(.6, 900, .5); tip('kite2', touch ? 'גרור הצידה כדי לכוון את העפיפון ולהחליף כיוון. למטה חורק ומעמיס, למעלה פותח ומאיץ. החזק ״קפיצה״ לטעינה ושחרר.' : 'חצים לצדדים מכוונים את העפיפון, למטה מעמיס, למעלה מאיץ. החזק רווח לטעינה ושחרר לקפיצה.', 7500); } };
+  k.onJump = kick => { ks.burst(46); if (!live) return; sound.burst(.8, 1800, .6); if (kick > 1.2) hint('גל בדיוק בזמן, בעיטה גבוהה', 1600); else tip('kite3', touch ? 'באוויר: צדדים לסלטה, ״גראב״ לתפוס את הבורד, ״לופ״ לסיבוב העפיפון. שחרר הכול לפני הנחיתה.' : 'באוויר: חצים לצדדים לסלטה, X לגראב (עם למטה: בורד אוף), Z ללופ. שחרר לפני הנחיתה.', 5200); };
+  k.onLand = T => { ks.burst(T.clean ? 40 : 90, 1 + cl(T.top / 14)); ks.shake = .35 + cl(T.top / 14) * .6; if (!live) return; sound.burst(.9, 650, .6); navigator.vibrate?.(40); if (T.top < 1) return; const e = $('trick'), a = document.createElement('b'), b = document.createElement('span'); a.textContent = T.name; b.textContent = `${T.top.toFixed(1)} מ׳  ·  ${T.hang.toFixed(1)} שנ׳  ·  +${T.pts}${T.clean ? '' : '  ·  נחיתה רועדת'}`; e.replaceChildren(a, b); e.className = ''; void e.offsetWidth; e.className = T.pts > 700 ? 'show big' : 'show'; sound.chime(T.pts > 700); };
+  k.onLoop = () => { if (live) sound.burst(1, 380, 1.3); };
+  k.onFall = w => { ks.burst(110, 1.3); ks.shake = 1; if (!live) return; wet = 1; wash = .8; sound.burst(1.3, 500, 1.5); navigator.vibrate?.(130); say({ loop: 'הלופ לא נסגר', off: 'הבורד לא חזר לרגליים', rot: 'נחיתה על הצד', hard: 'נחיתה חזקה מדי', yank: 'העפיפון עקר אותך' }[w] || 'נפילה'); };
+  k.onWait = () => { if (live) hint(k.down ? 'העפיפון במים. גרור הצידה והחזק עד שהוא עולה.' : 'גרור הצידה: העפיפון צולל ומושך אותך לעמידה.', 4200); }; k.onLaunch = () => { if (live) sound.burst(.7, 1300, .9); };
+  if (live) hint(touch ? 'אתה במים והעפיפון מעליך. גרור הצידה כדי להצליל אותו ולעלות על הבורד.' : 'אתה במים והעפיפון מעליך. החזק חץ שמאלה או ימינה כדי להצליל אותו ולעלות על הבורד.', 6000);
+}
+function kiteResult() {
+  const k = kt, b = kbest(), rec = k.points > b.p, hi = k.best > b.h; if (rec || hi) store.set('best.kite', { p: Math.max(b.p, k.points), h: Math.max(b.h, k.best) }); $('cTitle').textContent = 'הסשן נגמר'; $('cScore').textContent = k.points.toLocaleString('he'); const top = [...k.tricks].filter(t => t.top >= 1).sort((a, c) => c.pts - a.pts).slice(0, 4), li = [['הקפיצה הגבוהה', k.best.toFixed(1) + ' מ׳'], ...top.map(t => [t.name, '+' + t.pts])];
+  $('cList').replaceChildren(...li.map(([a, c]) => { const l = document.createElement('li'), x = document.createElement('span'), y = document.createElement('b'); x.textContent = a; y.textContent = c; l.append(x, y); return l; })); $('cWaves').replaceChildren(); $('cTotal').textContent = rec && hi ? 'שיא נקודות ושיא גובה!' : rec ? 'שיא נקודות חדש!' : hi ? 'שיא גובה חדש!' : `השיא: ${b.p.toLocaleString('he')} נק׳, ${b.h.toFixed(1)} מ׳`; $('next').textContent = 'סשן חדש'; $('next').onclick = startHeat; show('result'); $('next').focus({ preventScroll: true });
+}
+function kiteTick(dt) {
+  const k = kt, live = k.live && mode === 'ride', auto = !live || globalThis.__bot; let [ix, iy] = raw(), jump = sprinting(), grab = !!(held.trick || keys.KeyX || keys.KeyE); if (auto) [ix, iy, jump, grab] = mode === 'result' ? [0, 0, false, false] : pilot(k); if (!live && mode !== 'result') k.left = 99;
+  const slow = live && k.state === 'air' ? mix(1, .74, ss(1.2, 5, k.h)) : 1, d = dt * slow; let left = d; while (left > 1e-5) { const h = Math.min(left, 1 / 60); K.t += h; k.step(h, ix, iy, jump, grab); left -= h; }
+  const u = water.u; u.uKT.value = K.t; u.uX.value = k.X; u.uFlow.value = k.Z; u.uT.value = time; u.uBrk.value = 2000; u.uRise.value = 0; u.uFade.value = 1; u.uTube.value = 9; u.uShore.value = -k.Z; u.uOut.value = 0; u.uSink.value = sink = 0;
+  const ax = ks.place(d, time, ix); ks.emit(d); ks.wakeStep(d); spray.step(d, k.vx, .4, 7 + 8 * K.wind, k.vz); ks.shoot(dt, mode === 'menu' ? 0 : kview, innerHeight > innerWidth, time, mode === 'menu'); const fl = ks.weather(dt, true); sky.mesh.position.copy(cam.position);
+  const g = surfer.g, hw = cl(1 - k.h / 3); sun.intensity = 2.5; scene.environmentIntensity = 1 + fl * .8; sun.position.copy(g.position).addScaledVector(spot.sun, 9); sun.target.position.copy(g.position); sun.target.updateMatrixWorld(); u.uBoard.value.set(0, k.y - Math.max(0, k.h), 0, hw * (k.state === 'fall' ? 0 : 1)); u.uBoardDir.value.copy(ax);
+  shore.u.uMan.value.z = 0; shore.mesh.visible = sky.mesh.visible = spray.mesh.visible = true; bed.mesh.visible = trail.mesh.visible = false; scene.fog.density = 0; scene.background = null; document.body.classList.toggle('dk', true); wet = Math.max(0, wet - dt * .3); const rain = ks.ru.uA.value; if (live) wet = Math.max(wet, .05 * rain);
+  const f = post.fin.uniforms; f.wet.value = mode === 'menu' ? 0 : wet; f.under.value = 0; f.time.value = time; f.wash.value = mode === 'ride' ? wash : 0; f.sink.value = 0; f.hurt.value = 0; f.expo.value = spot.expo * (1 + fl * .55);
+  if (!live) { if (mode === 'menu') sound.set?.({ near: .1, rail: 0, tube: 0, speed: .2, under: 0 }); return; }
+  const sp = Math.hypot(k.vx, k.vz); $('scr').textContent = k.points.toLocaleString('he'); $('spd').textContent = Math.round(sp * 3.6); const s0 = Math.ceil(k.left); $('sess').textContent = `${Math.floor(s0 / 60)}:${String(s0 % 60).padStart(2, '0')}`; const hi = k.state === 'air' && k.h > .8; $('alt').className = hi ? 'on' : ''; if (hi) { $('altV').textContent = (k.y - k.y0).toFixed(1); $('hint').className = ''; } $('best2').textContent = k.best.toFixed(1); $('b-air').style.setProperty('--load', k.jh ? k.load : 0); $('b-air').classList.toggle('hot', !!k.jh && k.load > .97 && k.over < .45); const c = k.cue; if (c) $('dive').textContent = c; $('dive').className = c ? 'on' : '';
+  sound.set({ near: .12 + .5 * k.foam, rail: k.state === 'ride' ? cl(Math.max(0, k.edge) * 1.6 + k.turn) * cl(sp / 9) : 0, tube: 0, speed: cl(.35 + .35 * K.wind + .25 * k.pull * .4 + (k.state === 'air' ? .15 : 0)), under: 0, gale: K.wind }); if (k.done && k.state !== 'fall' || k.done && k.st > 1.2) kiteResult();
+}
 function takeoff() { const w = wash; newRide(); wash = w; ride.points += carry; carry = 0; show('ride'); rideHint(); sess(); }
 // the wave the player chose, exactly where it picked them up
 function caught() {
@@ -181,7 +215,7 @@ function toSea(from) {
 }
 const tip = (k, t, ms) => { const n = store.get('tip.' + k, 0); if (n > 2) return; store.set('tip.' + k, n + 1); hint(t, ms); };
 function go(paddle = true) { sound.start(); if (paddle === true) toSea(); else newRide(); show('ride'); if (!out) rideHint(); }
-function startHeat() { heat = []; hurt = 0; carry = 0; go(true); }
+function startHeat() { if (spot.kite) { sound.start(); newKite(true); show('ride'); $('b-air').textContent = 'קפיצה'; $('b-trick').textContent = 'גראב'; $('b-dive').textContent = 'לופ'; return; } heat = []; hurt = 0; carry = 0; go(true); }
 // a wave is over: note the score and stay in the water
 function endWave() {
   const r = ride, wv = { s: r.score, tricks: r.tricks, tube: Math.max(r.tubeBest, r.tubeT), fell: r.state === 'fall' }; heat.push(wv); const why = r.state === 'fall' ? { lip: 'הליפ תפס אותך', foam: 'הקצף בלע אותך', land: 'נחיתה לא נקייה' }[r.why] || 'נפילה' : r.state === 'dive' ? 'צללת החוצה מהגל' : 'רכבת עד הסוף';
@@ -196,7 +230,7 @@ function result(title) {
   $('cWaves').replaceChildren(...[0, 1, 2].map(i => { const e = document.createElement('i'); e.textContent = heat[i] ? heat[i].s.toFixed(1) : '·'; if (heat[i]) e.className = 'on'; return e; }));
   $('cTotal').textContent = `שני הגלים הטובים, מתוך 20${rec ? '. שיא חדש!' : ''}`; $('next').textContent = 'מקצה חדש'; $('next').onclick = startHeat; show('result'); $('next').focus({ preventScroll: true });
 }
-function cycle() { if (mode !== 'ride') return; view = { 3: 0, 0: 1, 1: 2, 2: 3 }[view]; store.set('view', view); snap = true; $('cam').setAttribute('aria-label', 'מצלמה: ' + ['מאחור', 'מהמים', 'מהאוויר', 'מהערוץ'][view]); }
+function cycle() { if (mode !== 'ride') return; if (kt) { kview = (kview + 1) % 4; store.set('kview', kview); ks.snap2 = undefined; $('cam').setAttribute('aria-label', 'מצלמה: ' + ['מאחור', 'מהמים', 'מהחוטים', 'מהחוף'][kview]); return; } view = { 3: 0, 0: 1, 1: 2, 2: 3 }[view]; store.set('view', view); snap = true; $('cam').setAttribute('aria-label', 'מצלמה: ' + ['מאחור', 'מהמים', 'מהאוויר', 'מהערוץ'][view]); }
 function pause() { if (mode !== 'ride') return; paused = !paused; $('paused').hidden = !paused; if (sound.c) paused ? sound.c.suspend() : sound.c.resume(); }
 function mute() { sound.on = !sound.on; $('snd').setAttribute('aria-pressed', !sound.on); $('snd').querySelector('path').setAttribute('d', sound.on ? 'M4 9v6h4l5 4V5L8 9zM16 8a6 6 0 010 8M18.5 5.5a9.5 9.5 0 010 13' : 'M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6'); }
 
@@ -204,7 +238,7 @@ function resize() { const d = Math.min(devicePixelRatio || 1, touch ? 1.6 : 1.75
 
 /* ---------- loop ---------- */
 function tick(dt) {
-  time += dt; wash = Math.max(0, wash - dt * 1.1);
+  time += dt; wash = Math.max(0, wash - dt * 1.1); if (kt) return kiteTick(dt);
   if (out && mode === 'ride') {
     const o = out, [ix, iy] = raw(); let left = dt; while (left > 1e-5 && !o.done) { const h = Math.min(left, 1 / 60); o.step(h, ix, iy, sprinting(), diving()); left -= h; } wash = Math.max(wash, o.wash); if (o.done) caught(); else {
       const e = o.eta, m = o.mean, open = m > .12 && m < .86, cue = o.dry || o.tumble || o.hit ? '' : m > .86 && e < 1.1 && e > -.2 && !diving() ? 'צלול עכשיו' : open && o.z > 0 && e < 2.4 && e > -.3 && !o.glide ? 'חתור לחוף!' : ''; if (cue) $('dive').textContent = cue; $('dive').className = cue ? 'on' : '';
@@ -223,7 +257,7 @@ function tick(dt) {
 }
 const mM = new THREE.Matrix4(), mR = new THREE.Matrix4(), black = new THREE.Color(0);
 function reflect() {
-  const g = surfer.g; if (!g.visible || sink) { water.u.uBoard.value.w = 0; } const n = out ? V3(0, 1, 0) : V3(...ride.n), c = g.position, d = 2 * (n.dot(c) - .03);
+  const g = surfer.g; if (!g.visible || sink) { water.u.uBoard.value.w = 0; } const n = out || kt ? V3(0, 1, 0) : V3(...ride.n), c = g.position, d = 2 * (n.dot(c) - .03 - (kt ? Math.max(0, kt.h) : 0));
   mR.set(1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.z, d * n.x, -2 * n.y * n.x, 1 - 2 * n.y * n.y, -2 * n.y * n.z, d * n.y, -2 * n.z * n.x, -2 * n.z * n.y, 1 - 2 * n.z * n.z, d * n.z, 0, 0, 0, 1);
   g.updateMatrix(); mM.copy(g.matrix); g.matrixAutoUpdate = false; g.matrix.premultiply(mR); g.updateMatrixWorld(true); cam.layers.set(1); const sh = renderer.shadowMap, bg = scene.background; sh.autoUpdate = false; scene.background = null; renderer.autoClear = true; renderer.setRenderTarget(refl); renderer.render(scene, cam);
   sh.autoUpdate = true; scene.background = bg; cam.layers.set(0); g.matrixAutoUpdate = true; g.updateMatrixWorld(true);
@@ -239,6 +273,6 @@ async function boot() {
   sun = new THREE.DirectionalLight(0xffffff, 2.5); sun.castShadow = true; sun.layers.enable(1); sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -1.5; c.right = c.top = 1.5; c.near = 1; c.far = 18; sun.shadow.normalBias = .02; sun.shadow.bias = -.0006;
   scene.add(sky.mesh, water.mesh, bed.mesh, shore.mesh, trail.mesh, spray.mesh, surfer.g, sun, sun.target); $('spots').innerHTML = Object.entries(SPOTS).map(([k, v]) => `<button data-s="${k}">${v.name}</button>`).join(''); $('spots').onclick = async e => { const b = e.target.closest('button'); if (!b) return; await setSpot(b.dataset.s); newRide(); };
   await setSpot(Q.get('spot') || spotName); inc(); resize(); addEventListener('resize', resize); $('go').onclick = startHeat; $('sz').oninput = e => { setSize(+e.target.value); newRide(); }; $('skip').onclick = () => { if (out && heat.length < 3 && hurt < 3) { wash = 1; takeoff(); } }; $('home').onclick = menu; $('cam').onclick = cycle; $('stop').onclick = pause; $('resume').onclick = pause; $('quit').onclick = () => { pause(); menu(); }; $('snd').onclick = mute; menu();
-  globalThis.__g = { tick: d => tick(d), reflect, water, surfer, get out() { return out; }, toSea, endWave, W, spray, get hurt() { return hurt; }, set hurt(v) { hurt = v; }, get heat() { return heat; }, setSize, setSpot, takeoff, newRide, post, scene, cam, get ride() { return ride; }, set view(v) { view = v; snap = true; }, go, result, show, get wet() { return wet; }, renderer }; if (Q.has('hold')) { document.title = 'ready'; return; } requestAnimationFrame(t => { last = t; frame(t); });
+  globalThis.__g = { tick: d => tick(d), reflect, water, surfer, get out() { return out; }, toSea, endWave, W, spray, get hurt() { return hurt; }, set hurt(v) { hurt = v; }, get heat() { return heat; }, setSize, setSpot, get kt() { return kt; }, get ks() { return ks; }, K, startHeat, set kview(v) { kview = v; ks.snap2 = undefined; }, takeoff, newRide, post, scene, cam, get ride() { return ride; }, set view(v) { view = v; snap = true; }, go, result, show, get wet() { return wet; }, renderer }; if (Q.has('hold')) { document.title = 'ready'; return; } requestAnimationFrame(t => { last = t; frame(t); });
 }
 boot().catch(e => { console.error(e); $('load').textContent = 'לא הצלחתי להפעיל תלת־ממד בדפדפן הזה. נסה דפדפן עדכני עם האצת חומרה.'; });

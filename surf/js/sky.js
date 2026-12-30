@@ -9,6 +9,7 @@ export const SPOTS = {
   day:   { name: 'צהריים טרופיים', note: 'שונית רדודה, חבית תכולה', sun: dir(-62, 46), sunCol: c(3.3, 3.05, 2.7), hor: c(.58, .64, .80), amb: c(.44, .60, .90), deep: c(.010, .085, .125), scat: c(.030, .40, .40), H: 3, hol: 1, dep: .60, reef: 1, rip: .85, chop: .8, fex: 4.4, expo: .84, disc: 1, island: 'day' },
   gold:  { name: 'שעת הזהב', note: 'האור מגיע מאחורי החבית', sun: dir(-38, 9), sunCol: c(3.9, 1.95, .80), hor: c(.86, .60, .50), amb: c(.56, .50, .60), deep: c(.018, .060, .10), scat: c(.045, .30, .40), H: 3, hol: 1, dep: .72, reef: 1, rip: .7, chop: .7, fex: 3.6, expo: .95, disc: 0, island: 'gold' },
   storm: { name: 'לפני הסערה', note: 'ים כבד ומהיר', sun: dir(-100, 24), sunCol: c(1.15, 1.2, 1.25), hor: c(.50, .52, .55), amb: c(.56, .61, .69), deep: c(.012, .055, .068), scat: c(.045, .33, .32), H: 4, hol: 1, dep: .85, reef: 1, rip: 1.1, chop: 1.3, fex: 3.6, expo: 1.02, disc: 0, island: 'storm' },
+  kite:  { name: 'סערת קייט', note: 'רוח חזקה מהצד, גלים לקפוץ מהם', kite: 1, sun: dir(-24, 15), sunCol: c(2.5, 2.25, 1.9), hor: c(.44, .50, .56), amb: c(.37, .42, .49), deep: c(.010, .046, .058), scat: c(.045, .27, .25), H: 1.8, hol: .3, dep: 3.2, reef: 0, rip: 1.0, chop: 0, fex: 4.4, expo: .98, disc: 0, island: '', shore: 62 },
 };
 export const skyGLSL = /* glsl */`
 uniform sampler2D tSky, tIsland; uniform vec3 uSun, uSunCol, uHor; uniform float uDisc, uIsl;

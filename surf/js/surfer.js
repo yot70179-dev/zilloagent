@@ -1,7 +1,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import H from './human.js';
 // Skinned human with a procedural surf stance. Group frame: +x nose of the board, +y up off the deck, -z the wave (goofy stance, facing it).
-const v3 = (x, y, z) => new THREE.Vector3(x, y, z), dec = (s, T) => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return new T(a.buffer); };
+const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), dec = (s, T) => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return new T(a.buffer); };
 const mix = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const NOISE = /* glsl */`float hh(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));} float nn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}
 vec3 bump(vec3 N,vec3 P,float h){ vec3 a=dFdx(P),b=dFdy(P),r1=cross(b,N),r2=cross(N,a); float d=dot(a,r1); vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(d)*N-g); }`;
@@ -24,7 +24,7 @@ function decals() {
     x.restore(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-const carbon = (o, tag) => { const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .42, metalness: 0, clearcoat: 1, clearcoatRoughness: .035, side: THREE.DoubleSide, ...o }); m.onBeforeCompile = s => {
+export const carbon = (o, tag) => { const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .42, metalness: 0, clearcoat: 1, clearcoatRoughness: .035, side: THREE.DoubleSide, ...o }); m.onBeforeCompile = s => {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=position;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vR; ${NOISE}
     // 2x2 twill: x = which tow is on top, y = height across that tow
@@ -64,26 +64,28 @@ export class Surfer {
     const nn = dec(H.nor, Int8Array), N = new Float32Array(H.n * 3), T = new Float32Array(H.n); for (let i = 0; i < H.n; i++) { for (let k = 0; k < 3; k++) N[i * 3 + k] = nn[i * 4 + k] / 127; T[i] = nn[i * 4 + 3] / 127 * 255; }
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(dec(H.uv, Uint16Array), 2, true)); g.setAttribute('aTag', new THREE.BufferAttribute(T, 1));
     g.setAttribute('skinIndex', new THREE.BufferAttribute(dec(H.si, Uint8Array), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(dec(H.sw, Uint8Array), 4, true)); g.setIndex(new THREE.BufferAttribute(dec(H.idx, Uint16Array), 1));
-    atlas.colorSpace = THREE.SRGBColorSpace; atlas.flipY = false; atlas.needsUpdate = true; const wet = this.wet = { value: 1 }, cut = this.cut = { value: 0 }, logo = { value: chest() };
+    atlas.colorSpace = THREE.SRGBColorSpace; atlas.flipY = false; atlas.needsUpdate = true; const wet = this.wet = { value: 1 }, cut = this.cut = { value: 0 }, full = this.full = { value: 0 }, logo = { value: chest() };
     const mat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 1, side: THREE.DoubleSide, alphaToCoverage: true });
-    mat.onBeforeCompile = s => { s.uniforms.tLogo = logo; s.uniforms.uCut = this.cut;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTag; varying float vTag; varying vec3 vRest,vRN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTag=aTag; vRest=position; vRN=normal; if(aTag>=90.&&aTag<150.) transformed-=normal*(.0075+(aTag-120.)*.00075);');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D tLogo; uniform float uCut; varying float vTag; varying vec3 vRest,vRN; ${NOISE}`)
+    mat.onBeforeCompile = s => { s.uniforms.tLogo = logo; s.uniforms.uCut = this.cut; s.uniforms.uFull = this.full;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTag; uniform float uFull; varying float vTag; varying vec3 vRest,vRN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTag=aTag; vRest=position; vRN=normal; if(aTag>=90.&&aTag<150.) transformed-=normal*(.0075+(aTag-120.)*.00075); if(uFull>1.5&&aTag>=30.&&aTag<90.&&abs(position.x)<.21) transformed+=normal*.0;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D tLogo; uniform float uCut,uFull; varying float vTag; varying vec3 vRest,vRN; ${NOISE}`)
         .replace('#include <map_fragment>', `vec4 tx=texture2D(map,vMapUv); vec3 cc=tx.rgb; float rgh=.45,hgt=0.,tag=vTag; vec3 r=vRest; float ax=abs(r.x);
-          if(tag>=30.&&tag<90.&&r.y>1.508-.42*(r.z-.02)&&ax<.15) tag=0.;      // low crew neck, clean edge
-          float hl=1.722+.012*nn(vec3(r.x*90.,2.,r.z*20.))-.9*max(ax-.045,0.)-1.1*max(.10-r.z,0.)*step(r.z,.10); hl=max(hl,1.60+.012*nn(r*70.));            // hairline: forehead, temples, nape
-          if(tag<30.){ float dr=nn(r*vec3(60.,34.,60.)); cc*=.93+.14*nn(r*9.); float scalp=smoothstep(-.004,.010,r.y-hl); cc=mix(cc,vec3(.022,.014,.009)*(.6+.8*nn(r*vec3(300.,60.,300.))),scalp); rgh=mix(.52,.24,smoothstep(.45,.75,dr)); hgt=(nn(r*420.)*.00022+smoothstep(.5,.8,dr)*.0005); float br=smoothstep(1.52,1.60,r.y)*(1.-smoothstep(1.60,1.70,r.y))*smoothstep(.09,.15,r.z); cc*=1.-.18*br*nn(r*600.);
+          float col=1.537-.34*(r.z-.046); if(tag>=30.&&tag<90.&&r.y>col&&ax<.15){ discard; }      // low crew neck, clean edge
+          bool sleeve=false; float wr=dot(vec3(ax,r.y,r.z)-vec3(.518,1.093,.214),vec3(.504,-.482,.717))+.012; if(uFull>.5&&tag<30.&&(r.y<col-.035||ax>=.15)&&(wr<0.||r.y<.85)){ tag=60.; sleeve=true; }      // cold water: a full suit and boots
+          float hl=1.722+.012*nn(vec3(r.x*90.,2.,r.z*20.))-.9*max(ax-.045,0.)-1.1*max(.10-r.z,0.)*step(r.z,.10); hl+=.020*(nn(vec3(r.x*240.,r.y*22.,r.z*150.))-.5)+.010*(nn(r*60.)-.5); hl=max(hl,1.60+.012*nn(r*70.)+.02*nn(vec3(r.x*220.,r.y*20.,r.z*220.)));            // hairline: forehead, temples, nape
+          if(tag<30.){ float dr=nn(r*vec3(60.,34.,60.)); cc*=.93+.14*nn(r*9.); float scalp=smoothstep(-.004,.010,r.y-hl); cc=mix(cc,vec3(.022,.014,.009)*(.6+.8*nn(r*vec3(300.,60.,300.))),scalp); rgh=mix(.50,.31,smoothstep(.40,.85,dr)); hgt=(nn(r*420.)*.00022+nn(r*900.)*.00014); float br=smoothstep(1.52,1.60,r.y)*(1.-smoothstep(1.60,1.70,r.y))*smoothstep(.09,.15,r.z); cc*=1.-.18*br*nn(r*600.);
             // reef cuts: thin parallel scrapes on the parts that hit first
             if(uCut>.01){ vec3 cq=vec3(r.x*1.3+r.z,r.y,r.z-r.x)*vec3(26.,7.,26.); float zn=smoothstep(.50,.62,nn(r*vec3(9.,5.,9.)+3.)), ln=smoothstep(.62,.74,nn(cq*vec3(6.,1.,6.))*.7+nn(cq*vec3(13.,1.5,13.))*.3); float k=zn*ln*step(.05,ax)*(1.-smoothstep(1.44,1.52,r.y)*.6)*uCut; cc=mix(cc,vec3(.23,.018,.012),min(k*1.3,.9)); cc=mix(cc,cc*vec3(1.05,.62,.56),zn*uCut*.55); } }
           else if(tag<90.){ // spring suit: black neoprene, charcoal side panels, coral piping, flat-lock seams
             float knit=nn(r*900.)*.5+nn(r*380.)*.5; vec3 blk=vec3(.0125,.0135,.0155), grey=vec3(.040,.046,.052), cor=vec3(.86,.105,.036);
             float side=smoothstep(-.02,.02,ax-(.118+.10*pow(abs(r.y-1.13),1.35)*2.2)); float arm=smoothstep(.225,.235,ax); side*=1.-arm; float d1=abs(ax-(.118+.22*pow(abs(r.y-1.13),1.35))); cc=mix(blk,grey,side); float pipe=(1.-smoothstep(.0032,.0045,d1))*(1.-arm); cc=mix(cc,cor,pipe);
-            float yoke=abs(r.y-(1.375-.25*ax)); cc=mix(cc,grey,smoothstep(0.,.004,r.y-(1.375-.25*ax))*(1.-arm)); float seam=1.-smoothstep(.0008,.0022,min(yoke,abs(d1-.0062))); hgt-=seam*.0009;
-            float cuff=(1.-smoothstep(.0,.006,abs(ax-.335)))*arm; cc=mix(cc,cor,cuff);
+            float yoke=abs(r.y-(1.375-.25*ax)); cc=mix(cc,grey,smoothstep(0.,mix(.004,.075,step(0.,vRN.z)),r.y-(1.375-.25*ax))*(1.-arm)); float seam=1.-smoothstep(.0008,.0022,min(yoke+step(0.,vRN.z),abs(d1-.0062))); hgt-=seam*.0009;
+            float cuff=(1.-smoothstep(.0,.006,uFull>.5?abs(wr+.008):abs(ax-.335)))*arm; cc=mix(cc,cor,cuff); if(uFull>.5){ float boot=1.-smoothstep(.150,.153,r.y); cc=mix(cc,vec3(.016,.017,.019),boot); cc=mix(cc,cor,(1.-smoothstep(.0,.003,abs(r.y-.153)))*.8); float kn=length(vec2((r.y-.50)/.105,(ax-.15)/.062)); float pad=(1.-smoothstep(.97,1.0,kn))*step(.02,vRN.z); cc=mix(cc,grey*.8,pad); hgt+=pad*.0016*step(.5,fract(r.y*46.)); }
+            float hb=smoothstep(.988,.994,r.y)*(1.-smoothstep(1.168,1.174,r.y))*step(ax,.21)*step(1.5,uFull); if(hb>.0){ float ed=min(abs(r.y-1.0),abs(r.y-1.163)); vec3 hc=mix(vec3(.02,.022,.025),vec3(.075,.082,.088),smoothstep(.018,.021,ed)*step(.09,ax)); hc=mix(hc,cor,(1.-smoothstep(.0,.0035,abs(ed-.014)))*.9); float web=step(abs(r.y-1.082),.024)*step(0.,vRN.z); hc=mix(hc,vec3(.012)*(1.+1.6*step(.5,fract(r.x*330.))),web); cc=mix(cc,hc,hb); hgt+=hb*.004; }
             if(vRN.z>.2){ vec2 lu=vec2((r.x+.095)/.19,(r.y-1.245)/.095); if(lu.x>0.&&lu.x<1.&&lu.y>0.&&lu.y<1.){ vec4 lg=texture2D(tLogo,lu); cc=mix(cc,lg.rgb,lg.a*.92); } }
-            float fold=nn(r*vec3(13.,46.,13.)+nn(r*7.)*2.2); hgt+=fold*.0052*(.35+.65*(1.-smoothstep(.0,.06,abs(r.y-1.06)))+.5*(1.-smoothstep(.0,.10,abs(r.y-.86)))+.6*arm)+knit*.00025; cc*=.8+.4*knit; rgh=mix(.58,.44,smoothstep(.5,.8,nn(r*21.))); }
+            float fold=nn(r*vec3(13.,46.,13.)+nn(r*7.)*2.2); if(sleeve) fold*=.55+.9*(1.-smoothstep(.0,.09,min(abs(r.y-.52),abs(ax-.40)+step(ax,.2)))); hgt+=fold*.0052*(.35+.65*(1.-smoothstep(.0,.06,abs(r.y-1.06)))+.5*(1.-smoothstep(.0,.10,abs(r.y-.86)))+.6*arm)+knit*.00025; cc*=.8+.4*knit; rgh=mix(.58,.44,smoothstep(.5,.8,nn(r*21.))); }
           else if(tag<150.){ float ly=(tag-120.)/10.; vec2 hu=vMapUv*vec2(1.,1.)+.0035*vec2(nn(r*34.),nn(r*34.+7.)); float st=nn(vec3(hu*vec2(1150.,170.),1.))*.65+nn(vec3(hu*vec2(2600.,300.),4.))*.35, cl=nn(r*vec3(52.,20.,52.)); float ha=st*.72+cl*.36-(ly*.74+.02), hc=r.y-hl+.004-ly*.006; if(tx.a<.30||hc<0.) discard; float aw=max(fwidth(ha),.02); ha=ha/aw+.5; if(ha<.05) discard; diffuseColor.a=clamp(ha,0.,1.); cc*=(.34+.72*st*st)*(.55+.75*ly); cc*=mix(1.,.62,nn(r*40.)); rgh=.42; hgt=st*.0008; }
-          else if(tag<210.){ rgh=.04; cc*=.92; }
+          else if(tag<210.){ vec2 eq=vec2(ax-.0293,r.y-1.6590); float ed=length(eq), ir=nn(vec3(atan(eq.y,eq.x)*9.,ed*900.,r.x>0.?1.:7.)); cc=mix(vec3(.50,.45,.41),vec3(.40,.22,.17),smoothstep(.008,.016,ed)*.6); cc=mix(vec3(.105,.052,.020)*(.55+.9*ir),cc,smoothstep(.0056,.0064,ed)); cc=mix(cc,vec3(.012,.008,.006),1.-smoothstep(.0023,.0029,ed)); cc*=mix(1.,.45,smoothstep(.0020,.0062,eq.y)); rgh=.05; }
           else { if(tx.a<.25) discard; cc=vec3(.035,.022,.012); rgh=.6; diffuseColor.a=smoothstep(.15,.7,tx.a); }
           diffuseColor.rgb=cc;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rgh,.04,1.);')
@@ -108,6 +110,7 @@ export class Surfer {
     this.aim(up, low, j.clone().sub(root), pole, restPole); this.aim(low, end, e.sub(j), pole, restPole);
   }
   pose() {
+    if (this.s.kite) { this.kiting(this.s.kite); return this.settle(); }
     const s = this.s, k = s.pop; let w = s.prone, crouch = s.crouch, deck = 0;
     // pop-up, timed off footage: hands push (0-.35), front foot swings under (.35-.6), rise out of a deep crouch (.6-1)
     if (k < 1) { w = Math.max(w, 1 - sm(.34, .60, k)); crouch = mix(1.05, s.crouch, sm(.58, 1, k)); deck = 1 - sm(.55, .74, k); }
@@ -116,8 +119,13 @@ export class Surfer {
     if (s.sit > .001) { this.R.forEach((q, i) => this.R2[i].copy(q)); const p = this.pelvis.clone(), k = s.sit; this.perch(); this.R.forEach((q, i) => q.slerp(this.R2[i], 1 - k)); this.pelvis.lerp(p, 1 - k); this.pelvis.y += .3 * k * (1 - k); }
     if (s.run > .001) { this.R.forEach((q, i) => this.R2[i].copy(q)); const p = this.pelvis.clone(), B = this.board, k = s.run; this.jog(); this.R.forEach((q, i) => q.slerp(this.R2[i], 1 - k)); this.pelvis.lerp(p, 1 - k); this.pelvis.y += .35 * k * (1 - k);
       B.position.set(.05 * k, 1.085 * k + .25 * k * (1 - k) + Math.sin(s.step * 2) * .018 * k * s.pace, .262 * k); B.rotation.set(Math.PI / 2 * sm(0, .8, k), .10 * k, 0); }
+    this.settle(); this.tether();
+  }
+  settle() {
     const R = this.R, inv = new THREE.Quaternion(); H.parents.forEach((p, i) => { const b = this.bones[i]; if (p < 0) b.quaternion.copy(R[i]); else b.quaternion.copy(inv.copy(R[p]).invert()).multiply(R[i]); });
     this.bones[this.ix.pelvis].position.copy(this.pelvis).sub(this.rest[this.ix.Root]); this.bones[0].position.copy(this.rest[0]);
+  }
+  tether() { const s = this.s;
     // leash: tail plug to the back ankle
     this.g.updateMatrixWorld(true); const an = new THREE.Vector3().setFromMatrixPosition(this.bones[this.ix.foot_l].matrixWorld); an.applyMatrix4(new THREE.Matrix4().copy(this.g.matrixWorld).invert()); an.y += .06; const A = v3(-.80, .055, 0).applyMatrix4(this.board.matrix), P = this.lg.attributes.position.array; let o = 0;
     for (let i = 0; i <= 16; i++) { const t = i / 16, c = A.clone().lerp(an, t), h = Math.sin(t * Math.PI); c.x -= h * .24; c.z += h * (.12 + .04 * Math.sin(s.t * 3)); c.y += h * .03; for (let j = 0; j < 6; j++) { const a = j / 6 * 6.283, r = t > .93 ? .016 : .0042; P[o++] = c.x + Math.cos(a) * r; P[o++] = c.y + Math.sin(a) * r * .7; P[o++] = c.z + Math.sin(a) * r; } }
@@ -126,6 +134,12 @@ export class Surfer {
   hands(curl) {
     const R = this.R, ix = this.ix; H.bones.forEach((n, i) => { if (/(index|middle|ring|pinky|thumb|hand)/.test(n)) R[i] = R[ix['lowerarm_' + n.slice(-1)]].clone(); });
     for (const k of 'lr') { const cu = new THREE.Quaternion().setFromAxisAngle(v3(0, 0, 1), (k === 'l' ? -1 : 1) * curl); for (const f of ['index', 'middle', 'ring', 'pinky']) for (const n of [1, 2, 3]) { const i = ix[`${f}_0${n}_${k}`]; for (let m = 0; m < n; m++) R[i].multiply(cu); } }
+  }
+  // close a hand round a bar: ax the bar's axis pointing at the thumb, over: where the fingers reach across it. Returns nothing, sets the hand and finger bones
+  grip(n, ax, over, w = 1) {
+    const ix = this.ix, r = this.rest, R = this.R, hd = r[ix['hand_' + n]], L = r[ix['index_01_' + n]].clone().sub(r[ix['pinky_01_' + n]]), F = r[ix['middle_01_' + n]].clone().sub(hd).normalize(); L.addScaledVector(F, -L.dot(F)).normalize(); const P = new THREE.Vector3().crossVectors(L, F), sgn = P.x * (n === 'l' ? -1 : 1) - P.y * .5 > 0 ? 1 : -1; P.multiplyScalar(sgn);
+    const l = ax.clone().normalize(), f = over.clone().addScaledVector(l, -over.dot(l)).normalize(), p = new THREE.Vector3().crossVectors(l, f).multiplyScalar(sgn), Q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(l, f, p).multiply(new THREE.Matrix4().makeBasis(L, F, P).transpose())); if (p.clone().cross(l).dot(f) * P.clone().cross(L).dot(F) < 0) return;
+    H.bones.forEach((b, i) => { if (!b.endsWith('_' + n) || !/(index|middle|ring|pinky|thumb|hand)/.test(b)) return; const m = /_0(\d)/.exec(b), k = m ? +m[1] : 0, th = /thumb/.test(b), a = (th ? .28 * k : [0, .95, 2.15, 2.95][k]) * sgn, q = Q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(L, a)); R[i].slerp(q, w); });
   }
   // waiting in the line-up: astride the board, shins hanging in the water, hands on the thighs
   perch() {
@@ -136,6 +150,26 @@ export class Surfer {
       R[ix['clavicle_' + n]] = R3.clone(); const sh = p3.clone().add(at('clavicle_' + n, 'spine_03', R3)).add(at('upperarm_' + n, 'clavicle_' + n, R3)); this.ik(sh, 'upperarm_' + n, 'lowerarm_' + n, 'hand_' + n, v3(.06, .235, z * .20), v3(-.7, -.3, z * .9), v3(0, -.3, -1)); }
     this.hands(.35);
   }
+  // hooked into a kite: feet strapped across a twin-tip, facing downwind (-z), hanging back off the harness against the pull
+  // o: { c crouch, back lean away from the kite, s travel -1..1, K unit vector to the kite, sheet, steer, air, grab, gk kind, look, wob }
+  kiting(o) {
+    const s = this.s, R = this.R, ix = this.ix, r = Math.PI / 180, E = (yaw, pitch, roll) => new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * r, yaw * r, roll * r, 'YXZ')); R.forEach(q => q.identity());
+    const c = o.c, w = Math.sin(s.t * 2.1) * .5 + Math.sin(s.t * 3.4) * .5, tr = o.s, h = mix(.905, .43, c), off = o.gk === 3 ? o.grab : 0, side = o.grab * (1 - off);
+    const pel = this.pelvis.set(-tr * (.13 - .05 * c) + side * o.gx * .10, .03 + Math.cos(o.back) * h * (1 - .16 * side) + w * .006, Math.sin(o.back) * h + c * .05), lean = -o.back / r, tk = Math.atan2(-o.K.x, Math.max(.35, -o.K.z)) / r, yaw = 180 + tk * .30, cv = c * 34 + o.air * 14 + side * 34;
+    const roll = tr * 5 - side * o.gx * 16, Rp = E(yaw, lean * .72 + cv * .35, roll * .4), R1 = E(yaw + tk * .10, lean * .82 + cv * .65, roll * .7), R2 = E(yaw + tk * .22, lean * .86 + cv * .95, roll), R3 = E(yaw + tk * .36, lean * .84 + cv * 1.15, roll);
+    R[ix.pelvis] = Rp; R[ix.spine_01] = R1; R[ix.spine_02] = R2; R[ix.spine_03] = R3; const lk = o.look; R[ix.neck_01] = E(yaw + tk * .2 - lk * 20, lean * .45 + cv * .6 + 8, roll * .5); R[ix.head] = E(yaw + tk * .1 - lk * 46, 4 + o.air * 16 * (1 - Math.abs(lk)) + (o.pitch || 0), 0);
+    const at = (n, b, q) => this.rest[ix[n]].clone().sub(this.rest[ix[b]]).applyQuaternion(q), p1 = pel.clone().add(at('spine_01', 'pelvis', Rp)), p2 = p1.clone().add(at('spine_02', 'spine_01', R1)), p3 = p2.clone().add(at('spine_03', 'spine_02', R2));
+    for (const n of 'lr') { const z = n === 'l' ? -1 : 1, hip = pel.clone().add(at('thigh_' + n, 'pelvis', Rp)), foot = v3(z * .272, .108, .055).lerp(pel.clone().add(v3(z * .15 + .05 * Math.sin(s.t * 2 + z), -.60, -.34 - .08 * z)), off); this.ik(hip, 'thigh_' + n, 'calf_' + n, 'foot_' + n, foot, v3(z * (.35 + .5 * c), .25, -1), v3(0, 0, 1)); const q = E(180 - z * 17, off * 40, 0); R[ix['foot_' + n]] = q; R[ix['ball_' + n]] = q.clone(); }
+    // the bar hangs between harness and kite; hands follow it, elbows drop
+    const hk = this.hook = pel.clone().add(v3(0, .115, .145).applyQuaternion(Rp)), K = o.K, ax = v3(1, 0, 0).addScaledVector(K, -K.x).normalize(), bar = this.barPos = hk.clone().addScaledVector(K, mix(.50, .33, o.sheet)); ax.applyAxisAngle(K, o.steer * .55); this.barAx = ax;
+    const back = tr > 0 ? 'l' : 'r', lead = back === 'l' ? 'r' : 'l', gh = o.gk === 2 ? lead : back;
+    for (const n of 'lr') { const z = n === 'l' ? -1 : 1; R[ix['clavicle_' + n]] = R3.clone(); const sh = p3.clone().add(at('clavicle_' + n, 'spine_03', R3)).add(at('upperarm_' + n, 'clavicle_' + n, R3)), dn = v3().crossVectors(ax, K), hand = bar.clone().addScaledVector(ax, z * .175).addScaledVector(K, -.088).addScaledVector(dn.y < 0 ? dn.negate() : dn, .026);
+      if (o.free && n === back) hand.lerp(sh.clone().add(v3(z * .52, -.06 + .12 * w, .16)), o.free);
+      if (o.grab > .01 && n === gh) { const g = off > .01 ? this.boardAt(sh, z, off) : v3([-.02 * z, z * .60, z * .60][o.gk] || 0, .05, o.gk === 0 ? -.20 : -.10); hand.lerp(g, o.grab); }
+      this.ik(sh, 'upperarm_' + n, 'lowerarm_' + n, 'hand_' + n, hand, v3(z * .75, -1, .25), v3(0, -.3, -1)); }
+    this.hands(.62); for (const n of 'lr') { const w = 1 - Math.max(n === gh ? o.grab : 0, n === back ? o.free : 0); if (w > .02) this.grip(n, ax.clone().multiplyScalar(n === 'l' ? 1 : -1), K, w); } this.hold = off;
+  }
+  boardAt(sh, z, off) { return sh.clone().add(v3(z * .34, .02 + .06 * Math.sin(this.s.t * 3), -.36)); }
   // running down the sand with the board under the right arm; +x is where the runner is going, y = 0 the ground
   jog() {
     const s = this.s, R = this.R, ix = this.ix, r = Math.PI / 180, f = s.pace, a = s.step, E = (yaw, pitch, roll) => new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * r, yaw * r, roll * r, 'YXZ')); R.forEach(q => q.identity());
