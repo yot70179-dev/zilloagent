@@ -9,7 +9,7 @@ export class KiteScene {
     Object.assign(this, c); const g = this.gear = new Gear(c.surfer); c.scene.add(g.kite, g.lines); c.surfer.g.add(g.body); this.s = { back: 0, c: .3, s: -1, sheet: .4, steer: 0, air: 0, grab: 0, gk: 0, gx: 0, look: -1, free: 0, K: V3(0, 1, 0) }; this.acc = {}; this.q = Q4(); this.f = V3(); this.kq = Q4(); this.camP = V3(); this.camL = V3(); this.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; this.fl = 0; this.next = 6; Object.assign(this, { w0: .20, w1: .42, wl: 5.5, wi: .062, ws: 9, wo: [0, 0] }); this.wake(); this.rain(); this.bolt(); this.show(false);
   }
   show(on) { this.gear.show(on); this.wk.visible = on; this.rn.visible = on; if (!on) { this.bt.visible = false; this.fl = 0; this.surfer.s.kite = null; } }
-  start(k) { this.k = k; Object.assign(this, { w0: .20, w1: .42, wl: 5.5, wi: .062, ws: 9, wo: [0, 0] }); this.pts = []; this.snap = true; this.spray.clear(); this.surfer.board.position.set(0, 0, 0); this.surfer.board.rotation.set(0, 0, 0); }
+  start(k) { this.k = k; this.rk = 1; Object.assign(this, { w0: .20, w1: .42, wl: 5.5, wi: .062, ws: 9, wo: [0, 0] }); this.pts = []; this.snap = true; this.spray.clear(); this.surfer.board.position.set(0, 0, 0); this.surfer.board.rotation.set(0, 0, 0); }
   every(n, rate, dt, f) { const a = this.acc; a[n] = (a[n] || 0) + rate * dt * (this.detail ? 1 : .55); while (a[n] >= 1) { a[n]--; f(); } }
   // ---------- wake: a ribbon laid on the moving sea
   wake() {
@@ -33,8 +33,8 @@ export class KiteScene {
     const az = Math.random() < .65 ? rnd(-2.25, -1.25) : rnd(.15, .7); this.bt.position.set(Math.cos(az) * 1500, 270, Math.sin(az) * 1500); this.bt.lookAt(0, 270, 0); this.fl = 1; const d = rnd(1.1, 2.6); setTimeout(() => this.sound.thunder?.(1.6 / d), d * 1000);
   }
   weather(dt, live) {
-    const k = this.k, sq = ss(.05, .9, Math.sin(k.t * .09 + 1.2) + .35 * k.gust); this.ru.uA.value = .18 + .8 * sq * cl(K.wind, .4, 1); const w = 9 + 9 * K.wind; this.off.x += (w - k.vx) * dt; this.off.y -= 9 * dt; this.off.z -= k.vz * dt; this.ru.uO.value.set(-this.off.x, -this.off.y, -this.off.z).sub(this.cam.position); this.ru.uV.value.set(w - k.vx, -9, -k.vz);
-    if (live && !this.calm) { this.next -= dt; if (this.next < 0) { this.next = rnd(13, 26); this.strike(); } } this.fl = Math.max(0, this.fl - dt * 2.4); this.bt.visible = this.fl > .25; this.bt.material.opacity = cl(this.fl * 1.4) * (.6 + .4 * Math.sin(this.fl * 40)); return this.fl;
+    const k = this.k, sq = ss(.05, .9, Math.sin(k.t * .09 + 1.2) + .35 * k.gust); this.ru.uA.value = (.18 + .8 * sq * cl(K.wind, .4, 1)) * this.rk; const w = 9 + 9 * K.wind; this.off.x += (w - k.vx) * dt; this.off.y -= 9 * dt; this.off.z -= k.vz * dt; this.ru.uO.value.set(-this.off.x, -this.off.y, -this.off.z).sub(this.cam.position); this.ru.uV.value.set(w - k.vx, -9, -k.vz);
+    if (live && !this.calm && this.rk > .6) { this.next -= dt; if (this.next < 0) { this.next = rnd(13, 26); this.strike(); } } this.fl = Math.max(0, this.fl - dt * 2.4); this.bt.visible = this.fl > .25; this.bt.material.opacity = cl(this.fl * 1.4) * (.6 + .4 * Math.sin(this.fl * 40)); return this.fl;
   }
   // ---------- water thrown about
   emit(dt) {
@@ -49,7 +49,7 @@ export class KiteScene {
   seaSpray(dt) {
     const k = this.k, S = this.spray, H = K.H, wx = 7 + 8 * K.wind;
     // crests smoking in the wind, white water boiling where the swell breaks
-    const o = [0, 0]; this.every('spin', 150 * K.wind, dt, () => { const x = rnd(-30, 34), z = rnd(-46, 26), X = k.X + x, Z = k.Z + z; if (Z > -6) return; swell(X, Z, o); const c = chop(X, Z); if (c < .10 * K.wind && o[0] < H * .62) return; S.add(x, o[0] + c + .06, z, wx * rnd(.25, .7), rnd(.5, 1.9), rnd(-.4, .8), rnd(.25, .8), rnd(2, 4), rnd(.6, 1.4), rnd(.10, .30), rnd() < .5 ? 2 : 1, .85, .68, 1.6); });
+    const o = [0, 0]; this.every('spin', 150 * K.wind * ss(.25, .6, K.wind), dt, () => { const x = rnd(-30, 34), z = rnd(-46, 26), X = k.X + x, Z = k.Z + z; if (Z > -6) return; swell(X, Z, o); const c = chop(X, Z); if (c < .10 * K.wind && o[0] < H * .62) return; S.add(x, o[0] + c + .06, z, wx * rnd(.25, .7), rnd(.5, 1.9), rnd(-.4, .8), rnd(.25, .8), rnd(2, 4), rnd(.6, 1.4), rnd(.10, .30), rnd() < .5 ? 2 : 1, .85, .68, 1.6); });
     this.every('break', 260, dt, () => { const x = rnd(-28, 32), z = rnd(-60, 45), X = k.X + x, Z = k.Z + z; if (Z > -4) return; swell(X, Z, o); if (o[1] < .5) return; const q = rnd(); S.add(x, seaY(X, Z) + .25, z, wx * rnd(.1, .4), rnd(1, 2.4 + H * 1.1), rnd(1, 6), q < .5 ? rnd(.1, .4) : rnd(.5, 1.2), rnd(1, 2), rnd(.6, 1.2), q < .5 ? .8 : .5, q < .5 ? 2 : q < .8 ? 3 : 1, .85, .66, q < .5 ? .8 : 1.6); });
   }
   burst(n, v = 1) { const k = this.k; for (let i = 0; i < n; i++) this.spray.add(rnd(-.6, .6), k.y + rnd(.2), rnd(-.8, .8), k.vx * .5 + rnd(-2.6, 2.6) * v, rnd(1, 6.5) * v, k.vz * rnd(.2, .8) + rnd(-2.6, 2.6) * v, rnd(.05, .36), rnd(1, 2.4), rnd(.5, 1.3), .8, rnd() < .85 ? 2 : 3, .9, .75, .9); }
