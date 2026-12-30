@@ -10,7 +10,7 @@ export function deckY(x, z) {
   const a = Math.abs(z); if (x > 5.35 || x < -5.02 || a > beam(x) - .16) return null; if (Math.hypot(x - 1.62, z) < .24 || Math.hypot(x - 3.62, z) < .42 || Math.hypot(x + 3.45, z) < .26 || Math.abs(x + 3.66) < .12 && a < .5) return null;
   if (x > -4.72 && x < -1.5) return a > .99 ? sheer(x) + .16 : x > -3.28 && a > .45 || x < -4.3 ? .88 : .42; if (x >= -1.5 && x < 3.1 && a < tw(x) + .02) return x < -.3 ? null : roof(x, z); return sheer(x);
 }
-const free = (c, X, Z, r = .35) => { for (const q of c.solid || []) if (Math.abs(q[0] - X) < 9 && Math.hypot(q[0] - X, q[1] - Z) < q[2] + r) return false; return true; };
+const free = (c, X, Z, r = .35) => { for (const q of c.solid || []) { const x = X - q[0], z = Z - q[1]; if (x > 9 || x < -9 || z > 9 || z < -9) continue; if (q.length > 3) { if (Math.abs(x * q[3] - z * q[4]) < q[5] + r && Math.abs(x * q[4] + z * q[3]) < q[6] + r) return false; } else if (Math.hypot(x, z) < q[2] + r) return false; } return true; };
 export class Crew {
   constructor(b) { Object.assign(this, { b, mode: 'helm', x: -4.24, z: 0, y: .42, X: b.X, Z: b.Z, face: b.h, cy: b.h, t: 0, st: 0, go: 0, step0: 0, board: 'rack', under: 0, air: 1, stroke: 0, cx: -.9, cz: 0, home: false, vx: 0, vz: 0, shore: false }); }
   get wet() { return this.mode === 'swim' || this.mode === 'land'; }
