@@ -38,7 +38,7 @@ body[data-sky=light]:not(.dk) #menu header,body[data-sky=light]:not(.dk) .tl,bod
 #cWaves{display:flex;gap:8px}#cWaves i{flex:1;font:700 30px/1 Karantina,Impact,sans-serif;text-align:center;padding:10px;background:#f6f3ea14;border-radius:3px}#cWaves .on{background:#f6f3ea;color:var(--sea)}#cTotal{margin:12px 0 18px}
 .row{display:flex;gap:14px;align-items:center}.row .main{flex:1}
 @media(min-width:760px){#hint{bottom:16px;max-width:min(34em,calc(100% - 460px))}}
-@media(max-height:480px){#hint{bottom:12px;max-width:min(30em,calc(100% - 420px));font-size:16px}.box{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;width:min(720px,100%);padding:18px 24px}.box .num{font-size:92px;grid-row:2/4}#cTotal{margin:8px 0}.box #cList{margin:0}#menu header p{display:none}#menu h1{font-size:96px}}
+@media(max-height:480px){#hud[data-out="1"] #btns{justify-content:flex-end;right:max(18px,env(safe-area-inset-right))}#hint{bottom:12px;max-width:min(30em,calc(100% - 420px));font-size:16px}.box{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;width:min(720px,100%);padding:18px 24px}.box .num{font-size:92px;grid-row:2/4}#cTotal{margin:8px 0}.box #cList{margin:0}#menu header p{display:none}#menu h1{font-size:96px}}
 #load{position:fixed;inset:0;display:none;place-items:center;align-content:center;gap:18px;background:var(--sea);text-align:center;padding:24px;font-size:18px}body[data-mode=load] #load{display:grid}#load h1{font-size:120px}#load div{width:200px;height:4px;background:#f6f3ea2e}#bar{display:block;height:100%;background:var(--coral);transform:scaleX(.03);transform-origin:right;transition:transform .3s}
 </style></head><body data-mode="load">
 <canvas id="view" aria-label="משחק גלישה"></canvas>
