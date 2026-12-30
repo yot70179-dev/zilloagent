@@ -77,7 +77,7 @@ export class Surfer {
             // reef cuts: thin parallel scrapes on the parts that hit first
             if(uCut>.01){ vec3 cq=vec3(r.x*1.3+r.z,r.y,r.z-r.x)*vec3(26.,7.,26.); float zn=smoothstep(.50,.62,nn(r*vec3(9.,5.,9.)+3.)), ln=smoothstep(.62,.74,nn(cq*vec3(6.,1.,6.))*.7+nn(cq*vec3(13.,1.5,13.))*.3); float k=zn*ln*step(.05,ax)*(1.-smoothstep(1.44,1.52,r.y)*.6)*uCut; cc=mix(cc,vec3(.23,.018,.012),min(k*1.3,.9)); cc=mix(cc,cc*vec3(1.05,.62,.56),zn*uCut*.55); } }
           else if(tag<90.){ // spring suit: black neoprene, charcoal side panels, coral piping, flat-lock seams
-            float knit=nn(r*900.)*.5+nn(r*380.)*.5; vec3 blk=vec3(.0125,.0135,.0155), grey=vec3(.040,.046,.052), cor=vec3(.86,.105,.036);
+            float knit=nn(r*900.)*.5+nn(r*380.)*.5; vec3 blk=vec3(.0125,.0135,.0155), grey=vec3(.040,.046,.052), cor=vec3(.86,.105,.036); if(uFull>2.5&&r.y>.955){ blk=vec3(.60,.075,.022); grey=vec3(.42,.045,.015); cor=vec3(.62,.60,.50); }
             float side=smoothstep(-.02,.02,ax-(.118+.10*pow(abs(r.y-1.13),1.35)*2.2)); float arm=smoothstep(.225,.235,ax); side*=1.-arm; float d1=abs(ax-(.118+.22*pow(abs(r.y-1.13),1.35))); cc=mix(blk,grey,side); float pipe=(1.-smoothstep(.0032,.0045,d1))*(1.-arm); cc=mix(cc,cor,pipe);
             float yoke=abs(r.y-(1.375-.25*ax)); cc=mix(cc,grey,smoothstep(0.,mix(.004,.075,step(0.,vRN.z)),r.y-(1.375-.25*ax))*(1.-arm)); float seam=1.-smoothstep(.0008,.0022,min(yoke+step(0.,vRN.z),abs(d1-.0062))); hgt-=seam*.0009;
             float cuff=(1.-smoothstep(.0,.006,uFull>.5?abs(wr+.008):abs(ax-.335)))*arm; cc=mix(cc,cor,cuff); if(uFull>.5){ float boot=1.-smoothstep(.150,.153,r.y); cc=mix(cc,vec3(.016,.017,.019),boot); cc=mix(cc,cor,(1.-smoothstep(.0,.003,abs(r.y-.153)))*.8); float kn=length(vec2((r.y-.50)/.105,(ax-.15)/.062)); float pad=(1.-smoothstep(.97,1.0,kn))*step(.02,vRN.z); cc=mix(cc,grey*.8,pad); hgt+=pad*.0016*step(.5,fract(r.y*46.)); }
@@ -110,6 +110,7 @@ export class Surfer {
     this.aim(up, low, j.clone().sub(root), pole, restPole); this.aim(low, end, e.sub(j), pole, restPole);
   }
   pose() {
+    if (this.s.helm) { this.helming(this.s.helm); return this.settle(); }
     if (this.s.kite) { this.kiting(this.s.kite); return this.settle(); }
     const s = this.s, k = s.pop; let w = s.prone, crouch = s.crouch, deck = 0;
     // pop-up, timed off footage: hands push (0-.35), front foot swings under (.35-.6), rise out of a deep crouch (.6-1)
@@ -168,6 +169,15 @@ export class Surfer {
       if (o.grab > .01 && n === gh) { const g = off > .01 ? this.boardAt(sh, z, off) : v3([-.02 * z, z * .60, z * .60][o.gk] || 0, .05, o.gk === 0 ? -.20 : -.10); hand.lerp(g, o.grab); }
       this.ik(sh, 'upperarm_' + n, 'lowerarm_' + n, 'hand_' + n, hand, v3(z * .75, -1, .25), v3(0, -.3, -1)); }
     this.hands(.62); for (const n of 'lr') { const w = 1 - Math.max(n === gh ? o.grab : 0, n === back ? o.free : 0); if (w > .02) this.grip(n, ax.clone().multiplyScalar(n === 'l' ? 1 : -1), K, w); } this.hold = off;
+  }
+  // at the wheel of the yacht, facing +x. o: { rim(a) -> [point, tangent, axis] on the wheel in this body's frame, wheel, brace 0..1, look, dip }
+  helming(o) {
+    const s = this.s, R = this.R, ix = this.ix, r = Math.PI / 180, E = (yaw, pitch, roll) => new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * r, yaw * r, roll * r, 'YXZ')); R.forEach(q => q.identity());
+    const c = .16 + .30 * o.brace, w = Math.sin(s.t * 1.3), h = mix(.93, .60, c), pel = this.pelvis.set(-.06 - .05 * c, .02 + h + w * .004, w * .012), lean = 7 + 14 * c + (o.dip || 0) * 16, Rp = E(90, lean * .5, 0), R1 = E(90, lean * .8, 0), R2 = E(90 - o.look * 5, lean, 0), R3 = E(90 - o.look * 9, lean * .9, 0); R[ix.pelvis] = Rp; R[ix.spine_01] = R1; R[ix.spine_02] = R2; R[ix.spine_03] = R3; R[ix.neck_01] = E(90 - o.look * 26, lean * .4 + 4, 0); R[ix.head] = E(90 - o.look * 44, 2 + 7 * (o.dip || 0) + w, 0);
+    const at = (n, b, q) => this.rest[ix[n]].clone().sub(this.rest[ix[b]]).applyQuaternion(q), p3 = pel.clone().add(at('spine_01', 'pelvis', Rp)).add(at('spine_02', 'spine_01', R1)).add(at('spine_03', 'spine_02', R2)), tr = Math.max(-.42, Math.min(.42, o.wheel * .22));
+    for (const n of 'lr') { const z = n === 'l' ? -1 : 1; this.ik(pel.clone().add(at('thigh_' + n, 'pelvis', Rp)), 'thigh_' + n, 'calf_' + n, 'foot_' + n, v3(-.02 - z * .07, .088, z * (.19 + .09 * o.brace)), v3(1, .1, z * .35), v3(0, 0, 1)); const q = E(90 - z * 16, 0, 0); R[ix['foot_' + n]] = q; R[ix['ball_' + n]] = q.clone();
+      R[ix['clavicle_' + n]] = R3.clone(); const sh = p3.clone().add(at('clavicle_' + n, 'spine_03', R3)).add(at('upperarm_' + n, 'clavicle_' + n, R3)), [p, tg, ax, rad] = o.rim(z * .95 + tr); o['g' + n] = [tg, ax, rad]; this.ik(sh, 'upperarm_' + n, 'lowerarm_' + n, 'hand_' + n, p.clone().addScaledVector(ax, -.075).addScaledVector(rad, .035), v3(-.35, -1, z * .55), v3(0, -.3, -1)); }
+    this.hands(.6); for (const n of 'lr') { const [tg, ax] = o['g' + n]; this.grip(n, tg.clone().multiplyScalar(n === 'l' ? 1 : -1), ax); }
   }
   boardAt(sh, z, off) { return sh.clone().add(v3(z * .34, .02 + .06 * Math.sin(this.s.t * 3), -.36)); }
   // running down the sand with the board under the right arm; +x is where the runner is going, y = 0 the ground

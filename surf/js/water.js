@@ -1,6 +1,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { geo, NU, NB, bakeLight, bedGLSL, W } from './wave.js';
 import { stormGLSL, K } from './storm.js';
+import { hullGLSL } from './hull.js';
 // The whole ocean is one mesh. x is distance from the peel point, the second axis walks along the wave profile.
 export const waveGLSL = /* glsl */`
 uniform highp sampler2D tGeo, tLight; uniform float uH, uL, uTube, uX, uFlow, uT, uFade, uChop, uSets, uShore, uOut, uBrk, uRise;
@@ -66,9 +67,10 @@ vec3 bedColor(vec2 q,float d,float lod,vec3 sun,vec3 amb,float t){
 const fs = /* glsl */`
 precision highp float;
 varying vec3 vW,vN,vTs; varying vec2 vS; varying vec4 vL; varying vec3 vK; varying vec3 vD; varying float vC,vP;
-uniform sampler2D tWater,tFoam,tBed,tCaus,tRefl; uniform samplerCube tEnv; uniform float uH,uL,uTube,uT,uFlow,uX,uFade,uRip,uSink,uShore,uFex,uBrk,uRise; uniform vec2 uRes; uniform vec3 uSun,uSunCol,uAmb,uDeep,uScat,uHor,uFog; uniform vec4 uBoard; uniform vec3 uBoardDir;
+uniform sampler2D tWater,tFoam,tBed,tCaus,tRefl; uniform samplerCube tEnv; uniform float uH,uL,uTube,uT,uFlow,uX,uFade,uRip,uSink,uShore,uFex,uBrk,uRise; uniform vec2 uRes; uniform vec3 uSun,uSunCol,uAmb,uDeep,uScat,uHor,uFog; uniform vec4 uBoard; uniform vec3 uBoardDir; uniform float uReach;
 ${bedGLSL}
 ${stormGLSL}
+${hullGLSL}
 float s3(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}
 float phaseOf(float p){p=(p+uBrk)/uL;float tb=uTube/uL;return .33*(1.-s3(14.,75.,p))+.22*(1.-s3(4.5,17.,p))+.2*(1.-s3(1.2,7.,p))+.25*(1.-s3(-1.6,2.6,p))+(1.-s3(-tb-9.,-tb,p));}
 float ampOf(float p){p=(p+uBrk)/uL;return uRise*(1.-s3(20.,230.,p))*mix(.55,1.,s3(-90.,-14.,p))*uFade;}
@@ -79,6 +81,7 @@ vec2 h22(vec2 p){ vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33
 vec3 dome(vec2 q){ vec2 i=floor(q),f=q-i,b=vec2(9.); float m=9.; for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec2 g=vec2(float(x),float(y)),d=g+.5+.36*sin(uT*1.9+6.283*h22(i+g))-f; float l=dot(d,d); if(l<m){ m=l; b=d; } } return vec3(max(1.-m*1.15,0.),b*2.3); }
 ${bedColor}
 void main(){
+  float hullD=9.; if(uHullOn>.5){ if(inHull(vW)) discard; hullD=hullGap; }
   float U=vK.x,B=vK.y,p=vK.z; vec3 V=cameraPosition-vW; float dist=length(V); V/=dist; float iL=1./max(uL,.45);
   vec3 N=normalize(vN); vec3 Ts=normalize(vTs-N*dot(vTs,N)+vec3(0.,0.,1e-5)), Tx=cross(Ts,N); if(Tx.x<0.) Tx=-Tx;
   float face=s3(.25,.8,1.-N.y); vec2 st=vS; if(U<7.4) st.y=U>4.5?vC-uFlow*.55:vC+uFlow;   // the thrown lip and the back flow on their own
@@ -115,7 +118,7 @@ void main(){
   cov=max(cov,vD.y*1.02);
   if(uKite>.5){ // whitecaps where the wind sea is steepest, spindrift streaks drawn out down the wind behind them
     vec2 wq=vec2(vS.x-uT*2.2,vS.y); float patchy=texture2D(tFoam,wq/71.).b*.6+texture2D(tFoam,wq.yx/29.+.3).b*.4, cap=s3(.20,.46,kc.x/uKW+(patchy-.5)*.75), gate=s3(.44,.72,texture2D(tFoam,vec2(wq.x/97.,wq.y/43.)+.2).b*.6+texture2D(tFoam,wq/17.).b*.4), wy=wq.y+3.2*(texture2D(tFoam,wq/53.).b-.5)+1.2*(texture2D(tFoam,wq/11.).b-.5), str=texture2D(tFoam,vec2(wq.x/31.,wy/5.3)).b, str2=texture2D(tFoam,vec2(wq.x/9.,wy/1.7)).b;
-    cov=max(cov*.6,cap*(.42+.55*low2)*s3(.32,.62,patchy)); cov=max(cov,s3(.46,.86,str*.55+str2*.45)*(.26+.34*uKW)*(.25+1.1*gate)); cov=max(cov,s3(.62,1.,vD.z)*(1.-vD.x)*.50*low2*2.); cov=max(cov,vD.x*(.6+.5*low2)); }
+    cov=max(cov*.6,cap*(.42+.55*low2)*s3(.32,.62,patchy)); cov=max(cov,s3(.46,.86,str*.55+str2*.45)*(.26+.34*uKW)*(.25+1.1*gate)); cov=max(cov,s3(.62,1.,vD.z)*(1.-vD.x)*.50*low2*2.); cov=max(cov,vD.x*(.6+.5*low2)); if(hullD<1.6) cov=max(cov,(1.-s3(.05,1.5,hullD+(low2-.5)*.9))*uHullOn*.62); }
   if(uShore>1.){ float w=vW.z-uShore; float sw=2.6*sin(vS.x*.12+uT*.55)+1.5*sin(vS.x*.31-uT*.8); cov=max(cov,s3(-8.,-1.,w+sw)*(.25+.5*low2)); }
   vec2 fsq=st*mix(1.,iL,.6)/vec2(1.,mix(1.,2.1,face)); if(U>4.6&&U<7.4) fsq=st*iL/vec2(.55,mix(1.,3.2,s3(.55,.8,B)));
   vec3 f1=texture2D(tFoam,fsq/6.3).rgb,f2=texture2D(tFoam,fsq.yx/2.35+vec2(uT*.01,.1)).rgb; float bw=max(s3(1.02,1.22,B)*s3(2.,4.,U)*(1.-s3(12.6,13.4,U)),s3(.1,.4,vD.y)); if(bw>.01){ vec2 wz=vec2(vS.x,vW.z+uFlow*.35-vW.y*.8)*mix(1.,iL,.6); f1=mix(f1,texture2D(tFoam,wz/4.7).rgb,bw); f2=mix(f2,texture2D(tFoam,wz.yx/1.9+vec2(0.,uT*.05)).rgb,bw); } float fv=clamp(f1.r*.68+f2.r*.36,0.,1.);
@@ -156,7 +159,7 @@ void main(){
   vec3 env=textureLod(tEnv,vec3(R.x,abs(R.y)+.004,R.z),rough).rgb;
   if(uFex<3.) env*=mix(vec3(1.),vec3(.74,.87,1.),s3(14.,90.,dist)*(1.-s3(600.,1800.,dist)));
   vec3 mirror=mix(wall,env,open);
-  vec4 rs=texture2D(tRefl,gl_FragCoord.xy/uRes+vec2(sl.x,sl.y*1.6)*vec2(.05,.09)*s3(1.2,.0,.4/dist)); float near=exp(-pow(length(vW-uBoard.xyz)/4.5,4.)); float Fb=F; if(rs.a>.01){ float ra=rs.a*near*uBoard.w; mirror=mix(mirror,rs.rgb/max(rs.a,.01),ra); Fb=mix(F,max(F,.17),ra); }
+  vec4 rs=texture2D(tRefl,gl_FragCoord.xy/uRes+vec2(sl.x,sl.y*1.6)*vec2(.05,.09)*s3(1.2,.0,.4/dist)); float near=exp(-pow(length(vW-uBoard.xyz)/uReach,4.)); float Fb=F; if(rs.a>.01){ float ra=rs.a*near*uBoard.w; mirror=mix(mirror,rs.rgb/max(rs.a,.01),ra); Fb=mix(F,max(F,.17),ra); }
   vec3 col=mix(body,mirror,Fb);
   vec3 Hh=normalize(V+uSun+vec3(0.,1e-4,0.)); float nh=max(dot(n,Hh),0.); float gl=mix(1500.,240.,s3(4.,200.,dist));
   col+=uSunCol*clear*(pow(nh,gl)*2.6*(gl/500.)+pow(nh,70.)*.05)*(.02+.98*pow(1.-clamp(dot(V,Hh),0.,1.),5.))*9.*step(0.,dot(N,uSun)+.25);
@@ -173,7 +176,7 @@ void main(){
   col=mix(col,foam,m*mix(.80,.98,thick));
   float milk=cov*(1.-m)*.36*(1.-tubeIn*.7); col=mix(col,(uScat*1.5+.05)*(uSunCol*.42*fthru+uAmb*.4*ao),milk);
   // board contact shadow
-  vec3 q=vW-uBoard.xyz; float al=dot(q,uBoardDir),ac=length(q-uBoardDir*al); col*=1.-uBoard.w*.55*exp(-pow(al/1.05,4.)-pow(ac/.40,2.));
+  vec3 q=vW-uBoard.xyz; float al=dot(q,uBoardDir),ac=length(q-uBoardDir*al); col*=1.-uBoard.w*.55*exp(-pow(al/(uReach*.2333),4.)-pow(ac/(uReach*.0889),2.));
   // aerial perspective
   col=mix(col,uHor*.94,(1.-exp(-dist/2100.))*.95);
   float al2=1.; if(uShore>1.) al2=1.-s3(uShore+1.,uShore+7.,vW.z); if(al2<.01) discard;
@@ -194,7 +197,7 @@ export class Water {
     const dt = a => { const t = new THREE.DataTexture(a, NU, NB, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }, v = value => ({ value });
     this.u = { tGeo: v(dt(geo)), tLight: v(dt(new Float32Array(NU * NB * 4))), tWater: v(tex.water), tFoam: v(tex.foam), tBed: v(tex.bed), tCaus: v(tex.caustic), tRefl: v(null), tEnv: v(sky.rt.texture), uKite: v(0), uKH: v(1.8), uKW: v(1), uKT: v(0),
       uH: v(3), uL: v(1), uTube: v(9), uX: v(0), uFlow: v(0), uT: v(0), uFade: v(1), uChop: v(.1), uSets: v(1), uShore: v(0), uOut: v(0), uBrk: v(0), uRise: v(1), uDep: v(3), uReef: v(1), uRip: v(1), uFex: v(5), uSink: v(0), uRes: v(new THREE.Vector2(1, 1)), uSun: sky.u.uSun, uSunCol: sky.u.uSunCol, uHor: sky.u.uHor,
-      uAmb: v(new THREE.Color()), uDeep: v(new THREE.Color()), uScat: v(new THREE.Color()), uFog: v(new THREE.Color()), uBoard: v(new THREE.Vector4(0, 0, 0, 0)), uBoardDir: v(new THREE.Vector3(1, 0, 0)) };
+      uAmb: v(new THREE.Color()), uDeep: v(new THREE.Color()), uScat: v(new THREE.Color()), uFog: v(new THREE.Color()), uBoard: v(new THREE.Vector4(0, 0, 0, 0)), uBoardDir: v(new THREE.Vector3(1, 0, 0)), uReach: v(4.5), uHull: v(new THREE.Matrix4()), uHullOn: v(0) };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: vs, fragmentShader: fs, side: THREE.DoubleSide })); this.mesh.frustumCulled = false;
   }
   // call after setWave: refreshes the profile, the light table and the colours
