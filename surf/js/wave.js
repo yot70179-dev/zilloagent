@@ -34,7 +34,7 @@ function keyAt(b) {
 // geometry table: z, y, arclength, unused
 export const geo = new Float32Array(NU * NB * 4);
 // W: the wave being surfed. L scales every distance along the wave with its size, hol is how hollow it breaks.
-export const W = { H: 3, L: 1, hol: 1, dep: 3, reef: 1 };
+export const W = { H: 3, L: 1, hol: 1, dep: 3, reef: 1, brk: 0, rise: 1 };      // brk: how far down the line this wave still is from breaking, rise: how much of its height it has
 export function setWave(H, hol, dep, reef) {
   W.H = H; W.L = Math.pow(H / 4.4, .8); W.dep = dep; W.reef = reef; if (hol === W.hol && geo[4]) return; W.hol = hol; KS = KEYS.map((K, i) => lerpK(SOFT[i], K, hol));
   for (let j = 0; j < NB; j++) {
@@ -91,8 +91,8 @@ export function bakeLight(sun) {
 }
 const mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 // how far along its life the wave is at distance p ahead of the peel point; tube = barrel length in metres
-export const phase = (p, tube) => { p /= W.L; tube /= W.L; return .33 * (1 - ss(14, 75, p)) + .22 * (1 - ss(4.5, 17, p)) + .2 * (1 - ss(1.2, 7, p)) + .25 * (1 - ss(-1.6, 2.6, p)) + (1 - ss(-tube - 9, -tube, p)); };
-export const amp = p => { p /= W.L; return mix(.0, 1, 1 - ss(20, 230, p)) * mix(.55, 1, ss(-90, -14, p)); };
+export const phase = (p, tube) => { p = (p + W.brk) / W.L; tube /= W.L; return .33 * (1 - ss(14, 75, p)) + .22 * (1 - ss(4.5, 17, p)) + .2 * (1 - ss(1.2, 7, p)) + .25 * (1 - ss(-1.6, 2.6, p)) + (1 - ss(-tube - 9, -tube, p)); };
+export const amp = p => { p = (p + W.brk) / W.L; return W.rise * mix(.0, 1, 1 - ss(20, 230, p)) * mix(.55, 1, ss(-90, -14, p)); };
 // The sea floor. X runs along the reef, Z towards the beach; 1 is a shallow ledge, 0 a deep channel. Same sums in GLSL below.
 export const shoal = X => Math.min(1, Math.max(0, .5 + .30 * Math.sin(X * .023 + 1) + .22 * Math.sin(X * .049 + 2.4) + .10 * Math.sin(X * .11)));
 export const depthAt = X => W.dep * (1.45 - .95 * shoal(X));

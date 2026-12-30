@@ -3,7 +3,7 @@ import { sample, uFromS, phase, amp, U, LAND, W, shoal, depthAt } from './wave.j
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const A = [0, 0, 0], B = [0, 0, 0], G = 9.8;
 export class Ride {
-  constructor() { const H = this.H = W.H, L = this.L = W.L; this.rs = Math.sqrt(H / 4.4); this.base = 8.3 * this.rs; this.current = 6.4 * this.rs; this.hs = H / 4.4; this.x0 = Math.random() * 900; this.reset(); }
+  constructor() { W.brk = 0; W.rise = 1; const H = this.H = W.H, L = this.L = W.L; this.rs = Math.sqrt(H / 4.4); this.base = 8.3 * this.rs; this.current = 6.4 * this.rs; this.hs = H / 4.4; this.x0 = Math.random() * 900; this.reset(); }
   reset() { Object.assign(this, { quiet: 0, p: 6 * this.L, q: this.H * .95, vx: this.base * .92, vq: -1, h: -.55, turn: 0, input: 0, t: 0, x: this.x0, flow: 0, bed: .5, depthM: 3, vp: this.base, tube: 9 * this.L, state: 'ride', air: null, points: 0, tubeT: 0, tubeBest: 0, tubeTotal: 0, tricks: [], swing: 0, swingV: 0, hot: 0, lipT: 0, combo: 0, comboT: 0, rail: 0, act: null, vis: null, hold: false, stall: 0, tuck: 0, best: '', len: 55 }); this.derive(); }
   at(p, q, out) { const b = phase(p, this.tube), u = uFromS(-q / this.H, b); sample(u, b, A); const a = amp(p); out[0] = p; out[1] = A[1] * this.H * a; out[2] = A[0] * this.H; return u; }
   top(b) { return 5.2 + W.hol * (4.1 * ss(.52, .82, b) + .9 * ss(.84, .95, b)) + (1 - W.hol) * .5 * ss(.6, .9, b); }
@@ -62,18 +62,19 @@ export class Ride {
   // one tap of left/right is one full spin, one tap of up/down one flip; holding repeats only while there is time to land it
   fly(dt) {
     const a = this.air, R = 6.2832, [ax, ay] = this.stickAir || [0, 0]; a.t += dt; const left = a.T - a.t, turn = (v, last, now, go) => { const s = Math.abs(v) > .5 ? Math.sign(v) : 0; if (last === 9) return [s, go]; if (s && s !== last && Math.abs(go) < 3 * R) go += s * R; else if (s && Math.abs(go - now) < 1.2 && left > .62) go += s * R; return [s, go]; };
-    [a.lx, a.goS] = turn(ax, a.lx, a.spin, a.goS); if (!a.goS || a.goF) [a.ly, a.goF] = turn(ay, a.ly, a.flip, a.goF);
+    [a.lx, a.goS] = turn(ax, a.lx, a.spin, a.goS); [a.ly, a.goF] = turn(ay, a.ly, a.flip, a.goF);
     const run = (x, to, w) => { const d = to - x, m = Math.min(Math.abs(d), w * dt * cl(.35 + Math.abs(d) * 1.1, 0, 1)); return x + Math.sign(d) * m; }; a.spin = run(a.spin, a.goS, 11.5); a.flip = run(a.flip, a.goF, 9.6); const g = this.hold ? 1 : 0; a.grab = mix(a.grab, g, 1 - Math.exp(-dt * 9)); if (g) a.grabT += dt;
     this.p += Math.max(this.vx * .97 - this.vp, (1.4 - this.p / this.L * .1) * this.rs) * dt;
     const k = cl(a.t / a.T); this.q = mix(a.q0, a.q0 - .9, k * k); this.derive(); const y = 4 * k * (1 - k) * a.y; this.pos[1] += y; this.pos[2] += Math.sin(k * 3.1416) * .7; this.airY = y; this.h = mix(a.h0, -.7, k);
     if (k >= 1) { const miss = Math.max(Math.abs(a.spin - Math.round(a.spin / R) * R), Math.abs(a.flip - Math.round(a.flip / R) * R)), deg = Math.abs(Math.round(a.spin / R)) * 360, fl = Math.abs(Math.round(a.flip / R)), grab = a.grabT > .22; this.air = null; this.airY = 0; this.vq = -3.2 * this.rs; this.h = -.7; this.turn = 0; this.lipT = 0; if (miss > 1.5) return this.fall('land');
-      const name = [fl ? (fl > 1 ? 'דאבל ' : '') + (a.flip > 0 ? 'בקפליפ' : 'פרונטפליפ') : '', deg ? (fl ? '' : 'אייר ') + deg : '', grab ? 'גראב' : ''].filter(Boolean).join(' + '); this.say(deg || fl ? name : grab ? 'אייר + גראב' : 'אייר', 130 + a.y * 60 + deg * .75 + fl * 420 + (grab ? 90 + 160 * Math.min(1, a.grabT) : 0), true); this.onLand?.(); }
+      const name = [fl ? (deg ? 'רודאו ' + deg : (fl > 1 ? 'דאבל ' : '') + (a.flip > 0 ? 'בקפליפ' : 'פרונטפליפ')) : deg ? 'אייר ' + deg : '', grab ? 'גראב' : ''].filter(Boolean).join(' + '); this.say(deg || fl ? name : grab ? 'אייר + גראב' : 'אייר', 130 + a.y * 60 + deg * .75 + fl * 420 + (grab ? 90 + 160 * Math.min(1, a.grabT) : 0), true); this.onLand?.(); }
   }
   // the trick buttons. Returns a hint when the moment is wrong
   want(k) {
+    if (k === 'trick' && this.act?.k === 'snap' && this.act.t < .75) { this.act.slide = 1; return; }                    // second tap: let the tail go
     if (this.state !== 'ride' || this.air || this.act || this.t < 1.3) return; const pl = this.p / this.L, hi = this.q / this.qTop;
     if (k === 'air') { if (this.b > .80) return this.inTube ? 'צא קודם מהחבית, ואז לאוויר' : 'קצת קדימה, הליפ כבר נופל כאן'; this.act = { k, t: 0 }; return; }
-    if (this.inTube) this.act = { k: 'drag', t: 0, T: 1.1 }; else if (hi > .60 && this.b > .50) this.act = { k: 'float', t: 0, T: 1.25 }; else if (hi < .30) this.act = { k: 'spin', t: 0, T: .85, h0: this.h }; else if (pl > 7) this.act = { k: 'cut', t: 0, T: 1.5, h0: this.h }; else this.act = { k: 'snap', t: 0, T: 1.0, h0: this.h };
+    if (this.inTube) this.act = { k: 'drag', t: 0, T: 1.1 }; else if (hi > .60 && this.b > .50) this.act = { k: 'float', t: 0, T: 1.25 }; else if (this.H < 2.3 && pl > 1.5 && hi > .2 && hi < .62) this.act = { k: 'nose', t: 0, T: 2.6 }; else if (hi < .30) this.act = { k: 'spin', t: 0, T: .85, h0: this.h }; else if (pl > 7) this.act = { k: 'cut', t: 0, T: 1.5, h0: this.h }; else this.act = { k: 'snap', t: 0, T: 1.0, h0: this.h };
   }
   // scripted lines: each one takes over the steering, the water still does the rest
   perform(dt) {
@@ -81,10 +82,11 @@ export class Ride {
     const line = h => { this.turn = mix(this.turn, cl((h - this.h) / Math.max(dt, .001), -6.5, 6.5), 1 - Math.exp(-dt * 14)); this.h = mix(this.h, h, 1 - Math.exp(-dt * 13)); };
     if (a.k === 'air') { line(1.12); this.vx += (this.vp * 1.04 - this.vx) * dt * 2.5; this.vq = Math.max(this.vq, Math.min(this.vq + 16 * rs * dt, 6.4 * rs)); if (a.t > 2.6) this.act = null; return; }
     if (a.k === 'float') { this.q = mix(this.q, this.qTop - .02, 1 - Math.exp(-dt * 7)); this.vq = 0; line(curve(.5, .05, .05, -.5)); this.vx = mix(this.vx, this.vp + 1.4 * rs, dt * 5); this.lipT = 0; }
-    if (a.k === 'snap') { line(curve(a.h0, 1.15, 1.0, -1.05, -.75)); this.vx += (this.vp * 1.02 - this.vx) * dt * 3; }
+    if (a.k === 'snap') { line(curve(a.h0, 1.15, 1.0, -1.05, -.75)); this.vx += (this.vp * 1.02 - this.vx) * dt * 3; if (a.slide) { a.T = 1.25; this.vis = { spin: -1.75 * Math.sin(3.1416 * ss(.30, 1, k)) }; } }
+    if (a.k === 'nose') { line(cl((this.H * .42 - this.q) * .3 / this.hs, -.25, .25)); this.vis = { nose: ss(0, .24, k) * (1 - ss(.80, 1, k)) }; this.vx += (this.vp * 1.03 - this.vx) * dt * 3; this.vq *= 1 - dt * 3; }
     if (a.k === 'cut') { line(curve(a.h0, 1.0, 2.35, 2.2, .7, .05)); this.vx += (this.vp * (k < .25 ? 1 : k < .7 ? .5 : 1.05) - this.vx) * dt * 6; this.vq = cl(this.vq, -3 * rs, 3 * rs); }
     if (a.k === 'spin') { line(curve(a.h0, .1, .1)); this.vis = { spin: 6.2832 * ss(.05, .95, k) }; this.vx += (this.vp * 1.05 - this.vx) * dt * 3; }
-    if (k >= 1) { this.act = null; this.vis = null; this.quiet = this.t + .9; this.swing = 0; this.swingV = 0; this.say(...{ float: ['פלואטר', 210, false], snap: ['סנאפ', 230, true], cut: ['קאטבק', 220, false], spin: ['360 על המים', 260, true], drag: ['יד בקיר', 130, false] }[a.k]); if (a.k === 'float') { this.vq = -2.2 * rs; this.h = -.6; } }
+    if (k >= 1) { this.act = null; this.vis = null; this.quiet = this.t + .9; this.swing = 0; this.swingV = 0; this.say(...{ float: ['פלואטר', 210, false], snap: a.slide ? ['טייל סלייד', 340, true] : ['סנאפ', 230, true], nose: ['האנג טן', 300, true], cut: ['קאטבק', 220, false], spin: ['360 על המים', 260, true], drag: ['יד בקיר', 130, false] }[a.k]); if (a.k === 'float') { this.vq = -2.2 * rs; this.h = -.6; } }
   }
   dive() { if (this.state !== 'ride' || this.air || this.t < 1.3) return false; this.act = this.vis = null; this.state = 'dive'; this.fallT = 0; this.say('צלילה החוצה', 60, false); return true; }
 }
