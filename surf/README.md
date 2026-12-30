@@ -4,14 +4,14 @@ A photorealistic 3D surfing game for phones and desktop. Three.js, no build step
 
 Run: `python3 -m http.server -d surf 8000`, then open http://localhost:8000
 
-Controls: paddle out first; hold the screen (or Space) to duck dive under the white water, or skip straight to the wave. Then drag, or use arrow keys / WASD. From the side camera, up climbs and down drops, back stalls you into the barrel, forward accelerates. `C` camera, `P` pause, `M` mute. Wave height (0.8 to 6 m) is set in the menu, per spot.
+Controls: run in off the beach and paddle out; hold the dive button (or Space) to duck dive under the white water, or skip straight to the wave. Then drag, or use arrow keys / WASD. From the side camera, up climbs and down drops, back stalls you into the barrel, forward accelerates. Buttons: air (`Space`; in the air, left/right spins, up/down flips, holding grabs), trick (`X`; snap, cutback, floater, 360 or hand drag depending on where you are), dive (`Z`; leaves the wave). `C` camera, `P` pause, `M` mute. Wave height (0.8 to 6 m) is set in the menu, per spot.
 
 | File | What it does |
 |---|---|
 | `js/wave.js` | Wave cross-section keyframes, seabed shape shared with the shaders, per-sun light table |
 | `js/water.js` | Ocean mesh and shader: light through the wave, mirror of the wave and rider, seabed, foam, underwater view |
 | `js/world.js` | Underwater floor and beach |
-| `js/paddle.js` | Paddle-out and duck dive |
+| `js/paddle.js` | Beach run, paddle-out and duck dive |
 | `js/ride.js` | Physics, tricks, scoring. Pure logic, runs in Node |
 | `js/surfer.js` | Skinned rider, procedural stance, carbon board |
 | `js/spray.js`, `js/post.js`, `js/sky.js`, `js/audio.js` | Particles, tone mapping, skies and spots, sound |

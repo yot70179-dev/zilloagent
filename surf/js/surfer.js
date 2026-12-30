@@ -91,7 +91,7 @@ export class Surfer {
     this.mesh = new THREE.SkinnedMesh(g, mat); this.mesh.add(this.bones[0]); this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(this.bones)); this.mesh.frustumCulled = false; this.g.add(this.mesh);
     this.g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
     const lg = this.lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(17 * 6 * 3), 3)); const li = []; for (let i = 0; i < 16; i++) for (let k = 0; k < 6; k++) { const a = i * 6 + k, b = i * 6 + (k + 1) % 6; li.push(a, b, a + 6, b, b + 6, a + 6); } lg.setIndex(li); this.leash = new THREE.Mesh(lg, new THREE.MeshStandardMaterial({ color: 0xff5a36, roughness: .25 })); this.leash.frustumCulled = false; this.g.add(this.leash);
-    this.s = { crouch: .4, twist: 0, lean: 0, tube: 0, air: 0, arms: 0, fall: 0, t: 0, lead: 0, prone: 0, stroke: 0, paddle: 1, duck: 0, pop: 1 }; this.pelvis = v3(0, 0, 0); this.R2 = this.R.map(() => new THREE.Quaternion()); this.pose();
+    this.s = { crouch: .4, twist: 0, lean: 0, tube: 0, air: 0, arms: 0, fall: 0, t: 0, lead: 0, prone: 0, stroke: 0, paddle: 1, duck: 0, pop: 1, grab: 0, run: 0, step: 0, pace: 1 }; this.pelvis = v3(0, 0, 0); this.R2 = this.R.map(() => new THREE.Quaternion()); this.pose();
   }
   basis(a, pole) { const x = a.clone().normalize(), z = new THREE.Vector3().crossVectors(x, pole).normalize(), y = new THREE.Vector3().crossVectors(z, x); return new THREE.Matrix4().makeBasis(x, y, z); }
   aim(n, child, dir, pole, restPole) {
@@ -109,16 +109,30 @@ export class Surfer {
     if (k < 1) { w = Math.max(w, 1 - sm(.34, .60, k)); crouch = mix(1.05, s.crouch, sm(.58, 1, k)); deck = 1 - sm(.55, .74, k); }
     this.stand(crouch, deck);
     if (w > .001) { this.R.forEach((q, i) => this.R2[i].copy(q)); const p = this.pelvis.clone(); this.lie(k < 1 ? sm(.02, .32, k) : s.duck, k < 1 ? 0 : s.paddle * (1 - s.duck)); if (w < .999) { this.R.forEach((q, i) => q.slerp(this.R2[i], 1 - w)); this.pelvis.lerp(p, 1 - w); this.pelvis.y += .85 * w * (1 - w) * (k < 1 ? 1 : .3); } }
+    if (s.run > .001) { this.R.forEach((q, i) => this.R2[i].copy(q)); const p = this.pelvis.clone(), B = this.board, k = s.run; this.jog(); this.R.forEach((q, i) => q.slerp(this.R2[i], 1 - k)); this.pelvis.lerp(p, 1 - k); this.pelvis.y += .35 * k * (1 - k);
+      B.position.set(.05 * k, 1.085 * k + .25 * k * (1 - k) + Math.sin(s.step * 2) * .018 * k * s.pace, .262 * k); B.rotation.set(Math.PI / 2 * sm(0, .8, k), .10 * k, 0); }
     const R = this.R, inv = new THREE.Quaternion(); H.parents.forEach((p, i) => { const b = this.bones[i]; if (p < 0) b.quaternion.copy(R[i]); else b.quaternion.copy(inv.copy(R[p]).invert()).multiply(R[i]); });
     this.bones[this.ix.pelvis].position.copy(this.pelvis).sub(this.rest[this.ix.Root]); this.bones[0].position.copy(this.rest[0]);
     // leash: tail plug to the back ankle
-    this.g.updateMatrixWorld(true); const an = new THREE.Vector3().setFromMatrixPosition(this.bones[this.ix.foot_l].matrixWorld); an.applyMatrix4(new THREE.Matrix4().copy(this.g.matrixWorld).invert()); an.y += .06; const A = v3(-.80, .055, 0), P = this.lg.attributes.position.array; let o = 0;
+    this.g.updateMatrixWorld(true); const an = new THREE.Vector3().setFromMatrixPosition(this.bones[this.ix.foot_l].matrixWorld); an.applyMatrix4(new THREE.Matrix4().copy(this.g.matrixWorld).invert()); an.y += .06; const A = v3(-.80, .055, 0).applyMatrix4(this.board.matrix), P = this.lg.attributes.position.array; let o = 0;
     for (let i = 0; i <= 16; i++) { const t = i / 16, c = A.clone().lerp(an, t), h = Math.sin(t * Math.PI); c.x -= h * .24; c.z += h * (.12 + .04 * Math.sin(s.t * 3)); c.y += h * .03; for (let j = 0; j < 6; j++) { const a = j / 6 * 6.283, r = t > .93 ? .016 : .0042; P[o++] = c.x + Math.cos(a) * r; P[o++] = c.y + Math.sin(a) * r * .7; P[o++] = c.z + Math.sin(a) * r; } }
     this.lg.attributes.position.needsUpdate = true; this.lg.computeVertexNormals();
   }
   hands(curl) {
     const R = this.R, ix = this.ix; H.bones.forEach((n, i) => { if (/(index|middle|ring|pinky|thumb|hand)/.test(n)) R[i] = R[ix['lowerarm_' + n.slice(-1)]].clone(); });
     for (const k of 'lr') { const cu = new THREE.Quaternion().setFromAxisAngle(v3(0, 0, 1), (k === 'l' ? -1 : 1) * curl); for (const f of ['index', 'middle', 'ring', 'pinky']) for (const n of [1, 2, 3]) { const i = ix[`${f}_0${n}_${k}`]; for (let m = 0; m < n; m++) R[i].multiply(cu); } }
+  }
+  // running down the sand with the board under the right arm; +x is where the runner is going, y = 0 the ground
+  jog() {
+    const s = this.s, R = this.R, ix = this.ix, r = Math.PI / 180, f = s.pace, a = s.step, E = (yaw, pitch, roll) => new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * r, yaw * r, roll * r, 'YXZ')); R.forEach(q => q.identity());
+    const tw = Math.cos(a) * 9 * f, lean = 3 + 11 * f, pel = this.pelvis.set(0, mix(.925, .875, f) + Math.sin(a * 2 + .9) * .028 * f, 0), Rp = E(90 + tw * .6, lean * .8, 0), R1 = E(90, lean, 0), R2 = E(90 - tw * .5, lean, 0), R3 = E(90 - tw * .9, lean * 1.05, 0);
+    R[ix.pelvis] = Rp; R[ix.spine_01] = R1; R[ix.spine_02] = R2; R[ix.spine_03] = R3; R[ix.neck_01] = E(90, lean * .6, 0); R[ix.head] = E(90, 2, 0);
+    const at = (n, b, q) => this.rest[ix[n]].clone().sub(this.rest[ix[b]]).applyQuaternion(q), p3 = pel.clone().add(at('spine_01', 'pelvis', Rp)).add(at('spine_02', 'spine_01', R1)).add(at('spine_03', 'spine_02', R2));
+    for (const n of 'lr') { const z = n === 'l' ? -1 : 1, q = a + (n === 'l' ? Math.PI : 0), sw = Math.max(0, Math.sin(q)), bk = Math.max(0, Math.cos(q)), hip = pel.clone().add(at('thigh_' + n, 'pelvis', Rp));       // swing: heel comes up behind, knee drives through
+      const foot = v3(-.37 * Math.cos(q) * f + .03, .088 + (sw * .20 + bk * sw * .30 + bk * .06) * f, z * mix(.10, .065, f)); this.ik(hip, 'thigh_' + n, 'calf_' + n, 'foot_' + n, foot, v3(1, .1, z * .08), v3(0, 0, 1)); const pt = f * (bk * 48 - Math.max(0, -Math.cos(q)) * 14); R[ix['foot_' + n]] = E(90 - z * 6, pt, 0); R[ix['ball_' + n]] = E(90 - z * 6, pt * .45, 0);
+      R[ix['clavicle_' + n]] = R3.clone(); const sh = p3.clone().add(at('clavicle_' + n, 'spine_03', R3)).add(at('upperarm_' + n, 'clavicle_' + n, R3));
+      if (n === 'r') this.ik(sh, 'upperarm_r', 'lowerarm_r', 'hand_r', v3(.10, .875, .315), v3(-.35, -.1, 1), v3(0, -.3, -1)); else this.ik(sh, 'upperarm_l', 'lowerarm_l', 'hand_l', sh.clone().add(v3(mix(.05, .16 + .24 * Math.cos(q + Math.PI), f), mix(-.50, -.30 + .10 * Math.max(0, -Math.cos(q)), f), mix(-.08, .02, f))), v3(-1, -.45, -.25), v3(0, -.3, -1)); }
+    this.hands(.45);
   }
   // flat on the deck. push: 0 chest down, 1 arms locked, chest up, one knee on the tail (duck dive and first half of the pop-up). pad: 0..1 stroking
   lie(push, pad) {
@@ -139,21 +153,21 @@ export class Surfer {
     const s = this.s, E = (yaw, pitch, roll) => new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ')), R = this.R, ix = this.ix, r = Math.PI / 180;
     R.forEach(q => q.identity()); const tb = s.tube, w = Math.sin(s.t * 2.3) * .5 + Math.sin(s.t * 3.7) * .5, ld = s.lead;
     // footage: head and front shoulder open into the turn first, hips follow, board last
-    const yaw = 150 + s.twist * 15 + ld * 7, bend = mix(10, 60, c) + tb * 6 + s.air * 10 + deck * 14, side = -s.lean * 13;
-    const pel = this.pelvis.set(-.07 + c * .02 - ld * .02, .035 + mix(.905, .44, c) - tb * .02 + w * .008, .02 + c * .19);
+    const yaw = 146 + s.twist * 15 + ld * 7, bend = mix(8, 58, c) + tb * 6 + s.air * 10 + deck * 14, side = -s.lean * 13;
+    const pel = this.pelvis.set(-.20 + c * .02 - ld * .03, .035 + mix(.915, .44, c) - tb * .02 + w * .008, .03 + c * .17);
     const Rp = E(yaw * r, bend * .60 * r, side * .4 * r), R1 = E((yaw - 6 + s.twist * 8 + ld * 6) * r, bend * .76 * r, side * .6 * r), R2 = E((yaw - 14 + s.twist * 16 + ld * 14) * r, bend * .94 * r, side * .8 * r), R3 = E((yaw - 24 + s.twist * 26 + ld * 22) * r, bend * r, side * r);
     R[ix.pelvis] = Rp; R[ix.spine_01] = R1; R[ix.spine_02] = R2; R[ix.spine_03] = R3;
     const at = (n, base, q) => this.rest[ix[n]].clone().sub(this.rest[ix[base]]).applyQuaternion(q);
     const p1 = pel.clone().add(at('spine_01', 'pelvis', Rp)), p2 = p1.clone().add(at('spine_02', 'spine_01', R1)), p3 = p2.clone().add(at('spine_03', 'spine_02', R2));
     R[ix.neck_01] = E((yaw - 45 + s.twist * 14 + ld * 20) * r, bend * .5 * r, side * .4 * r); R[ix.head] = E((yaw - 62 + s.twist * 20 + ld * 26) * r, (4 + tb * -4 + c * 6) * r, side * .2 * r);
-    const fF = v3(.31 - c * .02, .112, .035), fB = v3(-.50, .112, .045), kF = v3(.42, .15, -1), kB = v3(.55 + .25 * c, .1, -.85), rp = v3(0, 0, 1);
+    const fF = v3(.12, .112, .03), fB = v3(-.56, .112, .04), kF = v3(.16, .15, -1), kB = v3(.80 + .25 * c, .1, -.80), rp = v3(0, 0, 1);
     this.ik(pel.clone().add(at('thigh_r', 'pelvis', Rp)), 'thigh_r', 'calf_r', 'foot_r', fF, kF, rp); this.ik(pel.clone().add(at('thigh_l', 'pelvis', Rp)), 'thigh_l', 'calf_l', 'foot_l', fB, kB, rp);
     const qF = E(142 * r, 0, 0), qB = E(170 * r, 0, 0); for (const [a, q] of [['foot_r', qF], ['ball_r', qF], ['foot_l', qB], ['ball_l', qB]]) R[ix[a]] = q;
     const cl = n => { R[ix['clavicle_' + n]] = R3.clone(); return p3.clone().add(at('clavicle_' + n, 'spine_03', R3)).add(at('upperarm_' + n, 'clavicle_' + n, R3)); };
     const sR = cl('r'), sL = cl('l'), a = s.arms, le = s.lean, hard = Math.max(0, c - .6) * 1.6;
-    const tR = v3(.52, -.10 + a * .24 - tb * .06 + w * .03 + le * -.18 - hard * .22, -.18 - le * .16 - ld * .16 + s.twist * -.10), tL = v3(-.50 + s.twist * .22 + ld * .12, .02 + a * .30 + le * .24 - w * .03 - tb * .12 - hard * .16, -.06 + tb * -.24 - s.twist * .26 + le * .1 + ld * .18);
+    const wd = Math.min(1, a * .9), tR = v3(mix(.30, .47, wd), mix(-.25, -.04, wd) - tb * .04 + w * .03 + le * -.18 - hard * .16, mix(-.24, -.17, wd) - le * .16 - ld * .14 + s.twist * -.10), tL = v3(mix(-.17, -.45, wd) + s.twist * .22 + ld * .12, mix(-.27, .0, wd) + le * .22 - w * .03 - tb * .04 - hard * .12, mix(-.27, -.10, wd) + tb * -.16 - s.twist * .24 + le * .1 + ld * .16);
     if (s.air > .01) { tR.lerp(v3(.42, .28, -.18), s.air); tL.lerp(v3(-.30, -.38, -.16), s.air); }
-    const hR = sR.clone().add(tR), hL = sL.clone().add(tL); if (deck > .01) { hR.lerp(v3(.30, .075, -.17), deck); hL.lerp(v3(.10, .075, .19), deck); }
-    this.ik(sR, 'upperarm_r', 'lowerarm_r', 'hand_r', hR, v3(-.1, -.8, .55), v3(0, -.3, -1)); this.ik(sL, 'upperarm_l', 'lowerarm_l', 'hand_l', hL, v3(-.1, -.7, .6), v3(0, -.3, -1)); this.hands(.22);
+    const hR = sR.clone().add(tR), hL = sL.clone().add(tL); if (s.grab > .01) hL.lerp(v3(-.16, .09, -.235), s.grab); if (deck > .01) { hR.lerp(v3(.30, .075, -.17), deck); hL.lerp(v3(.10, .075, .19), deck); }
+    this.ik(sR, 'upperarm_r', 'lowerarm_r', 'hand_r', hR, v3(-.25, -1, .35), v3(0, -.3, -1)); this.ik(sL, 'upperarm_l', 'lowerarm_l', 'hand_l', hL, v3(-.55, -.9, .35), v3(0, -.3, -1)); this.hands(.30);
   }
 }
